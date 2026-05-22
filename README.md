@@ -26,6 +26,9 @@ Desenvolvedores de jogos indie, entusiastas de pixel art, jogadores de RPG de me
 *   **RF08 - Exportação de Animação:** O sistema deve gerar um arquivo baixável (GIF ou folha de sprites em PNG) do personagem executando ciclos básicos (ex: respirando, andando).
 *   **RF09 - Painel de Teste de Combos (Sandbox):** O sistema deve permitir que o usuário configure até 4 botões de ação para testar a transição de animações na tela.
 *   **RF10 - Sistema de Condicionamento (Combos):** O motor do Canvas deve aceitar comandos simultâneos ou sequenciais para executar animações especiais (ex: Chute durante o Pulo).
+*   **RF11 - Controle de Zoom e Enquadramento:** O sistema deve fornecer uma ferramenta de aproximação que permita ao usuário ajustar a visualização do Canvas e definir o enquadramento da imagem (corpo inteiro ou foco no rosto).
+*   **RF12 - Centralização de Foco:** O sistema deve permitir que, ao aplicar o zoom máximo, o usuário consiga focar em partes específicas do personagem (como o rosto) ou afastar totalmente para visualizar o cenário de fundo (Background).
+*   **RF13 - Exportação Customizada por Enquadramento:** O sistema deve permitir que o usuário baixe a imagem ou animação baseada no nível de zoom selecionado. Se o zoom estiver focado no rosto, o arquivo gerado para download (PNG/GIF) conterá apenas o recorte enquadrado do rosto do personagem.
 
 ## 5. Requisitos Não-Funcionais (RNF)
 *Como o sistema deve se comportar (desempenho, segurança, etc).*
@@ -34,6 +37,7 @@ Desenvolvedores de jogos indie, entusiastas de pixel art, jogadores de RPG de me
 *   **RNF02 - Segurança de Dados:** As senhas dos usuários devem ser criptografadas no banco de dados (usando bcrypt ou similar).
 *   **RNF03 - Responsividade:** A interface do criador deve ser adaptada para telas de desktop (foco principal) e navegadores modernos.
 *   **RNF04 - Escalabilidade do Banco:** O banco de dados deve armazenar os personagens em formato leve (JSON com IDs das peças), evitando sobrecarga de armazenamento de imagens.
+*   **RNF05 - Renderização de Pixel Art (Pixel Perfect):** Ao aplicar o zoom, o navegador deve desativar a suavização de imagem (`imageSmoothingEnabled = false`), garantindo que os pixels permaneçam nítidos, nítidos e geométricos, sem embaçar ou distorcer a arte original.
 
 ## 6. Escopo Técnico Preliminar
 *   **Front-end:** HTML5 (Canvas API), CSS3, JavaScript Vanilla (ou React).
