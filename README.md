@@ -24,8 +24,8 @@ Desenvolvedores de jogos indie, entusiastas de pixel art, jogadores de RPG de me
 *   **RF06 - Salvamento de Personagem:** O usuário logado deve conseguir salvar suas criações no banco de dados para editar mais tarde.
 *   **RF07 - Galeria Pessoal:** O usuário deve ter uma tela para visualizar todos os seus personagens salvos.
 *   **RF08 - Exportação de Animação:** O sistema deve gerar um arquivo baixável (GIF ou folha de sprites em PNG) do personagem executando ciclos básicos (ex: respirando, andando).
-*   **RF09 - Painel de Teste de Combos (Sandbox): O sistema deve permitir que o usuário configure até 4 botões de ação para testar a transição de animações na tela.
-*   **RF10 - Sistema de Condicionamento (Combos): O motor do Canvas deve aceitar comandos simultâneos ou sequenciais para executar animações especiais (ex: Chute durante o Pulo).
+*   **RF09 - Painel de Teste de Combos (Sandbox):** O sistema deve permitir que o usuário configure até 4 botões de ação para testar a transição de animações na tela.
+*   **RF10 - Sistema de Condicionamento (Combos):** O motor do Canvas deve aceitar comandos simultâneos ou sequenciais para executar animações especiais (ex: Chute durante o Pulo).
 
 ## 5. Requisitos Não-Funcionais (RNF)
 *Como o sistema deve se comportar (desempenho, segurança, etc).*
