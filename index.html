@@ -68,13 +68,19 @@
       <button id="btRefazer" class="bt bt-icone" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer"></button>
       <button id="btSom" class="bt bt-icone" type="button" title="Som ligado" aria-pressed="true" aria-label="Som"></button>
       <button id="btTema" class="bt bt-icone" type="button" title="Mudar para o modo noturno" aria-label="Modo noturno"></button>
-      <!-- \ Os botões com ícone começam vazios: o script desenha neles os ícones em pixel art (lista ICONES_BOTOES). -->
+      <!-- \ Os botões com ícone começam vazios: o script desenha neles os ícones em pixel art (lista ICONES_BOTOES, função porIcone). -->
       <!-- \ Botão de tema: mostra a lua ou o sol (função aplicarTema). -->
       <!-- \ aria-pressed="true/false": diz se o botão está "ligado". Com o som desligado, o script troca o ícone pela nota com um X (função mostrarSom). -->
-      <button id="btPadrao" class="bt" type="button" title="Volta todas as partes ao nível 0">Recomeçar</button>
-      <button id="btAleatorio" class="bt bt-verde" type="button" title="Sorteia um personagem novo">Surpreenda-me</button>
-      <button id="btExportar" class="bt" type="button">Exportar PNG</button>
-      <button id="botaoDev" class="bt bt-dev" type="button" aria-pressed="false">Desenvolvedor</button>
+      <button id="btPadrao" class="bt" type="button" title="Volta todas as partes ao nível 0"><span class="bt-texto">Recomeçar</span></button>
+      <button id="btAleatorio" class="bt bt-verde" type="button" title="Sorteia um personagem novo"><span class="bt-texto">Surpreenda-me</span></button>
+      <button id="btExportar" class="bt" type="button" title="Exportar PNG"><span class="bt-texto">Exportar PNG</span></button>
+      <button id="botaoDev" class="bt bt-dev" type="button" aria-pressed="false" title="Desenvolvedor"><span class="bt-texto">Desenvolvedor</span></button>
+      <!--
+        \ Os botões com texto também ganham um ícone (o script põe antes do texto).
+        \ O texto fica num <span class="bt-texto">: no celular o CSS esconde esse span e sobra só o ícone.
+        \ (Ele é escondido só da vista: o leitor de tela continua lendo o nome do botão.)
+        \ O botão Desenvolvedor não aparece no celular: o editor de pixels precisa de tela grande.
+      -->
       <!--
         \ Nenhum botão tem onclick aqui no HTML: TODOS são ligados pelo script, num lugar só (função ligarInterface).
         \ Assim, para saber o que um botão faz, basta procurar o id dele no script.js.
@@ -152,10 +158,11 @@
             \ Três botões que funcionam como "rádio" (só um fica escolhido). role="radio" e aria-checked contam isso
             \ ao leitor de tela; o script troca a classe "ativo" e o aria-checked (função definirFundo).
             \ O <i> vazio dentro de cada botão é o quadradinho de amostra da cor, pintado pelo CSS.
+            \ O nome fica em <span class="bt-texto">: no celular só a amostra aparece (o nome continua no 'title').
           -->
-          <button type="button" class="fundo-bt ativo" data-fundo="tirinha" role="radio" aria-checked="true" title="Parede branca e chão cinza, como nas tirinhas"><i></i>Tirinha</button>
-          <button type="button" class="fundo-bt" data-fundo="verde" role="radio" aria-checked="false" title="Fundo de trabalho: destaca o contorno do personagem"><i></i>Fundo verde</button>
-          <button type="button" class="fundo-bt" data-fundo="transparente" role="radio" aria-checked="false" title="Sem fundo (como no PNG exportado)"><i></i>Transparente</button>
+          <button type="button" class="fundo-bt ativo" data-fundo="tirinha" role="radio" aria-checked="true" title="Parede branca e chão cinza, como nas tirinhas"><i></i><span class="bt-texto">Tirinha</span></button>
+          <button type="button" class="fundo-bt" data-fundo="verde" role="radio" aria-checked="false" title="Fundo de trabalho: destaca o contorno do personagem"><i></i><span class="bt-texto">Fundo verde</span></button>
+          <button type="button" class="fundo-bt" data-fundo="transparente" role="radio" aria-checked="false" title="Sem fundo (como no PNG exportado)"><i></i><span class="bt-texto">Transparente</span></button>
         </div>
       </div>
     </section>

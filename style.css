@@ -48,6 +48,8 @@
   --pixel: 'Tiny5', 'Pixelify Sans', monospace;
   /* \ Fonte em pixel art, só para a fala do balão (como as letras das tirinhas, feitas no Aseprite). */
   --topo: 72px;
+  --palco: 0px;
+  /* \ Altura do palco (quadro + barra de zoom), também medida pelo script. Só o celular usa (seção 11). */
   /* \ Altura do cabeçalho. O script.js mede o cabeçalho de verdade e troca esse valor (ResizeObserver),
      \ para as colunas grudarem logo abaixo dele ao rolar. */
 }
@@ -141,6 +143,8 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
 /* \ transform: translateY(3px) = empurra o botão 3px para baixo, sem mexer no resto da página. */
 .bt:disabled { opacity: .4; cursor: default; transform: none; box-shadow: 0 3px 0 var(--ink); }
 /* \ :disabled = botão desligado (ex.: Refazer sem nada para refazer). opacity .4 = 40% visível. */
+.bt svg { flex: none; width: 18px; height: 18px; }
+/* \ Ícone dentro de um botão com texto (Recomeçar, Surpreenda-me...): fica à esquerda do texto e nunca encolhe. */
 .bt-icone { width: 44px; padding: 0; font-size: 20px; }   /* botão quadrado só com símbolo */
 .bt-icone svg { width: 22px; height: 22px; }
 /* \ Os ícones dos botões (desfazer, refazer, som, tema, zoom) são SVGs em pixel art (8x8 ou 9x9) ampliados.
@@ -798,26 +802,83 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 }
 
 @media (max-width: 720px) {
-  /* Celular: uma coluna só. Ordem: categorias (rolando de lado) > quadro (grudado no topo) > painel. */
-  .topo { position: static; padding: 10px 12px; }   /* no celular o cabeçalho rola junto, para sobrar espaço */
-  .marca h1 { font-size: 22px; }
-  .acoes .bt { min-height: 40px; padding: 6px 10px; font-size: 14px; }
-  .acoes .bt-icone { width: 40px; }
-  .app, .app.dev { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px 12px 40px; }
+  /*
+    \ CELULAR: uma coluna só, pouco texto e ícones no lugar de nomes.
+    \ Ordem na tela: topo > categorias (só ícones) > quadro (grudado no alto ao rolar) > painel (um cartão aberto por vez).
+    \ O limite de 720px é o mesmo da constante TELA_CELULAR do script.js: se mudar um, mude o outro.
+  */
+
+  /* --- Esconder sem sumir: o texto sai da tela, mas o leitor de tela continua lendo o nome do botão ---
+     \ (display: none apagaria o nome também.) Truque padrão: um elemento de 1x1 pixel, recortado até não aparecer. */
+  .bt-texto, .trilho-nome {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);            /* recorta tudo: nada fica visível */
+    white-space: nowrap;
+  }
+
+  /* --- Topo: título menor, sem subtítulo; todos os botões viram quadrados só com ícone --- */
+  .topo { position: static; padding: 8px 12px; gap: 6px; }   /* no celular o cabeçalho rola junto, para sobrar espaço */
+  .marca h1 { font-size: 19px; }
+  .marca p { display: none; }
+  .acoes { width: 100%; justify-content: space-between; gap: 4px; }   /* espalha os ícones pela largura toda */
+  .acoes .bt { width: 40px; min-height: 40px; padding: 0; }
+  .acoes .bt svg { width: 20px; height: 20px; }
+  .bt-dev { display: none; }          /* o editor de pixels precisa de tela grande: no celular o botão sai */
+
+  /* --- Grade: uma coluna só --- */
+  .app, .app.dev { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px 40px; }
   .painel, .app.dev .painel, .painel-editor, .app.dev .painel-editor { grid-column: 1; }
   .app.dev .palco, .app.dev .trilho { grid-row: auto; }
-  .trilho { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
-  /* \ flex-direction: row + overflow-x: auto = os botões ficam em linha e dá para deslizar para o lado. */
-  .trilho-bt { flex: none; width: 78px; }
-  .palco, .app.dev .palco { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 18px 0 10px; gap: 10px; }
-  .moldura, .app.dev .moldura { width: min(100% - 24px, 42vh); }
-  .quadro { box-shadow: 5px 5px 0 var(--sombra); }
-  .balao { bottom: calc(100% - 22px); font-size: 15px; padding: 7px 12px 9px; max-width: 72%; }
-  .rabo-halo { stroke-width: 8; }
-  .rabo-linha { stroke-width: 4; }
-  .barra-palco { gap: 8px; }
-  .grupo-zoom input[type="range"] { width: 80px; }
-  .painel { padding: 16px 14px 4px; }
+
+  /* --- Categorias: uma fileira de ícones (o nome aparece no título do painel) --- */
+  .trilho { position: static; flex-direction: row; justify-content: space-between; gap: 2px; overflow-x: auto; }
+  /* \ flex-direction: row + overflow-x: auto = os botões ficam em linha e, se não couberem, dá para deslizar. */
+  .trilho-bt { flex: none; width: 38px; height: 40px; padding: 0; justify-content: center; border-radius: 8px; }
+  .trilho-bt svg { width: 22px; height: 22px; }
+  .trilho-selo { display: none; }     /* 'em breve' sai: os ícones bloqueados já aparecem apagados */
+
+  /* --- Quadro: menor e grudado no alto da tela enquanto o painel rola --- */
+  .palco, .app.dev .palco { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 12px 8px; margin-inline: -12px; gap: 8px; }
+  /* \ margin-inline negativa + padding igual: o fundo do palco vai de ponta a ponta da tela e cobre a sombra do painel
+     \ quando ele passa por baixo ao rolar (sem isso, aparecia uma faixa escura do lado direito). */
+  .moldura, .app.dev .moldura { width: min(100% - 24px, 32vh); margin-top: 18px; }
+  /* \ 32vh = 32% da altura da tela: o personagem continua à vista, e sobra mais da metade da tela para o painel. */
+  .quadro { box-shadow: 4px 4px 0 var(--sombra); border-width: 2px; }
+  .balao { bottom: calc(100% - 18px); font-size: 14px; padding: 6px 10px 8px; max-width: 80%; border-width: 2px; box-shadow: 3px 3px 0 #1d1b2e; }
+  .rabo-halo { stroke-width: 7; }
+  .rabo-linha { stroke-width: 3.5; }
+
+  /* --- Barra do quadro: só ícones e amostras, numa linha --- */
+  .barra-palco { flex-wrap: nowrap; gap: 8px; }
+  .grupo-zoom { gap: 4px; }
+  .grupo-zoom input[type="range"] { display: none; }   /* a barra deslizante sai: os botões - e + fazem o mesmo */
+  .barra-palco .bt-icone { width: 36px; min-height: 36px; }
+  .barra-palco .bt-icone svg { width: 18px; height: 18px; }
+  .zoom-valor { min-width: 22px; font-size: 14px; }
+  .fundos { flex-wrap: nowrap; gap: 4px; }
+  .fundo-bt { min-height: 36px; padding: 6px 8px; }   /* só a amostra de cor (o nome fica escondido) */
+
+  /* --- Painel focado: sem textos de apoio, cartões compactos, um aberto por vez (o script cuida disso) --- */
+  .painel { padding: 12px 12px 4px; border-width: 2px; box-shadow: 4px 4px 0 var(--sombra); }
+  .painel-cab h2 { font-size: 22px; }
+  #descCategoria, #btTodas, .dica, .painel-rodape, .cartao-resumo { display: none !important; }
+  /* \ Tudo isso é texto de explicação: no celular o que importa são as miniaturas. (!important vence o [hidden] e as regras de cima.) */
+  #menu-partes { margin-top: 10px; gap: 8px; }
+  .cartao { scroll-margin-top: calc(var(--palco) + 8px); }
+  /* \ scroll-margin-top: quando o script rola até um cartão, ele para essa distância abaixo do topo,
+     \ ou seja, logo depois do quadro grudado (que tem a altura --palco). */
+  .cartao-cab { min-height: 48px; padding: 6px 8px; gap: 10px; }
+  .cartao-mini { width: 36px; height: 36px; }
+  .cartao-titulo { font-size: 17px; }
+  .seta { width: 30px; height: 30px; }
+  .cartao-corpo { padding: 2px 8px 10px; }
+  .seletor-nome { font-size: 14px; }
+  .miniaturas { gap: 6px; grid-auto-columns: calc((100% - 24px) / 5); }   /* 5 miniaturas com 4 espaços de 6px */
+  .mini-num { font-size: 13px; }
+  .chave { min-height: 40px; }
   .painel-editor { position: static; max-height: none; }
 }
 

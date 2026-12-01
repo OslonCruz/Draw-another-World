@@ -1098,7 +1098,11 @@ const ICONES_BOTOES = {
   mais:     ['00011000', '00011000', '00011000', '11111111', '11111111', '00011000', '00011000', '00011000'],
   centro:   ['000111100', '101000010', '110000001', '111000001', '000000001', '100000001', '010000010', '001111100', '000000000'],
   lua:      ['000111000', '001110000', '011100000', '011100000', '011100000', '011110001', '001111110', '000111100', '000000000'],
-  sol:      ['000010000', '010000010', '000111000', '001111100', '101111101', '001111100', '000111000', '010000010', '000010000']
+  sol:      ['000010000', '010000010', '000111000', '001111100', '101111101', '001111100', '000111000', '010000010', '000010000'],
+  recomecar:['000000000', '100010001', '100110011', '101110111', '111111111', '101110111', '100110011', '100010001', '000000000'],
+  aleatorio:['111111111', '100000001', '101000101', '100000001', '100010001', '100000001', '101000101', '100000001', '111111111'],
+  exportar: ['000010000', '000010000', '000010000', '001111100', '000111000', '000010000', '100000001', '100000001', '111111111'],
+  dev:      ['000000000', '000000000', '001000100', '010000010', '100000001', '010000010', '001000100', '000000000', '000000000']
 };
 ICONES_BOTOES.refazer = ICONES_BOTOES.desfazer.map(linha => linha.split('').reverse().join(''));
 /* \ O refazer é o desfazer espelhado: cada linha de texto é lida de trás para frente. */
@@ -1139,6 +1143,13 @@ const NIVEIS = [-2, -1, 0, 1, 2];
 /* \ SERVE PARA: Os níveis padrão de uma fileira de miniaturas (altura e comprimento sempre usam estes cinco). */
 
 const FUNDOS = ['tirinha', 'verde', 'transparente'];
+
+const TELA_CELULAR = window.matchMedia('(max-width: 720px)');
+/*
+  \ SERVE PARA: Saber se a tela é de celular. TELA_CELULAR.matches é true quando a página tem até 720px de largura.
+  \ É o MESMO limite do bloco '@media (max-width: 720px)' do style.css: se mudar um, mude o outro.
+  \ No celular o painel fica "focado": só um cartão aberto por vez (veja criarCartao).
+*/
 /* \ SERVE PARA: Os fundos que existem. O nome é o mesmo usado no HTML (data-fundo) e no CSS. */
 
 
@@ -1930,6 +1941,18 @@ function svgPixels(linhas) {
   return svg;
 }
 
+function porIcone(botao, nomeIcone) {
+/*
+  \ SERVE PARA: Pôr (ou trocar) o ícone em pixel art de um botão, sem apagar o texto dele.
+  \ COMO FUNCIONA: tira o <svg> antigo, se houver, e põe o novo no começo do botão. O <span class="bt-texto">
+  \ (quando existe) continua lá: no computador aparecem ícone + texto; no celular o CSS esconde o texto.
+  \ É a ÚNICA função que desenha ícones nos botões (desfazer, som, tema, recomeçar...).
+*/
+  const antigo = botao.querySelector('svg');
+  if (antigo) antigo.remove();
+  botao.insertAdjacentHTML('afterbegin', iconeSvg(ICONES_BOTOES[nomeIcone]));
+}
+
 function iconeSvg(linhas) {
 /*
   \ SERVE PARA: Um ícone em pixel art pronto para pôr num botão (<svg> com os quadradinhos).
@@ -2106,6 +2129,7 @@ function criarCartao(config) {
   \   1. Monta o cabeçalho (um botão do tamanho da linha toda) e a caixa do conteúdo.
   \   2. Chama montarConteudo; a primeira fileira que ele devolver empresta a foto para a miniatura do título.
   \   3. Ao clicar, abre ou fecha. Ao ABRIR, as partes do cartão piscam no desenho e toca um bip.
+  \      No celular, abrir um cartão fecha os outros e rola a tela até ele (o painel fica focado numa parte só).
   \   4. Registra um atualizador que mantém a classe 'aberto', o aria-expanded e o resumo em dia.
 */
   const miniatura = criarElemento('canvas', { className: 'cartao-mini', width: 16, height: 16 });
@@ -2133,10 +2157,14 @@ function criarCartao(config) {
   };
   cabecalho.onclick = () => {
     const abrir = !cartoesAbertos.has(config.id);
+    if (abrir && TELA_CELULAR.matches) idsDosCartoesQueAbrem().forEach(id => cartoesAbertos.delete(id));   // celular: fecha os outros
     if (abrir) cartoesAbertos.add(config.id); else cartoesAbertos.delete(config.id);
-    mostrarAbertoOuFechado();
-    atualizarBotaoTodas();
-    if (abrir) { realcar(config.partesFoco, true); tocarBip(3, 'triangle'); }
+    atualizarTela();   // atualiza TODOS os cartões (no celular, os outros acabaram de fechar)
+    if (abrir) {
+      realcar(config.partesFoco, true);
+      tocarBip(3, 'triangle');
+      if (TELA_CELULAR.matches) cartao.scrollIntoView({ block: 'start', behavior: 'smooth' });   // traz o cartão para logo abaixo do quadro
+    }
   };
   atualizadoresDoPainel.push(() => { mostrarAbertoOuFechado(); resumo.textContent = config.resumo(); });
   return cartao;
@@ -2751,7 +2779,7 @@ function aplicarTema(tema) {
   document.documentElement.dataset.theme = tema;
   const noturno = tema === 'dark';
   const botao = $('btTema');
-  botao.innerHTML = iconeSvg(noturno ? ICONES_BOTOES.sol : ICONES_BOTOES.lua);
+  porIcone(botao, noturno ? 'sol' : 'lua');
   botao.title = noturno ? 'Mudar para o modo diurno' : 'Mudar para o modo noturno';
   botao.setAttribute('aria-label', botao.title);
   try { localStorage.setItem('dw-tema', tema); } catch (erro) { /* sem memória: tudo bem */ }
@@ -2767,7 +2795,7 @@ function mostrarSom() {
 /* \ SERVE PARA: Deixar o botão de som igual ao estado (ícone da nota ou nota com X, texto e aria-pressed). */
   const botao = $('btSom');
   botao.setAttribute('aria-pressed', somLigado ? 'true' : 'false');
-  botao.innerHTML = iconeSvg(somLigado ? ICONES_BOTOES.som : ICONES_BOTOES.semSom);
+  porIcone(botao, somLigado ? 'som' : 'semSom');
   botao.title = somLigado ? 'Som ligado' : 'Som desligado';
 }
 
@@ -2797,13 +2825,16 @@ function ligarInterface() {
 /*
   \ SERVE PARA: Ligar TODOS os botões e eventos da página num lugar só (o HTML não tem nenhum onclick).
   \ ETAPAS:
-  \   1. Desenha os ícones em pixel art nos botões pequenos.
+  \   1. Desenha os ícones em pixel art nos botões (os de texto ganham ícone + texto).
   \   2. Liga os botões do topo, do painel e da janela de exportação.
   \   3. Liga a câmera: arrastar, rodinha, duplo clique, barra e botões de zoom.
   \   4. Liga os botões de fundo, o tema, o teclado e o redimensionar da janela.
 */
-  const icones = { btDesfazer: 'desfazer', btRefazer: 'refazer', btZoomMenos: 'menos', btZoomMais: 'mais', btCentralizar: 'centro' };
-  Object.keys(icones).forEach(id => { $(id).innerHTML = iconeSvg(ICONES_BOTOES[icones[id]]); });
+  const icones = {
+    btDesfazer: 'desfazer', btRefazer: 'refazer', btZoomMenos: 'menos', btZoomMais: 'mais', btCentralizar: 'centro',
+    btPadrao: 'recomecar', btAleatorio: 'aleatorio', btExportar: 'exportar', botaoDev: 'dev'
+  };
+  Object.keys(icones).forEach(id => porIcone($(id), icones[id]));
   mostrarSom();
 
   $('btDesfazer').onclick = desfazerPersonagem;
@@ -3612,6 +3643,12 @@ new ResizeObserver(() => {
   document.documentElement.style.setProperty('--topo', document.querySelector('.topo').offsetHeight + 'px');
 }).observe(document.querySelector('.topo'));
 /* \ Mede o cabeçalho sempre que o tamanho dele muda e guarda na variável CSS --topo (as colunas grudam logo abaixo dele). */
+
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--palco', document.querySelector('.palco').offsetHeight + 'px');
+}).observe(document.querySelector('.palco'));
+/* \ Mede o palco (quadro + barra de zoom) e guarda em --palco. No celular o palco gruda no topo: o CSS usa essa
+   \ medida para que um cartão rolado até o topo pare logo ABAIXO do quadro, e não escondido atrás dele. */
 
 carregarLocal();          // 1. recupera o último personagem, o fundo e o som deste navegador
 criarTrilho();            // 2. monta os botões de categoria
