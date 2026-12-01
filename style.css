@@ -1,0 +1,828 @@
+/*
+  =============================================================================
+  STYLE.CSS — O VISUAL DO DRAW'ANOTHER WORLD
+  =============================================================================
+  \ IDEIA GERAL: a página imita uma tirinha. Papel branco, "tinta" escura nos contornos,
+  \ sombras chapadas (sem degradê) e o personagem dentro de um quadrinho.
+
+  \ COMO LER UMA REGRA DE CSS:
+      seletor {            <- QUEM vai receber o estilo (ex.: .bt = todo elemento com class="bt")
+        propriedade: valor; <- O QUE muda (ex.: color: red;)
+      }
+  \ Tipos de seletor usados aqui:
+      .nome          -> elementos com class="nome"
+      #nome          -> o elemento com id="nome" (só existe um)
+      a b            -> b que está DENTRO de a
+      a > b          -> b que é filho DIRETO de a
+      [atributo="x"] -> elementos com aquele atributo (ex.: [data-fundo="verde"])
+      :hover         -> quando o mouse está em cima
+      :active        -> enquanto está sendo clicado
+      :focus-visible -> quando foi escolhido pelo teclado (Tab)
+      ::before/::after -> um "elemento fantasma" criado pelo CSS antes/depois do conteúdo (bom para enfeites)
+  \ Quando duas regras brigam, vence a mais ESPECÍFICA (id > classe > tag); empatou, vence a que vem DEPOIS no arquivo.
+*/
+
+
+/* =============================================================================
+   1. VARIÁVEIS (AS CORES E FONTES DO PROJETO TODO)
+   =============================================================================
+   \ :root = a raiz da página (o <html>). Variáveis criadas aqui valem em todo lugar.
+   \ Uma variável começa com dois traços (--nome) e é usada com var(--nome).
+   \ Vantagem: para trocar uma cor do site inteiro, você muda UMA linha aqui.
+   \ light-dark(A, B): usa A no tema claro e B no tema escuro do sistema. */
+:root {
+  color-scheme: light dark;   /* avisa ao navegador que a página sabe ficar clara ou escura */
+  --bg: light-dark(#eceaf1, #14131c);      /* fundo da página (atrás de tudo) */
+  --papel: light-dark(#ffffff, #1f1d2b);   /* fundo das caixas (painel, botões) */
+  --papel2: light-dark(#f6f5f9, #282637);  /* papel um pouco mais escuro (hover, destaque) */
+  --ink: light-dark(#1d1b2e, #ecebf3);     /* "tinta": texto e contornos (a mesma cor do texto das tirinhas) */
+  --ink2: light-dark(#5e5b70, #a9a6ba);    /* tinta mais fraca: textos secundários */
+  --linha: light-dark(#d6d3df, #3b3950);   /* linhas e bordas discretas */
+  --sombra: light-dark(#1d1b2e, #050409);  /* a sombra chapada dos quadros */
+  --verde: #6cc24a;                        /* verde principal (botão Surpreenda-me, interruptores) */
+  --verde-fundo: light-dark(#e8f6df, #22361d);
+  --verde-texto: light-dark(#2f6d1f, #9be07a);
+  --amarelo: #f7e94a;                      /* o brilho amarelo (foco do teclado, losango da miniatura ativa) */
+  --titulo: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  /* \ A lista de fontes funciona como "plano B": se a Fredoka não carregar, usa a Nunito; se não, a do sistema. */
+  --pixel: 'Tiny5', 'Pixelify Sans', monospace;
+  /* \ Fonte em pixel art, só para a fala do balão (como as letras das tirinhas, feitas no Aseprite). */
+  --topo: 72px;
+  /* \ Altura do cabeçalho. O script.js mede o cabeçalho de verdade e troca esse valor (ResizeObserver),
+     \ para as colunas grudarem logo abaixo dele ao rolar. */
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+/* \ O botão ☾/☀ do topo põe data-theme="light" ou "dark" no <html>. color-scheme diz qual lado do
+   \ light-dark(A, B) vale: light -> A, dark -> B. Ou seja: TODAS as cores acima trocam com uma linha só. */
+
+
+/* =============================================================================
+   2. REGRAS BÁSICAS
+   ============================================================================= */
+
+* { box-sizing: border-box; min-width: 0; }
+/* \ * = TODOS os elementos.
+   \ box-sizing: border-box -> a largura que você escreve JÁ inclui a borda e o espaçamento interno.
+   \ (Sem isso, width: 100px + borda de 2px viraria 104px e quebraria o alinhamento.)
+   \ min-width: 0 -> deixa as colunas da grade encolherem em telas pequenas, em vez de estourar a página. */
+
+[hidden] { display: none !important; }
+/* \ O atributo hidden (usado pelo script para esconder coisas) SEMPRE vence, mesmo contra um display: flex. */
+
+body {
+  margin: 0;                     /* tira a margem branca que o navegador põe por padrão */
+  background: var(--bg);
+  background-image: radial-gradient(light-dark(#dcd9e3, #1d1c28) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  /* \ Essas duas linhas desenham bolinhas repetidas (a "retícula" de impressão de gibi):
+     \ um círculo de 1px a cada 14px, repetido automaticamente. */
+  color: var(--ink);
+  font: 16px/1.5 'Nunito', system-ui, sans-serif;
+  /* \ Atalho "font": tamanho 16px / altura da linha 1.5 (o espaço entre linhas) / família. */
+  overflow-x: clip;              /* nada pode criar rolagem para os lados */
+}
+
+button, input, select { font: inherit; color: inherit; }
+/* \ Botões e campos não herdam a fonte da página sozinhos; "inherit" manda herdar. */
+button { cursor: pointer; }      /* mãozinha ao passar o mouse */
+
+
+/* =============================================================================
+   3. TOPO (CABEÇALHO)
+   ============================================================================= */
+
+.topo {
+  position: sticky;   /* "grudento": rola normalmente até encostar no topo da tela, e aí fica parado lá */
+  top: 0;             /* ...grudado a 0px do topo */
+  z-index: 10;        /* camada: números maiores ficam por cima (o cabeçalho passa por cima das colunas) */
+  display: flex;      /* FLEX: coloca os filhos lado a lado em uma linha */
+  flex-wrap: wrap;    /* se não couber, quebra para a linha de baixo */
+  align-items: center;             /* alinha os filhos pelo meio, na vertical */
+  justify-content: space-between;  /* empurra o título para a esquerda e os botões para a direita */
+  gap: 12px 24px;     /* espaço entre os filhos: 12px entre linhas, 24px entre colunas */
+  padding: 12px max(2vw, 16px);
+  /* \ padding = espaço INTERNO. vw = 1% da largura da tela. max() escolhe o maior: 2% da tela, mas nunca menos de 16px. */
+  background: var(--papel);
+  border-bottom: 3px solid var(--ink);   /* a linha de tinta embaixo do cabeçalho */
+}
+.marca h1 { font: 700 27px/1.05 var(--titulo); margin: 0; }
+.marca h1 span { color: var(--verde-texto); }   /* só o apóstrofo fica verde */
+.marca p { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--ink2); }
+/* \ margin com 3 valores: cima | lados | baixo. */
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+
+/* =============================================================================
+   4. BOTÕES "DE TIRINHA"
+   =============================================================================
+   \ Todos os botões com class="bt" têm contorno de tinta e uma sombra chapada embaixo.
+   \ Ao clicar, o botão desce 3px e a sombra some: parece que ele foi apertado. */
+.bt {
+  display: inline-flex;     /* flex, mas se comporta como texto (fica na mesma linha que os vizinhos) */
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;         /* 44px é o tamanho mínimo confortável para tocar com o dedo */
+  padding: 8px 14px;
+  font: 600 16px/1 var(--titulo);
+  color: var(--ink);
+  background: var(--papel);
+  border: 2px solid var(--ink);
+  border-radius: 8px;       /* cantos arredondados */
+  box-shadow: 0 3px 0 var(--ink);
+  /* \ box-shadow: deslocamento X | deslocamento Y | desfoque | cor. Desfoque 0 = sombra chapada, estilo quadrinho. */
+  text-decoration: none;    /* tira o sublinhado (os links <a> do modal também usam .bt) */
+  transition: transform .08s, box-shadow .08s, background-color .15s;
+  /* \ transition: em vez de mudar de repente, anima a mudança dessas propriedades nesse tempo (.08s = 80 milésimos). */
+}
+.bt:hover { background: var(--papel2); }
+.bt:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+/* \ transform: translateY(3px) = empurra o botão 3px para baixo, sem mexer no resto da página. */
+.bt:disabled { opacity: .4; cursor: default; transform: none; box-shadow: 0 3px 0 var(--ink); }
+/* \ :disabled = botão desligado (ex.: Refazer sem nada para refazer). opacity .4 = 40% visível. */
+.bt-icone { width: 44px; padding: 0; font-size: 20px; }   /* botão quadrado só com símbolo */
+.bt-icone svg { width: 22px; height: 22px; }
+/* \ Os ícones dos botões (desfazer, refazer, som, tema, zoom) são SVGs em pixel art (8x8 ou 9x9) ampliados.
+   \ shape-rendering="crispEdges" (no SVG) mantém os quadradinhos sem borda borrada.
+   \ Os pixels usam fill="currentColor": pegam a cor do texto do botão, então trocam sozinhos no modo noturno. */
+.bt-verde { background: var(--verde); color: #13240c; }
+.bt-verde:hover { background: #7ed35b; }
+.bt-pequeno { min-height: 40px; padding: 6px 12px; font-size: 15px; box-shadow: 0 2px 0 var(--ink); }
+.bt-pequeno.ativo { background: var(--verde-fundo); }
+.bt[aria-pressed="true"].bt-dev { background: var(--ink); color: var(--papel); }
+/* \ Dois seletores colados (sem espaço) = o MESMO elemento precisa ter as duas coisas. Aqui: o botão Dev quando ligado fica "invertido". */
+#btSom[aria-pressed="false"] { opacity: .6; }   /* som desligado: o ícone (nota com X) fica mais apagado */
+:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+/* \ Contorno amarelo em quem foi escolhido pelo TECLADO (Tab). Com o mouse ele não aparece. */
+
+
+/* =============================================================================
+   5. A GRADE PRINCIPAL (AS COLUNAS)
+   =============================================================================
+   \ display: grid transforma a caixa numa tabela flexível.
+   \ grid-template-columns diz a largura de cada coluna, da esquerda para a direita:
+   \   96px              -> largura fixa
+   \   minmax(0, 1fr)    -> "fr" = uma fração do espaço que SOBRA. Fica com todo o resto.
+   \   minmax(340px, 430px) -> no mínimo 340px, no máximo 430px. */
+.app {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(340px, 430px);   /* [trilho] [quadro] [painel] */
+  gap: 24px;
+  align-items: start;       /* cada coluna tem a altura do próprio conteúdo (sem esticar) */
+  max-width: 1480px;        /* em telas enormes, não passa disso... */
+  margin: 0 auto;           /* ...e fica centralizado (auto nos lados = sobra dividida igualmente) */
+  padding: 24px max(2vw, 16px) 48px;
+}
+.app.dev {
+  /* \ Modo Desenvolvedor: 4 colunas: [trilho] [quadro] [editor] [painel]. O tamanho do quadro é controlado pela .moldura (seção 7). */
+  grid-template-columns: 84px minmax(260px, 1fr) minmax(400px, 500px) minmax(330px, 390px);
+  max-width: none;          /* usa a tela toda */
+  gap: 20px;
+}
+
+
+/* =============================================================================
+   6. TRILHO DE CATEGORIAS (COLUNA DA ESQUERDA)
+   ============================================================================= */
+.trilho {
+  position: sticky;                   /* acompanha a rolagem */
+  top: calc(var(--topo) + 16px);      /* calc() faz conta: gruda 16px abaixo do cabeçalho */
+  display: flex;
+  flex-direction: column;             /* flex em COLUNA: um embaixo do outro */
+  gap: 6px;
+}
+.trilho-bt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 4px 6px;
+  background: none;
+  border: 2px solid transparent;      /* borda invisível: reserva o espaço, assim o botão ativo não "pula" */
+  border-radius: 10px;
+  color: var(--ink2);
+}
+.trilho-bt svg { width: 26px; height: 26px; }
+/* \ O ícone é um SVG 8x8 ampliado. Os pixels usam fill="currentColor": pegam a cor do texto do botão. */
+.trilho-nome { font: 600 14px/1.1 var(--titulo); }
+.trilho-bt:hover { color: var(--ink); background: var(--papel2); }
+.trilho-bt[aria-current="true"] {     /* a categoria aberta */
+  color: var(--ink);
+  background: var(--papel);
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.trilho-bt.bloqueado { color: light-dark(#9a97a8, #6b687e); }   /* categorias "em breve" ficam apagadas */
+.trilho-selo {                        /* a etiqueta "em breve" / "prévia" */
+  font: 700 13px/1 'Nunito', sans-serif;
+  color: var(--ink2);
+  background: var(--papel2);
+  border: 1px solid var(--linha);
+  border-radius: 999px;               /* 999px = sempre totalmente arredondado (formato de pílula) */
+  padding: 2px 6px;
+  white-space: nowrap;                /* não deixa quebrar a linha no meio */
+}
+
+
+/* =============================================================================
+   7. PALCO: O QUADRO DA TIRINHA
+   ============================================================================= */
+.palco {
+  position: sticky;                   /* o personagem fica sempre à vista enquanto você rola os cartões */
+  top: calc(var(--topo) + 16px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.moldura {
+  position: relative;
+  /* \ position: relative cria uma "referência": os filhos com position: absolute (o balão)
+     \ passam a ser posicionados a partir dos cantos DESTA caixa. */
+  margin-top: 26px;                   /* espaço acima do quadro para a fala */
+  width: min(100%, calc(100vh - var(--topo) - 160px), 680px);
+  /* \ min() escolhe o MENOR valor: a largura da coluna, a altura que sobra na tela (100vh = altura da tela) ou 680px.
+     \ Assim o quadro nunca fica maior que a tela, nem na largura nem na altura. */
+}
+.app.dev .moldura { width: min(100%, calc(100vh - var(--topo) - 130px), 560px); }
+
+.quadro {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;                    /* altura = largura (sempre quadrado) */
+  background: #ffffff;
+  border: 3px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--sombra);   /* a sombra chapada do quadrinho, para baixo e para a direita */
+  overflow: hidden;                   /* corta tudo que tentar sair do quadro */
+}
+.quadro canvas {
+  display: block;                     /* tira o espacinho que aparece embaixo de elementos "em linha" */
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;         /* ESSENCIAL para pixel art: amplia sem borrar */
+  cursor: grab;                       /* mãozinha aberta: "pode arrastar" */
+  touch-action: none;                 /* no celular, arrastar o dedo move a câmera em vez de rolar a página */
+  transform-origin: 50% 84%;          /* o "pulinho" acontece a partir dos pés do personagem (84% da altura) */
+}
+.quadro canvas:active { cursor: grabbing; }   /* mão fechada enquanto arrasta */
+.quadro[data-fundo="transparente"] canvas {
+  /* \ Fundo transparente: um xadrez cinza feito com conic-gradient (um degradê em "pizza" com 4 fatias duras).
+     \ background-size 6.25% = 1/16 do quadro, ou seja, cada casa tem 4 pixels do personagem. */
+  background-color: #f4f4f4;
+  background-image: conic-gradient(#e2e2e2 25%, #f4f4f4 0 50%, #e2e2e2 0 75%, #f4f4f4 0);
+  background-size: 6.25% 6.25%;
+}
+
+.pulo { animation: pulo .32s ease-out; }
+/* \ O script põe a classe "pulo" no canvas a cada mudança. animation: nome | duração | ritmo (ease-out = desacelera no fim). */
+@keyframes pulo {
+  /* \ @keyframes descreve os "quadros-chave" da animação, em % do tempo. scale(x, y) = estica/achata. */
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.03, .97); }   /* achata (mais largo, mais baixo) */
+  70% { transform: scale(.99, 1.015); }  /* estica de volta, passando um pouquinho */
+  100% { transform: scale(1, 1); }
+}
+
+/* ---------- A fala: balão + risquinho até a boca ----------
+   \ O balão fica no alto do quadro, "vazando" a borda, como se a fala saísse do quadrinho.
+   \ A posição na horizontal (left) é calculada pelo script: o balão fica um pouco à direita da boca.
+   \ O risquinho é desenhado pelo script numa folha SVG por cima do quadro: sai da base do balão e
+   \ termina perto da cabeça, apontando para a boca (como nas tirinhas). Ele acompanha o personagem
+   \ quando a altura muda, quando você arrasta e quando dá zoom. */
+.balao {
+  position: absolute;                 /* posicionado pelos cantos da .moldura */
+  bottom: calc(100% - 28px);
+  /* \ Prende a BASE do balão 28px para dentro do quadro (100% = a altura da moldura).
+     \ Se a fala tiver 2 linhas, o balão cresce para CIMA e o risquinho continua saindo do mesmo lugar. */
+  left: 40%;                          /* valor inicial; o script troca pela posição certa */
+  z-index: 4;                         /* acima do risquinho (z-index 3): o risco "nasce" por trás da borda */
+  width: max-content;                 /* largura do texto... */
+  max-width: min(62%, 300px);         /* ...mas nunca mais que isso (aí quebra a linha) */
+  padding: 10px 16px 12px;
+  font: 20px/1.2 var(--pixel);
+  /* \ As cores do balão são FIXAS (não usam as variáveis do tema): a fala é parte da tirinha, então fica
+     \ igual no modo diurno e no noturno, como o quadro (que também é sempre branco). */
+  /* \ Fontes em pixel ficam nítidas em múltiplos do tamanho para o qual foram desenhadas; 20px fica bem limpo na Tiny5. */
+  -webkit-font-smoothing: none;       /* no Mac, não "borra" as bordas das letras de pixel */
+  letter-spacing: .5px;
+  color: #1d1b2e;
+  text-align: center;
+  background: #ffffff;
+  border: 3px solid #1d1b2e;
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 #1d1b2e;
+  pointer-events: none;               /* o mouse "atravessa" o balão (não atrapalha arrastar o personagem) */
+  transform-origin: 30% 100%;         /* a animação cresce a partir de onde sai o risquinho */
+}
+.rabo {
+  position: absolute;
+  top: 0;
+  left: 0;                            /* a folha começa no canto da moldura; o script dá a largura e a altura */
+  z-index: 3;
+  overflow: visible;                  /* a curva pode passar um pouco da folha (para cima, até o balão) */
+  pointer-events: none;
+}
+.rabo path { fill: none; stroke-linecap: round; }
+/* \ fill: none = a curva não é preenchida (só a linha). stroke-linecap: round = pontas arredondadas, como caneta. */
+.rabo-halo { stroke: #ffffff; stroke-width: 10; }  /* linha branca e grossa por baixo: separa o risco do que está atrás */
+.rabo-linha { stroke: #1d1b2e; stroke-width: 5; }   /* a linha de tinta por cima */
+.balao.entra { animation: balao .3s cubic-bezier(.3, 1.6, .5, 1); }
+/* \ cubic-bezier com 1.6 = a animação passa do ponto e volta (um "boing"). */
+@keyframes balao {
+  from { opacity: 0; transform: scale(.6) rotate(-4deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+/* ---------- Barra embaixo do quadro: zoom e fundos ---------- */
+.barra-palco {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px 20px;
+}
+.grupo-zoom { display: flex; align-items: center; gap: 8px; }
+.grupo-zoom input[type="range"] { width: 120px; accent-color: var(--ink); cursor: pointer; }
+/* \ accent-color pinta a barra deslizante com a cor escolhida, sem precisar redesenhar o controle. */
+.zoom-valor { font: 600 16px var(--titulo); min-width: 28px; text-align: center; }
+
+.fundos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.fundo-bt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font: 600 15px var(--titulo);
+  background: var(--papel);
+  border: 2px solid var(--linha);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.fundo-bt i { flex: none; width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 4px; }
+/* \ flex: none = o quadradinho de amostra nunca encolhe, mesmo se faltar espaço. */
+.fundo-bt[data-fundo="tirinha"] i { background: linear-gradient(#ffffff 0 55%, #dedede 55%); }
+/* \ linear-gradient com duas cores "coladas" no mesmo ponto (55%) faz uma divisão reta: parede e chão. */
+.fundo-bt[data-fundo="verde"] i { background: #6abe30; }
+.fundo-bt[data-fundo="transparente"] i { background: conic-gradient(#cfcfcf 25%, #fff 0 50%, #cfcfcf 0 75%, #fff 0); background-size: 8px 8px; }
+.fundo-bt.ativo { border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
+
+
+/* =============================================================================
+   8. PAINEL DE CARTÕES (COLUNA DA DIREITA)
+   ============================================================================= */
+.painel {
+  background: var(--papel);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 6px 6px 0 var(--sombra);
+  padding: 20px 22px 8px;
+}
+.painel-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.painel-cab h2 { font: 700 32px/1.05 var(--titulo); margin: 0; }
+.painel-cab p { margin: 6px 0 4px; color: var(--ink2); }
+#menu-partes { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+
+/* ---------- Cartão que abre e fecha ----------
+   \ Fechado: miniatura do estado atual + nome + resumo + setinha.
+   \ Aberto: o script põe a classe "aberto"; a borda fica escura e a seta vira para cima. */
+.cartao {
+  border: 2px solid var(--linha);
+  border-radius: 12px;
+  background: var(--papel);
+  transition: border-color .15s, box-shadow .15s;
+}
+.cartao.aberto { border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.cartao-cab {
+  /* \ O cabeçalho do cartão é um <button> do tamanho da linha toda: clicar em qualquer lugar dele abre/fecha. */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  text-align: left;                   /* botões centralizam o texto por padrão; aqui queremos à esquerda */
+}
+button.cartao-cab:hover { background: var(--papel2); }
+.cartao-mini {                        /* a miniatura do estado atual, no título do cartão */
+  flex: none;
+  width: 46px;
+  height: 46px;
+  image-rendering: pixelated;
+  background: #ffffff;
+  border: 2px solid var(--linha);
+  border-radius: 7px;
+}
+.cartao-textos { flex: 1; display: flex; flex-direction: column; }
+/* \ flex: 1 = "cresça e ocupe o espaço que sobrar" (empurra a seta para a direita). */
+.cartao-titulo { font: 600 19px/1.15 var(--titulo); }
+.cartao-resumo { font-size: 14px; color: var(--ink2); }
+
+.seta {
+  /* \ A setinha: um círculo com um "V" desenhado só com CSS (sem imagem). */
+  flex: none;
+  display: grid;
+  place-items: center;                /* centraliza o filho na horizontal e na vertical */
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--linha);
+  border-radius: 50%;                 /* 50% = círculo */
+  transition: background-color .15s, border-color .15s;
+}
+.seta::before {
+  /* \ O "V": um quadradinho com borda só à direita e embaixo, girado 45 graus. Fica apontando para BAIXO (= "abrir"). */
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-right: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform .2s;
+}
+button.cartao-cab:hover .seta { border-color: var(--ink); }
+.cartao.aberto .seta { background: var(--ink); border-color: var(--ink); }
+.cartao.aberto .seta::before {
+  /* \ Aberto: gira mais 180 graus (45 - 180 = -135) e aponta para CIMA (= "fechar"). A transition anima o giro. */
+  border-color: var(--papel);
+  transform: translateY(2px) rotate(-135deg);
+}
+.cartao-corpo { padding: 4px 12px 14px; }
+.cartao-destaque { background: var(--papel2); }     /* o cartão Altura tem fundo um pouco diferente */
+.cartao-destaque .cartao-mini { border-color: var(--ink2); }
+.cartao-breve { border-style: dashed; }             /* partes sem variações: borda tracejada, "em construção" */
+.cartao-breve .cartao-cab { min-height: 52px; }
+.cartao-breve .cartao-titulo { color: var(--ink2); font-size: 17px; }
+.dica { margin: 8px 0 0; font-size: 14px; color: var(--ink2); }
+
+.selo {                               /* etiquetas como "variações em breve" */
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  border: 1px dashed var(--linha);
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+/* ---------- Fileira de miniaturas (seletor) ---------- */
+.seletor + .seletor { margin-top: 14px; }
+/* \ a + b = b que vem LOGO DEPOIS de a. Só põe espaço entre duas fileiras seguidas (não antes da primeira). */
+.chave + .seletor { margin-top: 4px; }
+.seletor-cab { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.seletor-nome { font-size: 15px; font-weight: 600; color: var(--ink2); }
+.seletor-valor {                      /* o valor atual em verde, à direita (ex.: +2) */
+  font: 700 16px var(--titulo);
+  min-width: 40px;
+  text-align: center;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--verde-fundo);
+  color: var(--verde-texto);
+}
+.miniaturas {
+  display: grid;
+  grid-auto-flow: column;             /* as miniaturas vão sempre para o lado (nunca descem para outra linha) */
+  grid-auto-columns: calc((100% - 32px) / 5);
+  /* \ Cada miniatura tem 1/5 da largura (menos os 4 espaços de 8px). Assim cabem 5 à vista:
+     \ com 3 níveis, sobram 2 espaços vazios à direita; com 7, as 2 últimas ficam escondidas e a fileira desliza. */
+  gap: 8px;
+  overflow-x: auto;                   /* se passar de 5, aparece a rolagem para o lado */
+  scroll-snap-type: x mandatory;      /* ao soltar a rolagem, ela "encaixa" numa miniatura (não para no meio) */
+  padding: 7px 7px 8px 2px;           /* espaço para o losango amarelo e o "pulinho" do hover não serem cortados */
+  margin: -7px -7px -8px -2px;        /* ...e margem negativa igual, para a fileira continuar no mesmo lugar */
+  scrollbar-width: thin;
+}
+.miniaturas > .mini { scroll-snap-align: start; }
+.mini {
+  position: relative;                 /* referência para o losango amarelo (::after) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 2px;
+  background: var(--papel);
+  border: 2px solid var(--linha);
+  border-radius: 9px;
+  transition: transform .12s, border-color .12s, box-shadow .12s;
+}
+.mini canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  background: #ffffff;
+  border-radius: 5px;
+}
+.mini-num { font: 600 15px/1.2 var(--titulo); color: var(--ink2); }
+.mini:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--ink2); }
+/* \ :not(:disabled) = "menos quando estiver desligado". A miniatura sobe 2px ao passar o mouse. */
+.mini.ativo {
+  border-color: var(--ink);
+  background: var(--verde-fundo);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.mini.ativo .mini-num { color: var(--verde-texto); }
+.mini.ativo::after {
+  /* \ O losango amarelo no canto da escolhida (o brilho dos olhos do Dw nas tirinhas).
+     \ É um quadrado de 10px girado 45 graus, posicionado para fora do canto (top/right negativos). */
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--amarelo);
+  border: 2px solid var(--ink);
+  transform: rotate(45deg);
+}
+.mini:disabled { opacity: .35; cursor: default; }
+
+/* ---------- Interruptor "Separar esquerda e direita" ----------
+   \ Por baixo é um checkbox comum, mas escondido. O que aparece é o .chave-trilho, desenhado com CSS.
+   \ "input:checked + .chave-trilho" = o trilho que vem logo depois de um checkbox MARCADO. */
+.chave { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink2); cursor: pointer; min-height: 44px; }
+.chave input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+/* \ Esconde o checkbox sem usar display: none (assim ele continua funcionando com o teclado). */
+.chave-trilho {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--papel2);
+  transition: background-color .15s;
+}
+.chave-trilho::after {                /* a bolinha */
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform .15s;
+}
+.chave input:checked + .chave-trilho { background: var(--verde); }
+.chave input:checked + .chave-trilho::after { transform: translateX(18px); }   /* a bolinha anda para a direita */
+.chave input:focus-visible + .chave-trilho { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+
+/* ---------- Aba Cor ---------- */
+.tom-extras { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.tom-livre { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.tom-livre input[type="color"] { width: 56px; height: 44px; padding: 2px; border: 2px solid var(--ink); border-radius: 8px; background: var(--papel); cursor: pointer; }
+
+/* ---------- Categorias ainda bloqueadas (Rosto, Cabelo...) ---------- */
+.vagas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.vaga {                               /* os quadrados tracejados com "?" */
+  aspect-ratio: 1;
+  border: 2px dashed var(--linha);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--linha);
+  font: 700 28px var(--titulo);
+}
+.cartao-aviso { padding: 0 12px 12px; }            /* os dois cartões das categorias bloqueadas (esboço e roteiro) */
+.cartao-aviso > .cartao-cab { padding: 8px 0; min-height: 52px; }
+.cartao-aviso h3 { margin: 0; }
+.roteiro-titulo { padding-top: 10px; font: 700 21px var(--titulo); }
+.roteiro { list-style: none; margin: 12px 0 0; padding: 0; }   /* list-style: none tira os números da lista <ol> */
+.roteiro li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;   /* [quadradinho] [nome] [estado] */
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--linha);
+}
+.roteiro li:last-child { border-bottom: 0; }   /* :last-child = o último da lista (sem linha embaixo) */
+.roteiro .ponto { width: 14px; height: 14px; border: 2px solid var(--ink); justify-self: center; }
+.roteiro .feito .ponto { background: var(--verde); }
+.roteiro .agora .ponto { background: var(--amarelo); }
+.roteiro .aqui { font-weight: 800; }
+.roteiro small { color: var(--ink2); font-size: 13px; }
+.painel-rodape { padding: 12px 0 14px; font-size: 14px; color: var(--ink2); }
+
+
+/* =============================================================================
+   9. JANELA DE EXPORTAÇÃO (MODAL)
+   ============================================================================= */
+.modal {
+  position: fixed;                    /* fixed = preso à TELA (não rola com a página) */
+  inset: 0;                           /* atalho para top/right/bottom/left = 0: cobre a tela inteira */
+  z-index: 20;                        /* por cima até do cabeçalho (10) */
+  display: grid;
+  place-items: center;                /* a caixa fica no meio da tela */
+  padding: 16px;
+  background: rgba(20, 18, 32, .55);  /* rgba = cor com transparência (.55 = 55%): escurece o fundo */
+}
+.modal-caixa {
+  width: min(460px, 100%);
+  background: var(--papel);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 8px 8px 0 var(--sombra);
+  padding: 20px;
+}
+.modal-caixa h2 { font: 700 28px var(--titulo); margin: 0 0 12px; }
+.modal-img {
+  background-color: #f4f4f4;
+  background-image: conic-gradient(#e2e2e2 25%, #f4f4f4 0 50%, #e2e2e2 0 75%, #f4f4f4 0);
+  background-size: 24px 24px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.modal-img img { display: block; width: 100%; image-rendering: pixelated; }
+.modal-dica { font-size: 14px; color: var(--ink2); }
+.modal-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+
+/* =============================================================================
+   10. EDITOR DE PARTES (MODO DESENVOLVEDOR)
+   =============================================================================
+   \ O editor tem um visual escuro de propósito: é a "oficina", separada da parte bonita para o usuário. */
+.painel-editor {
+  position: sticky;
+  top: calc(var(--topo) + 16px);
+  max-height: calc(100vh - var(--topo) - 32px);   /* nunca mais alto que a tela... */
+  overflow: auto;                                  /* ...e se o conteúdo passar disso, ganha rolagem própria */
+  background-color: #24222f;
+  color: #ffffff;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 6px 6px 0 var(--sombra);
+  padding: 12px 18px 16px;
+}
+.painel-editor h3 { margin: 4px 0 10px; font: 700 18px var(--titulo); }
+.painel-editor button {
+  background-color: #4a4860;
+  color: #ffffff;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 0.82rem;                 /* rem = proporcional ao tamanho de letra da página (0.82 x 16px ≈ 13px) */
+}
+.painel-editor button:hover { background-color: #5e5c78; }
+
+.editor-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.editor-rotulo { font-size: 0.85rem; margin: 6px 0 4px; }
+.painel-editor select,
+.painel-editor input[type="number"],
+.painel-editor input[type="text"] {
+  /* \ Vários seletores separados por vírgula recebem o MESMO estilo. */
+  background-color: #1a1a1a;
+  color: #ffffff;
+  border: 1px solid #555555;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.campo-curto { width: 52px; }
+.campo-nome { width: 130px; }
+
+/* A grade de pixels: cada célula é uma <div>. As linhas de 1px entre elas são o fundo escuro aparecendo pelo "gap". */
+.editor-caixa { overflow: auto; max-height: 60vh; margin: 4px 0 6px; }
+.editor-grade {
+  display: grid;
+  gap: 1px;
+  background-color: #111111;
+  padding: 1px;
+  width: max-content;                 /* a grade tem a largura que precisar (a caixa de fora rola) */
+  user-select: none;                  /* arrastar o mouse não seleciona o texto das células */
+  -webkit-user-select: none;
+}
+.g-cab {                              /* números das colunas e linhas */
+  background-color: #3a3a3a;
+  color: #ffd84d;
+  font: 9px monospace;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.g-canto, .g-col { height: 16px; }
+.g-lin { height: var(--cel); }        /* --cel: tamanho da célula, calculado pelo script conforme a largura da parte */
+.g-cab.sel { background-color: #8a6d00; color: #ffffff; }
+.g-cab.elastica { background-color: #1e6fd9; color: #ffffff; font-weight: bold; font-size: 10px; overflow: hidden; white-space: nowrap; }
+.g-cel {
+  position: relative;
+  height: var(--cel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 10px monospace;
+  cursor: crosshair;                  /* cursor em cruz: "aqui se pinta" */
+}
+.g-cel.vazio, .paleta-botao.vazio {   /* o dígito 0 (transparente) mostra um xadrez escuro */
+  background-color: #333333;
+  background-image: conic-gradient(#3d3d3d 25%, #2b2b2b 0 50%, #3d3d3d 0 75%, #2b2b2b 0);
+  background-size: 8px 8px;
+}
+.g-cel.sel::after {                   /* a seleção amarela por cima da célula */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: rgba(255, 216, 77, 0.40);
+  box-shadow: inset 0 0 0 1px #ffd84d;   /* inset = sombra para DENTRO (vira uma borda interna) */
+  pointer-events: none;
+}
+.g-cel[data-a]::before {
+  /* \ Âncoras: o número vem do atributo data-a da célula. attr(data-a) copia esse valor para dentro do ::before. */
+  content: attr(data-a);
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 2px;
+  font: bold 9px/11px monospace;
+  background-color: var(--ac, #ff00ff);   /* --ac é a cor da âncora, definida pelo script em cada célula */
+  color: #000000;
+  z-index: 2;
+  pointer-events: none;
+}
+.g-cel.ancora { box-shadow: inset 0 0 0 2px var(--ac, #ff00ff); }
+.g-cel.herdada { outline: 2px dashed var(--ac, #ff00ff); outline-offset: -2px; }
+
+.editor-paleta { display: flex; gap: 3px; }
+.painel-editor .paleta-botao {
+  width: 30px;
+  height: 26px;
+  border: 2px solid #555555;
+  border-radius: 4px;
+  font: 12px monospace;
+  color: #999999;
+  padding: 0;
+}
+.paleta-botao.ativo { border-color: #ffffff !important; box-shadow: 0 0 0 1px #ffd84d; }
+.painel-editor .editor-linha > button.ativo { background-color: #2f6fdb; }
+.painel-editor:focus { outline: none; }
+.editor-status { font-size: 0.8rem; color: #ffd84d; margin: 8px 0; min-height: 1.2em; }
+.editor-codigo {
+  width: 100%;
+  background-color: #1a1a1a;
+  color: #cccccc;
+  border: 1px solid #555555;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 0.8rem;
+  white-space: pre;                   /* respeita os espaços e quebras de linha do código, sem juntar */
+}
+
+
+/* =============================================================================
+   11. TELAS MENORES (RESPONSIVO)
+   =============================================================================
+   \ @media (max-width: 1100px) { ... } = "as regras aqui dentro só valem quando a tela tiver ATÉ 1100px".
+   \ Como ficam no FIM do arquivo, vencem as regras de cima quando a condição é verdadeira. */
+
+@media (max-width: 1100px) {
+  /* Notebook pequeno / tablet: 2 colunas. O painel desce para baixo do quadro. */
+  .app { grid-template-columns: 84px minmax(0, 1fr); }
+  .painel { grid-column: 2; }         /* grid-column: em qual coluna o elemento fica */
+  .trilho { grid-row: 1 / span 3; }   /* grid-row: 1 / span 3 = começa na linha 1 e ocupa 3 linhas da grade */
+  .palco { position: static; }        /* static = deixa de grudar (o painel está embaixo, não ao lado) */
+}
+
+@media (max-width: 1280px) {
+  /* Desenvolvedor em tela média: o quadro fica preso à esquerda; editor e painel ficam empilhados à direita. */
+  .app.dev { grid-template-columns: 84px minmax(280px, 1fr) minmax(0, 1.25fr); }
+  .app.dev .palco { position: sticky; grid-row: 1 / span 2; }
+  .app.dev .painel-editor { grid-column: 3; position: static; max-height: none; }
+  .app.dev .painel { grid-column: 3; }
+  .app.dev .trilho { grid-row: 1 / span 2; }
+}
+
+@media (max-width: 720px) {
+  /* Celular: uma coluna só. Ordem: categorias (rolando de lado) > quadro (grudado no topo) > painel. */
+  .topo { position: static; padding: 10px 12px; }   /* no celular o cabeçalho rola junto, para sobrar espaço */
+  .marca h1 { font-size: 22px; }
+  .acoes .bt { min-height: 40px; padding: 6px 10px; font-size: 14px; }
+  .acoes .bt-icone { width: 40px; }
+  .app, .app.dev { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px 12px 40px; }
+  .painel, .app.dev .painel, .painel-editor, .app.dev .painel-editor { grid-column: 1; }
+  .app.dev .palco, .app.dev .trilho { grid-row: auto; }
+  .trilho { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
+  /* \ flex-direction: row + overflow-x: auto = os botões ficam em linha e dá para deslizar para o lado. */
+  .trilho-bt { flex: none; width: 78px; }
+  .palco, .app.dev .palco { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 18px 0 10px; gap: 10px; }
+  .moldura, .app.dev .moldura { width: min(100% - 24px, 42vh); }
+  .quadro { box-shadow: 5px 5px 0 var(--sombra); }
+  .balao { bottom: calc(100% - 22px); font-size: 15px; padding: 7px 12px 9px; max-width: 72%; }
+  .rabo-halo { stroke-width: 8; }
+  .rabo-linha { stroke-width: 4; }
+  .barra-palco { gap: 8px; }
+  .grupo-zoom input[type="range"] { width: 80px; }
+  .painel { padding: 16px 14px 4px; }
+  .painel-editor { position: static; max-height: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* \ Quem pediu ao sistema "reduzir movimento" (acessibilidade) não vê o pulinho nem as animações. */
+  .pulo, .balao.entra { animation: none; }
+  .mini, .bt, .seta::before { transition: none; }
+}

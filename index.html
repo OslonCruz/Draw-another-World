@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<!--
+  \ SERVE PARA: Avisar ao navegador que este arquivo é HTML moderno (HTML5).
+  \ O QUE FAZ: Sem esta linha, o navegador entra no "modo de compatibilidade" e alguns estilos se comportam de um jeito antigo.
+-->
+<html lang="pt-BR">
+<!--
+  \ lang="pt-BR": diz o idioma da página. Ajuda leitores de tela (que leem em voz alta) e o tradutor automático do navegador.
+-->
+<head>
+  <!-- \ O <head> guarda informações SOBRE a página (nada aqui aparece desenhado na tela). -->
+
+  <meta charset="UTF-8">
+  <!-- \ SERVE PARA: Usar a tabela de letras UTF-8, que tem acentos (ç, ã, é). Sem isso, "Cabeça" poderia virar "CabeÃ§a". -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- \ SERVE PARA: No celular, usar a largura real da tela. Sem isso, o celular finge ter 980px e mostra tudo minúsculo. -->
+
+  <meta name="darkreader-lock">
+  <!--
+    \ SERVE PARA: Pedir a extensões de "modo noturno" (como a Dark Reader) que NÃO repintem a página.
+    \ O site já tem o próprio modo noturno (botão ☾/☀ no topo); se a extensão repintar por cima, as cores
+    \ ficam erradas (por exemplo, o balão de fala cinza).
+  -->
+
+  <title>Draw'another World</title>
+  <!-- \ SERVE PARA: O nome que aparece na aba do navegador. -->
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- \ SERVE PARA: Abrir a conexão com o Google Fonts antes de precisar dela (as fontes chegam mais rápido). -->
+
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Tiny5&display=swap" rel="stylesheet">
+  <!--
+    \ SERVE PARA: Baixar as fontes da página: Fredoka (títulos e botões), Nunito (textos) e Tiny5 (a fala do balão,
+    \ uma fonte em pixel art parecida com a do Aseprite, a mesma pegada das letras das tirinhas).
+    \ wght@500;600;700 = quais "pesos" (espessuras) baixar. display=swap = mostra uma fonte comum enquanto a bonita carrega.
+  -->
+
+  <link rel="stylesheet" href="style.css">
+  <!-- \ SERVE PARA: Ligar o arquivo de estilos (cores, tamanhos, posições). Todo o visual está lá. -->
+</head>
+<body>
+
+  <!--
+    =============================================================================
+    TOPO: nome do projeto e ações gerais
+    =============================================================================
+    \ <header> é uma "caixa" com significado: é o cabeçalho da página.
+    \ No CSS, a classe "topo" faz ele ficar grudado no alto da tela ao rolar (position: sticky).
+  -->
+  <header class="topo">
+    <div class="marca">
+      <h1>Draw<span>'</span>another World</h1>
+      <!-- \ <h1> = o título mais importante da página. O <span> em volta do apóstrofo deixa pintar só ele de verde no CSS. -->
+      <p>Criador de personagem</p>
+    </div>
+
+    <nav class="acoes" aria-label="Ações">
+      <!--
+        \ <nav> = um grupo de botões de navegação/ação. aria-label dá um nome ao grupo para leitores de tela.
+        \ type="button": diz que o botão não envia formulário (só roda o que o script mandar).
+        \ title: o texto que aparece quando o mouse para em cima. aria-label: o nome lido pelo leitor de tela
+        \ (útil em botões que só têm um símbolo, como ↶).
+        \ Os "id" são os nomes que o script.js usa para achar cada botão (ex.: $('btDesfazer')).
+      -->
+      <button id="btDesfazer" class="bt bt-icone" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"></button>
+      <button id="btRefazer" class="bt bt-icone" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer"></button>
+      <button id="btSom" class="bt bt-icone" type="button" title="Som ligado" aria-pressed="true" aria-label="Som"></button>
+      <button id="btTema" class="bt bt-icone" type="button" title="Mudar para o modo noturno" aria-label="Modo noturno"></button>
+      <!-- \ Os botões com ícone começam vazios: o script desenha neles os ícones em pixel art (lista ICONES_BOTOES). -->
+      <!-- \ Botão de tema: mostra a lua ou o sol (função aplicarTema). -->
+      <!-- \ aria-pressed="true/false": diz se o botão está "ligado". Com o som desligado, o script troca o ícone pela nota com um X (função mostrarSom). -->
+      <button id="btPadrao" class="bt" type="button" title="Volta todas as partes ao nível 0">Recomeçar</button>
+      <button id="btAleatorio" class="bt bt-verde" type="button" title="Sorteia um personagem novo">Surpreenda-me</button>
+      <button id="btExportar" class="bt" type="button">Exportar PNG</button>
+      <button id="botaoDev" class="bt bt-dev" type="button" aria-pressed="false">Desenvolvedor</button>
+      <!--
+        \ Nenhum botão tem onclick aqui no HTML: TODOS são ligados pelo script, num lugar só (função ligarInterface).
+        \ Assim, para saber o que um botão faz, basta procurar o id dele no script.js.
+      -->
+    </nav>
+  </header>
+
+
+  <!--
+    =============================================================================
+    ÁREA PRINCIPAL: até 4 colunas lado a lado
+    =============================================================================
+    \ <main> = o conteúdo principal. A classe "app" vira uma GRADE (display: grid) no CSS:
+    \   modo normal       : [trilho] [quadro] [painel]
+    \   modo Desenvolvedor: [trilho] [quadro] [editor] [painel]   (o script põe a classe "dev" no <main>)
+    \ A ordem das colunas na tela é a mesma ordem em que as caixas aparecem aqui dentro.
+  -->
+  <main id="app" class="app">
+
+    <!-- COLUNA 1: categorias. Fica vazia aqui: o script.js cria um botão para cada item da lista CATEGORIAS (função criarTrilho). -->
+    <nav id="trilho" class="trilho" aria-label="Categorias"></nav>
+
+
+    <!-- COLUNA 2: o palco = o quadro da tirinha com o personagem + a barra de zoom e fundos. -->
+    <section class="palco" aria-label="Personagem">
+
+      <div class="moldura">
+        <!--
+          \ A "moldura" é uma caixa em volta do quadro só para posicionar o balão de fala.
+          \ O quadro corta tudo que sai dele (overflow: hidden); a moldura NÃO corta. Por isso o balão fica aqui,
+          \ fora do quadro: ele pode "vazar" pela borda, como se a fala estivesse saindo do quadrinho.
+        -->
+        <div id="quadro" class="quadro" data-fundo="tirinha">
+          <!-- \ data-fundo: um "atributo de dados" livre ('tirinha', 'verde' ou 'transparente'). O CSS lê esse valor para mudar o visual. -->
+          <canvas id="meuCanvas" width="64" height="64" title="Arraste para mover · rodinha para zoom · duplo clique centraliza"></canvas>
+          <!--
+            \ O <canvas> é a folha de desenho. width e height = 64 é o tamanho REAL em pixels (o desenho do personagem).
+            \ O CSS estica essa folha para caber no quadro sem borrar (image-rendering: pixelated).
+          -->
+        </div>
+
+        <svg id="rabo" class="rabo" aria-hidden="true" hidden>
+          <path class="rabo-halo" />
+          <path class="rabo-linha" />
+        </svg>
+        <div id="balao" class="balao" role="status" aria-live="polite" hidden>
+          <span id="balaoTexto"></span>
+        </div>
+        <!--
+          \ A FALA, como nas tirinhas: um balão + um risquinho curvo que aponta para quem fala.
+          \ O balão: "hidden" = começa escondido; o script mostra e esconde (função falar).
+          \   role="status" + aria-live="polite": o leitor de tela lê a fala quando ela muda, sem interromper o usuário.
+          \ O risquinho (<svg id="rabo">) é uma folha de desenho transparente do tamanho do quadro, por cima dele.
+          \   O script calcula onde a BOCA do personagem aparece na tela (âncora "boca" da parte bochecha)
+          \   e desenha uma curva da base do balão até perto da boca (função posicionarBalao).
+          \   Por isso os dois <path> estão vazios aqui: o "d" (o caminho da linha) é escrito pelo script.
+          \   São dois caminhos iguais: um branco e grosso por baixo (o "halo", que separa o risco do que está
+          \   atrás) e um escuro e fino por cima (a linha de verdade).
+        -->
+      </div>
+
+      <div class="barra-palco">
+        <div class="grupo-zoom" role="group" aria-label="Zoom da câmera">
+          <button id="btZoomMenos" class="bt bt-icone" type="button" aria-label="Diminuir zoom"></button>
+          <input type="range" id="barraZoom" min="1" max="6" step="1" value="1" aria-label="Zoom">
+          <!-- \ type="range" = barra deslizante. min/max/step = de 1 a 6, de 1 em 1. O script reage a cada movimento (função definirZoom). -->
+          <button id="btZoomMais" class="bt bt-icone" type="button" aria-label="Aumentar zoom"></button>
+          <span id="labelZoom" class="zoom-valor">1x</span>
+          <button id="btCentralizar" class="bt bt-icone" type="button" title="Centralizar e voltar ao 1x" aria-label="Centralizar"></button>
+          <!-- \ Os botões com ícone começam vazios: o script desenha neles os ícones em pixel art (lista ICONES_BOTOES). -->
+        </div>
+
+        <div class="fundos" role="radiogroup" aria-label="Fundo">
+          <!--
+            \ Três botões que funcionam como "rádio" (só um fica escolhido). role="radio" e aria-checked contam isso
+            \ ao leitor de tela; o script troca a classe "ativo" e o aria-checked (função definirFundo).
+            \ O <i> vazio dentro de cada botão é o quadradinho de amostra da cor, pintado pelo CSS.
+          -->
+          <button type="button" class="fundo-bt ativo" data-fundo="tirinha" role="radio" aria-checked="true" title="Parede branca e chão cinza, como nas tirinhas"><i></i>Tirinha</button>
+          <button type="button" class="fundo-bt" data-fundo="verde" role="radio" aria-checked="false" title="Fundo de trabalho: destaca o contorno do personagem"><i></i>Fundo verde</button>
+          <button type="button" class="fundo-bt" data-fundo="transparente" role="radio" aria-checked="false" title="Sem fundo (como no PNG exportado)"><i></i>Transparente</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!--
+      COLUNA 3 (só no modo Desenvolvedor): o editor de partes (matriz de pixels).
+      \ Começa com "hidden". O botão Desenvolvedor mostra o editor e põe a classe "dev" no <main>,
+      \ e aí o CSS abre a 4ª coluna. A caixa fica vazia aqui: todo o conteúdo do editor é criado pelo script (função criarEditor).
+    -->
+    <div id="editor-partes" class="painel-editor" hidden></div>
+
+
+    <!--
+      ÚLTIMA COLUNA: o painel com os cartões da categoria escolhida.
+      \ <aside> = conteúdo ao lado do principal. aria-labelledby aponta para o título (h2), que vira o nome da região.
+      \ O título, a descrição e os cartões mudam quando você troca de categoria (função abrirCategoria).
+    -->
+    <aside id="painel" class="painel" aria-labelledby="tituloCategoria">
+      <header class="painel-cab">
+        <div class="painel-titulo">
+          <h2 id="tituloCategoria">Corpo</h2>
+          <button id="btTodas" class="bt bt-pequeno" type="button">Abrir todas</button>
+        </div>
+        <p id="descCategoria"></p>
+      </header>
+      <div id="menu-partes"></div>
+      <!-- \ Fica vazio aqui: o script monta um cartão para cada grupo da categoria (funções renderizarPainel e criarCartaoGrupo). -->
+    </aside>
+  </main>
+
+
+  <!--
+    =============================================================================
+    JANELA DE EXPORTAÇÃO (modal)
+    =============================================================================
+    \ Fica por cima de tudo (position: fixed no CSS) e começa escondida. O script mostra ao clicar em "Exportar PNG".
+    \ role="dialog" + aria-modal="true": avisam ao leitor de tela que é uma janela e que o resto da página fica "em pausa".
+  -->
+  <div id="modalExportar" class="modal" hidden>
+    <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="tituloExportar">
+      <h2 id="tituloExportar">Seu personagem</h2>
+      <div class="modal-img"><img id="imgExportar" alt="Personagem exportado em PNG"></div>
+      <!-- \ alt = descrição da imagem para quem não consegue vê-la. O "src" (a imagem em si) é preenchido pelo script. -->
+      <p class="modal-dica">Fundo transparente, ampliado 8x sem borrar. Se o botão não baixar, clique com o botão direito na imagem e escolha “Salvar imagem”.</p>
+      <div class="modal-acoes">
+        <a id="linkExportar8" class="bt bt-verde" download="personagem-512.png">Baixar 512×512</a>
+        <a id="linkExportar1" class="bt" download="personagem-64.png">Baixar 64×64</a>
+        <!-- \ Um link <a> com "download" baixa o arquivo em vez de abrir. O valor é o nome sugerido do arquivo. -->
+        <button id="btFecharModal" class="bt" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <!--
+    \ O script vem por ÚLTIMO, antes de fechar o <body>: assim, quando ele roda, todos os elementos acima já existem
+    \ e o getElementById consegue encontrá-los.
+  -->
+</body>
+</html>

@@ -1,0 +1,3625 @@
+// =============================================================================
+// DRAW'ANOTHER WORLD — CRIADOR DE PERSONAGEM (script.js)
+// =============================================================================
+/*
+  \ MAPA DO ARQUIVO (cada etapa só usa coisas das etapas de cima ou funções que rodam depois do carregamento):
+  \   ETAPA 1  : as cores e as PARTES do corpo (as matrizes de pixels). É aqui que você desenha.
+  \   ETAPA 2  : as listas que montam a interface (grupos, categorias, ícones, tons de pele, falas).
+  \   ETAPA 3  : o estado (o que está escolhido agora) e as folhas de desenho (canvas).
+  \   ETAPA 4  : o motor de desenho (como cada parte vira pixels e se pendura nas outras).
+  \   ETAPA 5  : as regras de forma, comprimento e altura geral.
+  \   ETAPA 6  : as mudanças no personagem (todas passam por um lugar só), histórico e memória do navegador.
+  \   ETAPA 7  : a cor da pele.
+  \   ETAPA 8  : a interface (trilho de categorias, cartões, fileiras de miniaturas).
+  \   ETAPA 9  : os efeitos (realce, balão de fala, som, pulinho), a câmera e o fundo.
+  \   ETAPA 10 : exportar o PNG, o tema e a ligação dos botões.
+  \   ETAPA 11 : o editor de partes (modo Desenvolvedor).
+  \   ETAPA 12 : a inicialização (o que roda quando a página abre).
+
+  \ PALAVRAS QUE APARECEM MUITO:
+  \   parte        : um pedaço do corpo com nome (testa, peito, bracoEsq...). Fica em PARTES.
+  \   nível        : qual desenho da parte está em uso, de -2 a +2 (0 = o desenho padrão).
+  \   forma        : o nível de desenho escolhido para a parte (mais magra, mais larga...).
+  \   comprimento  : quantas linhas a parte ganha (+) ou perde (-), repetindo ou tirando as linhas elásticas.
+  \   altura geral : põe o mesmo comprimento em todas as partes do CORPO de uma vez.
+  \   grupo        : o que vira um cartão no painel (ex.: Braços = bracoEsq + bracoDir).
+  \   plano 64x64  : o "papel quadriculado" do personagem: x de 0 a 63 (esquerda para direita), y de 0 a 63 (cima para baixo).
+*/
+
+
+// =============================================================================
+// ETAPA 1: AS CORES E AS PARTES DO CORPO
+// =============================================================================
+
+const PALETA = [null, '#000000', '#2b2b2b', '#555555', '#808080', '#aaaaaa', '#d5d5d5', '#ffffff'];
+/*
+  \ SERVE PARA: Traduzir cada dígito das matrizes numa cor. O dígito é a posição na lista:
+  \   0 = transparente (não pinta nada), 1 = preto, 2 a 6 = os tons da pele (2 o mais escuro, 6 a luz), 7 = branco.
+  \ As cores 2 a 6 são trocadas pela aba Cor (função aplicarTom); por isso esta lista não é "const" por dentro.
+*/
+
+/*
+  \ AS PARTES DO CORPO. Cada parte é uma "figurinha" escrita com UM DÍGITO POR PIXEL (dígitos da PALETA).
+  \ Formato de uma parte (só 'z' e 'niveis' são obrigatórios):
+
+        nomeDaParte: {
+          z: 10,                      ordem de empilhamento: maior z = desenhado por cima.
+          niveis: {                   um desenho para cada nível. O nível '0' é obrigatório.
+            '0': {
+              x: 23, y: 30,           onde fica o canto de cima à esquerda do desenho no plano 64x64.
+              ancoras: { 1: [36, 33] },  (opcional) onde fica cada âncora neste nível. Nível sem a âncora usa a do '0'.
+              linhas: ['0433', ...]   o desenho, uma linha de texto por linha de pixels.
+            }
+          },
+          pontos:  { 1: 'ombroEsq' },        (opcional) dá nome às âncoras (de 1 a 9).
+          prende:  { em: 'peito', ponto: 'ombroEsq', meu: 'peitoEsq' },
+                                             (opcional) pendura a parte num PAI: a âncora 'meu' desta parte fica sempre
+                                             em cima da âncora 'ponto' do pai. Se faltar uma das âncoras, a parte não anda.
+          segue:   { de: 'peito', linha: 30 },
+                                             (opcional) a linha 'linha' desta parte fica sempre na mesma altura da linha
+                                             'linha' da parte 'de' (sem âncoras: só acompanha o sobe e desce).
+          elasticas: { linhas: [37], mais: [43, 41], menos: [41] },
+                                             (opcional) as linhas (números de y do plano) que se repetem ou somem quando o
+                                             COMPRIMENTO muda. 'linhas' vale para esticar e encolher; 'mais' (só esticar) e
+                                             'menos' (só encolher) valem no lugar de 'linhas' quando existem.
+                                             A ordem é a prioridade: a primeira da lista é a primeira a repetir (ou sumir).
+                                             Uma linha pode repetir várias vezes, mas só pode sumir uma vez.
+          comprimentoDe: 'peito',            (opcional) o comprimento desta parte é sempre igual ao da outra (os ombros
+                                             crescem junto com o peito). Ela não ganha seletor próprio.
+          foraDaAlturaGeral: true,           (opcional) a altura geral não mexe nesta parte; ela só muda pelo próprio
+                                             seletor 'Comprimento' (ex.: a testa).
+          min: 0, max: 0                     (opcional) limita os níveis que o editor oferece para a parte.
+        }
+
+  \ Nas linhas, o comentário "// linha 30" diz em qual y do plano aquela linha cai. Ajuda a mexer à mão.
+*/
+const PARTES = {
+
+  // ---------------------------------------------------------------- CABEÇA
+  testa: {
+    // A cabeça acima dos olhos (linhas 14 a 20). -2 = alto da cabeça mais arredondado e estreito; +2 = mais largo e reto.
+    z: 11.5,
+    segue: { de: 'peito', linha: 30 },   // acompanha o topo do peito (sobe quando o corpo cresce)
+    elasticas: { linhas: [20], menos: [20, 19] },          // o comprimento da testa repete (ou tira) a linha 20, na redução '-2' tira a linha 20 depois a 19.
+    foraDaAlturaGeral: true,              // a altura do corpo não estica a testa; ela tem o seu próprio 'Comprimento'
+    niveis: {
+      '-2': {
+        x: 21, y: 14,
+        linhas: [
+          '00000000000000000',   // linha 14
+          '00000666644430000',   // linha 15
+          '00006655555443000',   // linha 16
+          '00066555555544300',   // linha 17
+          '00665555555554430',   // linha 18
+          '00655555555554430',   // linha 19
+          '06555555555554443'    // linha 20
+        ]
+      },
+      '-1': {
+        x: 21, y: 14,
+        linhas: [
+          '00000066644300000',   // linha 14
+          '00006665554443000',   // linha 15
+          '00066555555444300',   // linha 16
+          '00665555555544430',   // linha 17
+          '00655555555554430',   // linha 18
+          '06655555555554443',   // linha 19
+          '06555555555554443'    // linha 20
+        ]
+      },
+      '0': {
+        x: 21, y: 14,
+        linhas: [
+          '00000666644430000',   // linha 14
+          '00006665554443000',   // linha 15
+          '00066555555444300',   // linha 16
+          '00665555555544430',   // linha 17
+          '06655555555554443',   // linha 18
+          '06555555555554443',   // linha 19
+          '06555555555554443'    // linha 20
+        ]
+      },
+      '1': {
+        x: 21, y: 14,
+        linhas: [
+          '00000666644330000',   // linha 14
+          '00066655554443300',   // linha 15
+          '00665555555444330',   // linha 16
+          '06655555555544430',   // linha 17
+          '06555555555554443',   // linha 18
+          '06555555555554443',   // linha 19
+          '06555555555554443'    // linha 20
+        ]
+      },
+      '2': {
+        x: 21, y: 14,
+        linhas: [
+          '00006666644433300',   // linha 14
+          '00066555554444330',   // linha 15
+          '00665555555444433',   // linha 16
+          '06655555555544443',   // linha 17
+          '06555555555554443',   // linha 18
+          '06555555555554443',   // linha 19
+          '06555555555554443'    // linha 20
+        ]
+      }
+    }
+  },
+
+  faixaOlhos: {
+    // As 4 linhas (21 a 24) onde ficarão os olhos. Desenho único por enquanto (por isso min e max = 0).
+    z: 11, min: 0, max: 0,
+    segue: { de: 'peito', linha: 30 },
+    niveis: {
+      '0': {
+        x: 25, y: 21,
+        linhas: [
+          '5444445543333',   // linha 21
+          '5444445543333',   // linha 22
+          '5444445543333',   // linha 23
+          '5544445543343'    // linha 24
+        ]
+      }
+    }
+  },
+
+  orelhas: {
+    // A orelha, do lado esquerdo da faixa dos olhos (linhas 21 a 24). Os níveis -1 e 0 ainda são iguais.
+    z: 12,
+    segue: { de: 'peito', linha: 30 },
+    niveis: {
+      '-2': {
+        x: 21, y: 20,
+        linhas: [
+          '0550',   // linha 20
+          '0465',   // linha 21
+          '4655',   // linha 22
+          '6555',   // linha 23
+          '5555'    // linha 24
+        ]
+      },
+      '-1': {
+        x: 21, y: 20,
+        linhas: [
+          '0600',   // linha 20
+          '6565',   // linha 21
+          '6555',   // linha 22
+          '6555',   // linha 23
+          '5555'    // linha 24
+        ]
+      },
+      '0': {
+        x: 20, y: 20,
+        linhas: [
+          '06600',   // linha 20
+          '65565',   // linha 21
+          '65555',   // linha 22
+          '65555',   // linha 23
+          '55555'    // linha 24
+        ]
+      },
+      '1': {
+        x: 19, y: 20,
+        linhas: [
+          '066600',   // linha 20
+          '665565',   // linha 21
+          '655555',   // linha 22
+          '655555',   // linha 23
+          '055555'    // linha 24
+        ]
+      },
+      '2': {
+        x: 19, y: 19,
+        linhas: [
+          '066600',   // linha 19
+          '665560',   // linha 20
+          '655565',   // linha 21
+          '655555',   // linha 22
+          '655555',   // linha 23
+          '055555'    // linha 24
+        ]
+      }
+    }
+  },
+
+  bochecha: {
+    // A cabeça abaixo dos olhos (linhas 25 a 30). Magro (-2) a cheio (+2); o queixo fica sempre na linha 30.
+    z: 12,
+    segue: { de: 'peito', linha: 30 },
+    pontos: { 1: 'boca' },   // a âncora 'boca' é para onde o risquinho do balão de fala aponta
+    niveis: {
+      '-2': {
+        x: 21, y: 25,
+        linhas: [
+          '45555555555554443',   // linha 25
+          '00445555555554430',   // linha 26
+          '00034455555554300',   // linha 27
+          '00003345555543000',   // linha 28
+          '00000333455430000',   // linha 29
+          '00000033344300000'    // linha 30
+        ]
+      },
+      '-1': {
+        x: 21, y: 25,
+        linhas: [
+          '45555555555554443',   // linha 25
+          '00455555555554443',   // linha 26
+          '00045555555554430',   // linha 27
+          '00004455555544300',   // linha 28
+          '00000345555443000',   // linha 29
+          '00000033444330000'    // linha 30
+        ]
+      },
+      '0': {
+        x: 21, y: 25,
+        ancoras: { 1: [32, 28] },   // boca
+        linhas: [
+          '45555555555554443',   // linha 25
+          '04555555555554443',   // linha 26
+          '00455555555554443',   // linha 27
+          '00044555555544430',   // linha 28
+          '00004455555444300',   // linha 29
+          '00000334444433000'    // linha 30
+        ]
+      },
+      '1': {
+        x: 20, y: 25,
+        linhas: [
+          '045555555555554443',   // linha 25
+          '045555555555554443',   // linha 26
+          '004555555555554443',   // linha 27
+          '004555555555544443',   // linha 28
+          '000444555555444430',   // linha 29
+          '000043344444443300'    // linha 30
+        ]
+      },
+      '2': {
+        x: 20, y: 25,
+        linhas: [
+          '4555555555555544443',   // linha 25
+          '4555555555555544443',   // linha 26
+          '4555555555555544443',   // linha 27
+          '0455555555555444443',   // linha 28
+          '0044455555554444330',   // linha 29
+          '0000433444444433300'    // linha 30
+        ]
+      }
+    }
+  },
+
+  // ---------------------------------------------------------------- TRONCO
+  peito: {
+    z: 10,
+    pontos: { 1: 'ombroEsq', 2: 'ombroDir' },
+    segue: { de: 'abdomen', linha: 38 },          // a base do peito fica colada no topo do abdômen
+    elasticas: { mais: [34], menos: [36, 35] },
+    niveis: {
+      '-2': {
+        x: 24, y: 30,
+        ancoras: { 1: [35, 33], 2: [24, 33] },
+        linhas: [
+          '004333333300',   // linha 30
+          '065333333330',   // linha 31
+          '055544444430',   // linha 32
+          '555555544443',   // linha 33
+          '555555554443',   // linha 34
+          '455555554443',   // linha 35
+          '345555554443',   // linha 36
+          '034555534432',   // linha 37
+          '004455433432'    // linha 38
+        ]
+      },
+      '-1': {
+        x: 24, y: 30,
+        ancoras: { 1: [36, 33], 2: [24, 33] },
+        linhas: [
+          '0433333333000',   // linha 30
+          '6543333333330',   // linha 31
+          '5554444444433',   // linha 32
+          '5555555444443',   // linha 33
+          '5555555544443',   // linha 34
+          '5555555544443',   // linha 35
+          '4555555544443',   // linha 36
+          '3455555344432',   // linha 37
+          '0444554334320'    // linha 38
+        ]
+      },
+      '0': {
+        x: 23, y: 30,
+        ancoras: { 1: [36, 33], 2: [23, 33] },
+        linhas: [
+          '043333333333000',   // linha 30
+          '654433333334330',   // linha 31
+          '555444444444433',   // linha 32
+          '555555554444443',   // linha 33
+          '555555555444443',   // linha 34
+          '555555555444443',   // linha 35
+          '455555555444443',   // linha 36
+          '345555553444432',   // linha 37
+          '044455543344320'    // linha 38
+        ]
+      },
+      '1': {
+        x: 22, y: 30,
+        ancoras: { 1: [37, 33], 2: [22, 33] },
+        linhas: [
+          '04433333333333000',   // linha 30
+          '65444333333343300',   // linha 31
+          '65554444444444430',   // linha 32
+          '55555555544444443',   // linha 33
+          '55555555554444443',   // linha 34
+          '55555555554444443',   // linha 35
+          '45555555554444443',   // linha 36
+          '34555555534444432',   // linha 37
+          '04445554433344320'    // linha 38
+        ]
+      },
+      '2': {
+        x: 21, y: 29,
+        ancoras: { 1: [37, 33], 2: [21, 33] },
+        linhas: [
+          '000333333333330000',   // linha 29
+          '044433333333333300',   // linha 30
+          '465444333333344330',   // linha 31
+          '655554444444444443',   // linha 32
+          '555555555544444443',   // linha 33
+          '555555555554444443',   // linha 34
+          '455555555554444443',   // linha 35
+          '455555555534444443',   // linha 36
+          '345555555534444442',   // linha 37
+          '034455554433344320'    // linha 38
+        ]
+      }
+    }
+  },
+
+  ombroDir: {
+    // O ombro do lado direito DO PERSONAGEM (que aparece à esquerda da tela).
+    z: 9,
+    pontos: { 1: 'braco', 2: 'peitoDir' },
+    prende: { em: 'peito', ponto: 'ombroDir', meu: 'peitoDir' },
+    elasticas: { mais: [34] },   // só 'mais': o ombro estica junto com o peito, mas não encolhe
+    comprimentoDe: 'peito',      // o comprimento do ombro é sempre o mesmo do peito
+    niveis: {
+      '-2': {
+        x: 21, y: 32,
+        linhas: [
+          '006',   // linha 32
+          '065',   // linha 33
+          '655',   // linha 34
+          '555',   // linha 35
+          '553'    // linha 36
+        ]
+      },
+      '-1': {
+        x: 20, y: 31,
+        linhas: [
+          '0006',   // linha 31
+          '0065',   // linha 32
+          '0655',   // linha 33
+          '6555',   // linha 34
+          '0554'    // linha 35
+        ]
+      },
+      '0': {
+        x: 20, y: 31,
+        ancoras: { 1: [21, 35], 2: [23, 33] },
+        linhas: [
+          '0066',   // linha 31
+          '0655',   // linha 32
+          '6555',   // linha 33
+          '5555',   // linha 34
+          '0554'    // linha 35
+        ]
+      },
+      '1': {
+        x: 19, y: 31,
+        ancoras: { 1: [20, 35] },
+        linhas: [
+          '00666',   // linha 31
+          '06555',   // linha 32
+          '65555',   // linha 33
+          '55555',   // linha 34
+          '05555'    // linha 35
+        ]
+      },
+      '2': {
+        x: 19, y: 31,
+        ancoras: { 1: [20, 35] },
+        linhas: [
+          '06666',   // linha 31
+          '65555',   // linha 32
+          '55555',   // linha 33
+          '55555',   // linha 34
+          '05555'    // linha 35
+        ]
+      }
+    }
+  },
+
+  ombroEsq: {
+    // O ombro do lado esquerdo DO PERSONAGEM (que aparece à direita da tela, mais na sombra).
+    z: 9,
+    pontos: { 1: 'braco', 2: 'peitoEsq' },
+    prende: { em: 'peito', ponto: 'ombroEsq', meu: 'peitoEsq' },
+    elasticas: { mais: [34] },
+    comprimentoDe: 'peito',
+    niveis: {
+      '-2': {
+        x: 35, y: 32,
+        linhas: [
+          '500',   // linha 32
+          '450',   // linha 33
+          '430',   // linha 34
+          '430'    // linha 35
+        ]
+      },
+      '-1': {
+        x: 35, y: 31,
+        linhas: [
+          '500',   // linha 31
+          '450',   // linha 32
+          '445',   // linha 33
+          '443',   // linha 34
+          '440'    // linha 35
+        ]
+      },
+      '0': {
+        x: 35, y: 31,
+        ancoras: { 1: [36, 35], 2: [35, 33] },
+        linhas: [
+          '550',   // linha 31
+          '445',   // linha 32
+          '443',   // linha 33
+          '443',   // linha 34
+          '440'    // linha 35
+        ]
+      },
+      '1': {
+        x: 35, y: 31,
+        ancoras: { 1: [37, 35] },
+        linhas: [
+          '5500',   // linha 31
+          '4450',   // linha 32
+          '4445',   // linha 33
+          '4443',   // linha 34
+          '4440'    // linha 35
+        ]
+      },
+      '2': {
+        x: 35, y: 31,
+        ancoras: { 1: [37, 35] },
+        linhas: [
+          '5550',   // linha 31
+          '4445',   // linha 32
+          '4443',   // linha 33
+          '4443',   // linha 34
+          '4440'    // linha 35
+        ]
+      }
+    }
+  },
+
+  // ---------------------------------------------------------------- BRAÇOS E MÃOS
+  bracoDir: {
+    z: 8,
+    pontos: { 1: 'ombro', 2: 'mao' },
+    prende: { em: 'ombroDir', ponto: 'braco', meu: 'ombro' },   // o ponto 'braco' do ombro e o ponto 'ombro' do braço ficam juntos
+    elasticas: { linhas: [39, 36] },                              // a mão NÃO estica: só desce junto (pelo ponto 'mao')
+    niveis: {
+      '-2': {
+        x: 20, y: 35,
+        linhas: [
+          '554',   // linha 35
+          '554',   // linha 36
+          '453',   // linha 37
+          '540',   // linha 38
+          '550',   // linha 39
+          '550'    // linha 40
+        ]
+      },
+      '-1': {
+        x: 20, y: 35,
+        linhas: [
+          '5554',   // linha 35
+          '5554',   // linha 36
+          '4553',   // linha 37
+          '0540',   // linha 38
+          '0550',   // linha 39
+          '0550'    // linha 40
+        ]
+      },
+      '0': {
+        x: 20, y: 35,
+        ancoras: { 1: [21, 35], 2: [21, 40] },
+        linhas: [
+          '5554',   // linha 35
+          '5554',   // linha 36
+          '4553',   // linha 37
+          '5540',   // linha 38
+          '5550',   // linha 39
+          '5550'    // linha 40
+        ]
+      },
+      '1': {
+        x: 20, y: 35,
+        linhas: [
+          '5555',   // linha 35
+          '4555',   // linha 36
+          '4554',   // linha 37
+          '5443',   // linha 38
+          '5550',   // linha 39
+          '5550'    // linha 40
+        ]
+      },
+      '2': {
+        x: 19, y: 34,
+        linhas: [
+          '06500',   // linha 34
+          '45555',   // linha 35
+          '45555',   // linha 36
+          '45554',   // linha 37
+          '04443',   // linha 38
+          '05550',   // linha 39
+          '05550'    // linha 40
+        ]
+      }
+    }
+  },
+
+  bracoEsq: {
+    z: 6,
+    pontos: { 1: 'ombro', 2: 'mao' },
+    prende: { em: 'ombroEsq', ponto: 'braco', meu: 'ombro' },
+    elasticas: { linhas: [39, 36] },
+    niveis: {
+      '-2': {
+        x: 36, y: 35,
+        linhas: [
+          '34',   // linha 35
+          '34',   // linha 36
+          '33',   // linha 37
+          '34',   // linha 38
+          '34',   // linha 39
+          '34'    // linha 40
+        ]
+      },
+      '-1': {
+        x: 36, y: 35,
+        linhas: [
+          '443',   // linha 35
+          '343',   // linha 36
+          '230',   // linha 37
+          '340',   // linha 38
+          '340',   // linha 39
+          '440'    // linha 40
+        ]
+      },
+      '0': {
+        x: 36, y: 35,
+        ancoras: { 1: [37, 35], 2: [37, 40] },
+        linhas: [
+          '443',   // linha 35
+          '343',   // linha 36
+          '234',   // linha 37
+          '344',   // linha 38
+          '344',   // linha 39
+          '444'    // linha 40
+        ]
+      },
+      '1': {
+        x: 36, y: 35,
+        linhas: [
+          '443',   // linha 35
+          '443',   // linha 36
+          '343',   // linha 37
+          '234',   // linha 38
+          '344',   // linha 39
+          '444'    // linha 40
+        ]
+      },
+      '2': {
+        x: 36, y: 34,
+        linhas: [
+          '00300',   // linha 34
+          '44430',   // linha 35
+          '44430',   // linha 36
+          '34430',   // linha 37
+          '23300',   // linha 38
+          '34400',   // linha 39
+          '44400'    // linha 40
+        ]
+      }
+    }
+  },
+
+  maoDir: {
+    // As mãos não aparecem no painel (saíram da criação), mas ficam no editor para ajustar a posição nas animações.
+    z: 8,
+    pontos: { 1: 'braco' },
+    prende: { em: 'bracoDir', ponto: 'mao', meu: 'braco' },   // a mão segue o braço
+    niveis: {
+      '0': {
+        x: 20, y: 40,
+        ancoras: { 1: [21, 40] },
+        linhas: [
+          '4554',   // linha 40
+          '4554',   // linha 41
+          '5454',   // linha 42
+          '5454',   // linha 43
+          '4545',   // linha 44
+          '0450'    // linha 45
+        ]
+      }
+    }
+  },
+
+  maoEsq: {
+    z: 6,
+    pontos: { 1: 'braco' },
+    prende: { em: 'bracoEsq', ponto: 'mao', meu: 'braco' },
+    niveis: {
+      '0': {
+        x: 35, y: 40,
+        ancoras: { 1: [37, 40] },
+        linhas: [
+          '3443',   // linha 40
+          '3443',   // linha 41
+          '3434',   // linha 42
+          '3434',   // linha 43
+          '4343',   // linha 44
+          '0430'    // linha 45
+        ]
+      }
+    }
+  },
+
+  // ---------------------------------------------------------------- BARRIGA E QUADRIL
+  abdomen: {
+    z: 8.5,   // a barriga fica à frente dos braços (z 8 e 6) e atrás dos ombros (z 9)
+    segue: { de: 'quadril', linha: 45 },
+    elasticas: { mais: [41, 43], menos: [43, 44] },   // só linhas lisas (sem marcas): as marcas da barriga nunca mudam de lugar
+    niveis: {
+      '-2': {
+        x: 25, y: 38,
+        linhas: [
+          '44555433443',   // linha 38
+          '34555554430',   // linha 39
+          '03554443300',   // linha 40
+          '03555554300',   // linha 41
+          '03554443300',   // linha 42
+          '03555554300',   // linha 43
+          '00055544000'    // linha 44
+        ]
+      },
+      '-1': {
+        x: 24, y: 38,
+        linhas: [
+          '034555433443',   // linha 38
+          '034555554430',   // linha 39
+          '034544443330',   // linha 40
+          '034555554430',   // linha 41
+          '034554443430',   // linha 42
+          '034555554430',   // linha 43
+          '000055544400'    // linha 44
+        ]
+      },
+      '0': {
+        x: 24, y: 38,
+        linhas: [
+          '444555433443',   // linha 38
+          '345555554443',   // linha 39
+          '345544443343',   // linha 40
+          '345555554443',   // linha 41
+          '345554443443',   // linha 42
+          '345555554443',   // linha 43
+          '345555544443'    // linha 44
+        ]
+      },
+      '1': {
+        x: 22, y: 38,
+        linhas: [
+          '0444455543334400',   // linha 38
+          '0345555555444420',   // linha 39
+          '3455555555444432',   // linha 40
+          '3455555555444432',   // linha 41
+          '3455555555444432',   // linha 42
+          '3455555553444432',   // linha 43
+          '3445555554444332',   // linha 44
+          '0344555554443320'    // linha 45
+        ]
+      },
+      '2': {
+        x: 21, y: 38,
+        linhas: [
+          '004444555433334320',   // linha 38
+          '034555555554444432',   // linha 39
+          '345555555554444443',   // linha 40
+          '345555555554444443',   // linha 41
+          '345555555554444443',   // linha 42
+          '345555555534444443',   // linha 43
+          '344555555544444432',   // linha 44
+          '034455555544444320',   // linha 45
+          '003444555544433200'    // linha 46
+        ]
+      }
+    }
+  },
+
+  quadril: {
+    z: 5,
+    segue: { de: 'pernaDir', linha: 46 },
+    niveis: {
+      '-2': {
+        x: 25, y: 44,
+        linhas: [
+          '0345554430',   // linha 44
+          '3345554432',   // linha 45
+          '4555554443'    // linha 46
+        ]
+      },
+      '-1': {
+        x: 24, y: 44,
+        linhas: [
+          '034555544430',   // linha 44
+          '334455544332',   // linha 45
+          '345555544433'    // linha 46
+        ]
+      },
+      '0': {
+        x: 24, y: 44,
+        linhas: [
+          '034555544430',   // linha 44
+          '344555544433',   // linha 45
+          '455555544443'    // linha 46
+        ]
+      },
+      '1': {
+        x: 23, y: 43,
+        linhas: [
+          '0340000000320',   // linha 43
+          '3445555544432',   // linha 44
+          '3455555544432',   // linha 45
+          '4455555544443'    // linha 46
+        ]
+      },
+      '2': {
+        x: 22, y: 41,
+        linhas: [
+          '003300000003200',   // linha 41
+          '034400000004320',   // linha 42
+          '344555555444432',   // linha 43
+          '345555555444432',   // linha 44
+          '345555555444432',   // linha 45
+          '045555555444420'    // linha 46
+        ]
+      }
+    }
+  },
+
+  // ---------------------------------------------------------------- PERNAS E PÉS
+  pernaDir: {
+    z: 2,
+    elasticas: { mais: [50, 48], menos: [50, 48] },
+    niveis: {
+      '-2': {
+        x: 25, y: 46,
+        linhas: [
+          '45554',   // linha 46
+          '45554',   // linha 47
+          '45550',   // linha 48
+          '45540',   // linha 49
+          '45540',   // linha 50
+          '45540'    // linha 51
+        ]
+      },
+      '-1': {
+        x: 24, y: 46,
+        linhas: [
+          '455554',   // linha 46
+          '455554',   // linha 47
+          '455550',   // linha 48
+          '455540',   // linha 49
+          '455540',   // linha 50
+          '455540'    // linha 51
+        ]
+      },
+      '0': {
+        x: 24, y: 46,
+        linhas: [
+          '455555',   // linha 46
+          '455555',   // linha 47
+          '455555',   // linha 48
+          '455554',   // linha 49
+          '455554',   // linha 50
+          '455554'    // linha 51
+        ]
+      },
+      '1': {
+        x: 23, y: 46,
+        linhas: [
+          '3455555',   // linha 46
+          '4555555',   // linha 47
+          '4555555',   // linha 48
+          '3455554',   // linha 49
+          '0455554',   // linha 50
+          '0455554'    // linha 51
+        ]
+      },
+      '2': {
+        x: 22, y: 46,
+        linhas: [
+          '03455555',   // linha 46
+          '34555555',   // linha 47
+          '34555555',   // linha 48
+          '03455554',   // linha 49
+          '04555555',   // linha 50
+          '04455554'    // linha 51
+        ]
+      }
+    }
+  },
+
+  pernaEsq: {
+    z: 1,
+    elasticas: { mais: [50, 48], menos: [50, 48] },
+    niveis: {
+      '-2': {
+        x: 30, y: 46,
+        linhas: [
+          '544430',   // linha 46
+          '344430',   // linha 47
+          '034430',   // linha 48
+          '024430',   // linha 49
+          '024430',   // linha 50
+          '024443'    // linha 51
+        ]
+      },
+      '-1': {
+        x: 30, y: 46,
+        linhas: [
+          '544430',   // linha 46
+          '344430',   // linha 47
+          '344430',   // linha 48
+          '244430',   // linha 49
+          '244430',   // linha 50
+          '244443'    // linha 51
+        ]
+      },
+      '0': {
+        x: 30, y: 46,
+        linhas: [
+          '544443',   // linha 46
+          '344443',   // linha 47
+          '344443',   // linha 48
+          '244443',   // linha 49
+          '244443',   // linha 50
+          '244443'    // linha 51
+        ]
+      },
+      '1': {
+        x: 30, y: 46,
+        linhas: [
+          '5444432',   // linha 46
+          '3444443',   // linha 47
+          '3444443',   // linha 48
+          '2344432',   // linha 49
+          '2444430',   // linha 50
+          '2444430'    // linha 51
+        ]
+      },
+      '2': {
+        x: 30, y: 46,
+        linhas: [
+          '54444430',   // linha 46
+          '34444443',   // linha 47
+          '34444443',   // linha 48
+          '23444430',   // linha 49
+          '24444430',   // linha 50
+          '23444300'    // linha 51
+        ]
+      }
+    }
+  },
+
+  peDir: {
+    z: 4,
+    niveis: {
+      '-2': {
+        x: 24, y: 51,
+        linhas: [
+          '000000',   // linha 51
+          '055550',   // linha 52
+          '055450'    // linha 53
+        ]
+      },
+      '-1': {
+        x: 24, y: 51,
+        linhas: [
+          '000000',   // linha 51
+          '555550',   // linha 52
+          '555450'    // linha 53
+        ]
+      },
+      '0': {
+        x: 24, y: 51,
+        linhas: [
+          '000000',   // linha 51
+          '555555',   // linha 52
+          '555455'    // linha 53
+        ]
+      },
+      '1': {
+        x: 23, y: 51,
+        linhas: [
+          '0000000',   // linha 51
+          '5555555',   // linha 52
+          '5555455'    // linha 53
+        ]
+      }
+    }
+  },
+
+  peEsq: {
+    z: 3,
+    niveis: {
+      '-2': {
+        x: 30, y: 51,
+        linhas: [
+          '000000',   // linha 51
+          '334444',   // linha 52
+          '334434'    // linha 53
+        ]
+      },
+      '-1': {
+        x: 30, y: 51,
+        linhas: [
+          '0000000',   // linha 51
+          '3344444',   // linha 52
+          '3344434'    // linha 53
+        ]
+      },
+      '0': {
+        x: 30, y: 51,
+        linhas: [
+          '00000000',   // linha 51
+          '33444444',   // linha 52
+          '33444344'    // linha 53
+        ]
+      },
+      '1': {
+        x: 30, y: 51,
+        linhas: [
+          '000000000',   // linha 51
+          '334444444',   // linha 52
+          '334444344'    // linha 53
+        ]
+      }
+    }
+  }
+};
+
+const PARTES_ORIGINAIS = JSON.parse(JSON.stringify(PARTES));
+/*
+  \ SERVE PARA: Uma cópia intacta das PARTES, feita antes de qualquer edição.
+  \ O editor grava as suas mudanças direto em PARTES; o botão 'Restaurar este nível' busca o desenho original aqui.
+  \ COMO FUNCIONA: JSON.stringify transforma tudo em texto e JSON.parse monta de volta: o resultado é uma cópia
+  \ independente (mexer numa não mexe na outra).
+*/
+
+const CORES_ANCORA = ['#ff3b30', '#ff9500', '#ffd60a', '#34c759', '#00c7be', '#32ade6', '#5e5ce6', '#bf5af2', '#ff2d95'];
+/* \ SERVE PARA: Uma cor para cada âncora (1 a 9), usada no editor e nos pixels coloridos sobre o desenho. */
+
+const CHAO_Y = 50;
+/* \ SERVE PARA: A linha onde começa o chão cinza do fundo 'Tirinha' (os pés terminam na linha 53, então pisam no chão). */
+
+
+// =============================================================================
+// ETAPA 2: AS LISTAS QUE MONTAM A INTERFACE
+// =============================================================================
+/*
+  \ IDEIA: a interface é descrita em listas e o script monta a tela sozinho. Para mudar o menu, mude as listas.
+*/
+
+const GRUPOS = [
+  { id: 'testa',    rotulo: 'Testa',     partes: ['testa'] },
+  { id: 'orelhas',  rotulo: 'Orelhas',   partes: ['orelhas'] },
+  { id: 'bochecha', rotulo: 'Bochechas', partes: ['bochecha'] },
+  { id: 'peito',    rotulo: 'Busto',     partes: ['peito'] },
+  { id: 'abdomen',  rotulo: 'Abdomen',   partes: ['abdomen'] },
+  { id: 'quadril',  rotulo: 'Quadril',   partes: ['quadril'] },
+  { id: 'ombros',   rotulo: 'Ombros',    partes: ['ombroEsq', 'ombroDir'], rotulosPartes: ['Ombro esq.', 'Ombro dir.'] },
+  { id: 'bracos',   rotulo: 'Braços',    partes: ['bracoEsq', 'bracoDir'], rotulosPartes: ['Braço esq.', 'Braço dir.'] },
+  { id: 'pernas',   rotulo: 'Pernas',    partes: ['pernaEsq', 'pernaDir'], rotulosPartes: ['Perna esq.', 'Perna dir.'] },
+  { id: 'pes',      rotulo: 'Pés',       partes: ['peEsq', 'peDir'],       rotulosPartes: ['Pé esq.', 'Pé dir.'] }
+];
+/*
+  \ SERVE PARA: Cada grupo vira UM cartão no painel. Todos os cartões são feitos pela mesma função (criarCartaoGrupo),
+  \ então um grupo de uma parte só (Testa) e um grupo de duas (Braços) ganham exatamente os mesmos recursos.
+  \   id            : nome interno do grupo (e do cartão).
+  \   rotulo        : título do cartão.
+  \   partes        : nomes das partes (as mesmas chaves de PARTES).
+  \   rotulosPartes : (grupos com 2 partes) o nome de cada lado quando o interruptor 'Separar' está ligado.
+  \ O cartão descobre sozinho o que mostrar, olhando as PARTES:
+  \   - fileira 'Formato'     : se alguma parte tem mais de um nível desenhado.
+  \   - fileira 'Comprimento' : se as partes têm 'elasticas' (e não copiam o comprimento de outra, como os ombros).
+  \   - nenhum dos dois       : cartão tracejado 'variações em breve'.
+  \ As mãos (maoEsq e maoDir) não estão aqui de propósito: saíram da criação, mas continuam no editor.
+*/
+
+const CATEGORIAS = [
+  { id: 'corpo',      nome: 'Corpo',      desc: 'Altura e proporções: tronco, braços e pernas.', grupos: ['peito', 'ombros', 'bracos', 'abdomen', 'quadril', 'pernas', 'pes'], alturaGeral: true },
+  { id: 'cabeca',     nome: 'Cabeça',     desc: 'O formato da cabeça, acima e abaixo dos olhos.', grupos: ['testa', 'orelhas', 'bochecha'] },
+  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele do personagem.', tipo: 'cor', selo: 'prévia' },
+  { id: 'rosto',      nome: 'Rosto',      desc: 'Olhos, nariz, boca e expressões.', bloqueado: true },
+  { id: 'cabelo',     nome: 'Cabelo',     desc: 'Cortes, volumes e franjas.', bloqueado: true },
+  { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
+  { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', bloqueado: true },
+  { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', bloqueado: true },
+  { id: 'animacoes',  nome: 'Animações',  desc: 'Andar, acenar e, quem sabe, um Hadouken.', bloqueado: true }
+];
+/*
+  \ SERVE PARA: Os botões do trilho da esquerda.
+  \   grupos      : quais GRUPOS aparecem na categoria, nesta ordem.
+  \   alturaGeral : true = o cartão 'Altura' aparece primeiro (só no Corpo).
+  \   tipo: 'cor' : painel especial dos tons de pele.
+  \   bloqueado   : ainda não existe (mostra um esboço e o roteiro). Para liberar, tire o 'bloqueado' e dê os grupos.
+  \   selo        : etiqueta pequena no botão (ex.: 'prévia').
+*/
+
+const ROTEIRO = [
+  ['corpo', 'feito'], ['cabeca', 'feito'], ['cor', 'agora'], ['rosto', 'depois'], ['cabelo', 'depois'],
+  ['barba', 'depois'], ['roupas', 'depois'], ['acessorios', 'depois'], ['animacoes', 'depois']
+];
+/* \ SERVE PARA: A ordem das etapas do projeto (feito / agora / depois), mostrada nas categorias bloqueadas. */
+
+const ICONES_CATEGORIAS = {
+/* \ SERVE PARA: Os ícones do trilho em pixel art (8x8; 1 = pixel pintado, 0 = vazio). */
+  corpo:      ['00011000', '00011000', '00111100', '01011010', '00011000', '00111100', '00100100', '00100100'],
+  cabeca:     ['00111100', '01111110', '01111110', '01111110', '00111100', '00011000', '01111110', '11111111'],
+  cor:        ['00011000', '00111100', '01111110', '01111110', '11111011', '11110111', '01111110', '00111100'],
+  rosto:      ['01111110', '10000001', '10100101', '10000001', '10100101', '10011001', '10000001', '01111110'],
+  cabelo:     ['00111100', '01111110', '11111111', '11100111', '11000011', '10000001', '10000001', '00000000'],
+  barba:      ['00000000', '10000001', '10000001', '11000011', '11111111', '01111110', '00111100', '00011000'],
+  roupas:     ['01100110', '11111111', '11111111', '01111110', '00111100', '00111100', '00111100', '00111100'],
+  acessorios: ['00000000', '00000000', '11111111', '11100111', '11100111', '01000010', '00000000', '00000000'],
+  animacoes:  ['11111111', '10000001', '10110001', '10111001', '10111101', '10111001', '10110001', '11111111']
+};
+
+const ICONES_BOTOES = {
+/*
+  \ SERVE PARA: Os ícones em pixel art de TODOS os botões pequenos (desfazer, som, zoom, tema...). 1 = pixel pintado.
+  \ O botão de tema mostra para ONDE vai: no modo diurno aparece a lua (ir para o noturno); no noturno, o sol.
+*/
+  desfazer: ['001000000', '011000000', '111111100', '011111110', '001000011', '000000011', '000000011', '000001110', '000001100'],
+  som:      ['000011100', '000011110', '000010011', '000010001', '000010000', '011110000', '111110000', '111110000', '011100000'],
+  semSom:   ['000011100', '000011110', '000010011', '000010000', '000010000', '011110101', '111110010', '111110101', '011100000'],
+  menos:    ['00000000', '00000000', '00000000', '11111111', '11111111', '00000000', '00000000', '00000000'],
+  mais:     ['00011000', '00011000', '00011000', '11111111', '11111111', '00011000', '00011000', '00011000'],
+  centro:   ['000111100', '101000010', '110000001', '111000001', '000000001', '100000001', '010000010', '001111100', '000000000'],
+  lua:      ['000111000', '001110000', '011100000', '011100000', '011100000', '011110001', '001111110', '000111100', '000000000'],
+  sol:      ['000010000', '010000010', '000111000', '001111100', '101111101', '001111100', '000111000', '010000010', '000010000']
+};
+ICONES_BOTOES.refazer = ICONES_BOTOES.desfazer.map(linha => linha.split('').reverse().join(''));
+/* \ O refazer é o desfazer espelhado: cada linha de texto é lida de trás para frente. */
+
+const TONS_PELE = [
+/*
+  \ SERVE PARA: Os 5 tons de pele, do mais claro ao mais escuro. Cada tom troca as cores 2 a 6 da PALETA.
+  \   cores : as 5 cores escritas à mão (2 = contorno mais escuro ... 5 = pele ... 6 = luz).
+  \   base  : só a cor da pele (a 5); as outras são calculadas (função rampaDoTom).
+*/
+  { id: 'pele1', rotulo: '-2', cores: ['#7d6b52', '#b6a684', '#d0bd97', '#ead4aa', '#f7e9cb'] },   // cores do Edu, tiradas da tirinha
+  { id: 'pele2', rotulo: '-1', base: '#dcb185' },
+  { id: 'pele3', rotulo: '0',  base: '#b47d52' },
+  { id: 'pele4', rotulo: '+1', base: '#82553a' },
+  { id: 'pele5', rotulo: '+2', base: '#583725' }   // café
+];
+
+const CORES_MOLDE = ['#2b2b2b', '#555555', '#808080', '#aaaaaa', '#d5d5d5'];
+/* \ SERVE PARA: As cores 2 a 6 originais (o personagem cinza). É o 'Molde cinza' da aba Cor. */
+
+const FALAS = {
+/* \ SERVE PARA: O que o personagem diz quando você mexe nele. Acrescente frases à vontade. */
+  inicio:    ['Oi! Vamos me montar?', 'Pronto para criar alguém novo?'],
+  mais:      ['Opa, gostei!', 'Isso! Mais um pouco?', 'Ficou com mais presença.'],
+  menos:     ['Mais enxuto.', 'Leve e prático.', 'Hmm, discreto.'],
+  alto:      ['Daqui de cima dá pra ver a TV melhor!', 'Cresci!'],
+  baixo:     ['Cabe no sofá com folga.', 'Baixinho, mas estiloso.'],
+  aleatorio: ['Quem é esse?!', 'Surpresa!', 'Gostei desse aí.', 'Visual novo!'],
+  cor:       ['Gostei desse tom.', 'Combinou!'],
+  separar:   ['Cada lado com seu estilo.', 'Um pouco de assimetria!'],
+  unir:      ['Tudo simétrico de novo.'],
+  breve:     ['Isso ainda está sendo desenhado...', 'Calma, em breve!'],
+  padrao:    ['De volta ao começo.'],
+  vazio:     ['Nada para desfazer.']
+};
+
+const NIVEIS = [-2, -1, 0, 1, 2];
+/* \ SERVE PARA: Os níveis padrão de uma fileira de miniaturas (altura e comprimento sempre usam estes cinco). */
+
+const FUNDOS = ['tirinha', 'verde', 'transparente'];
+/* \ SERVE PARA: Os fundos que existem. O nome é o mesmo usado no HTML (data-fundo) e no CSS. */
+
+
+// =============================================================================
+// ETAPA 3: O ESTADO E AS FOLHAS DE DESENHO
+// =============================================================================
+
+// ---------- O personagem (é isto que o histórico e a memória do navegador guardam) ----------
+
+const formas = {};
+/* \ SERVE PARA: O nível de FORMA de cada parte (-2 a +2). Ex.: formas.testa = 1. Começa tudo em 0 (preenchido logo abaixo). */
+
+const comprimentos = {};
+/* \ SERVE PARA: O COMPRIMENTO de cada parte com linhas elásticas: quantas linhas ela ganha (+) ou perde (-). Ex.: comprimentos.peito = 2. */
+
+Object.keys(PARTES).forEach(nome => { formas[nome] = 0; });
+
+const ladosSeparados = {};
+/* \ SERVE PARA: Quais grupos estão com o interruptor 'Separar' ligado. Ex.: ladosSeparados.bracos === true. */
+
+let tomAtual = 'cinza';
+/* \ SERVE PARA: O tom de pele escolhido: 'cinza' (molde), um id de TONS_PELE ('pele1'...) ou uma cor '#rrggbb' (tom livre). */
+
+
+// ---------- A tela (não entra no histórico) ----------
+
+let categoriaAtual = 'corpo';   // a categoria aberta no painel
+let fundoAtual = 'tirinha';     // um dos FUNDOS
+let somLigado = true;
+
+const camera = { zoom: 1, focoX: 32, focoY: 32 };
+/*
+  \ SERVE PARA: A câmera do quadro.
+  \   zoom         : 1x a 6x (sempre inteiro, para os pixels não deformarem).
+  \   focoX, focoY : o ponto do plano 64x64 que fica no MEIO do quadro (começa no centro, 32 e 32).
+*/
+
+const arraste = { ativo: false, ultimoX: 0, ultimoY: 0 };
+/* \ SERVE PARA: O arraste da câmera com o mouse: se o botão está apertado e onde o mouse estava no último movimento. */
+
+let atualizadoresDoPainel = [];
+/* \ SERVE PARA: Uma função por pedaço do painel que precisa se atualizar quando o personagem muda (valores, botões ativos...). */
+
+let fileirasDeMiniaturas = [];
+/* \ SERVE PARA: As fileiras de miniaturas visíveis. Cada uma sabe fotografar as suas opções (função renderizarFileira). */
+
+const cartoesAbertos = new Set(['altura', 'tom']);
+/* \ SERVE PARA: Quais cartões estão com as variações à mostra. Começa com a Altura (Corpo) e o Tom (Cor). */
+
+const historico = { passado: [], futuro: [] };
+/* \ SERVE PARA: O desfazer e o refazer. Cada item é uma "foto" do personagem em texto (função estadoEmTexto). */
+
+const editor = { painel: null, destaque: null };
+/*
+  \ SERVE PARA: O estado do editor de partes (modo Desenvolvedor). O resto dos campos é criado em criarEditor.
+  \   painel   : a caixa do editor no HTML (ou null se a página não tiver uma).
+  \   destaque : o retângulo amarelo que marca a parte em edição sobre o desenho (ou null).
+  \ Fica aqui em cima porque o desenho (desenharTudo) também consulta o editor.
+*/
+
+
+// ---------- As folhas de desenho (canvas) ----------
+
+function criarFolha64() {
+/*
+  \ SERVE PARA: Criar uma folha de desenho invisível de 64x64 (só existe na memória, não aparece na página).
+  \ COMO FUNCIONA: cria um <canvas> que nunca é posto no HTML, pega o pincel 2D e desliga a suavização
+  \ (sem suavização, ampliar não borra os pixels).
+  \ DEVOLVE: { folha, pincel }.
+*/
+  const folha = document.createElement('canvas');
+  folha.width = folha.height = 64;
+  const pincel = folha.getContext('2d');
+  pincel.imageSmoothingEnabled = false;
+  return { folha: folha, pincel: pincel };
+}
+
+const canvasTela = document.getElementById('meuCanvas');
+const ctxTela = canvasTela.getContext('2d');
+ctxTela.imageSmoothingEnabled = false;
+/*
+  \ A folha VISÍVEL (o <canvas id="meuCanvas"> do quadro) e o seu pincel ('ctx' = contexto de desenho).
+  \ É nela que a câmera mostra o resultado final, com zoom e arraste.
+*/
+
+const { folha: canvasMontagem, pincel: ctxMontagem } = criarFolha64();
+/*
+  \ A folha de MONTAGEM: o personagem é montado aqui, parte por parte, no tamanho real (64x64).
+  \ Depois a câmera copia esta folha para a tela. As miniaturas e o PNG exportado também saem daqui.
+  \ (A escrita "const { folha: a, pincel: b } = ..." pega os dois campos do objeto e dá nomes novos para eles.)
+*/
+
+const { folha: canvasRealce, pincel: ctxRealce } = criarFolha64();
+const { folha: canvasMascara, pincel: ctxMascara } = criarFolha64();
+/* \ Duas folhas de rascunho para o efeito de realce (a parte que mudou pisca em verde). Veja prepararRealce. */
+
+
+// =============================================================================
+// ETAPA 4: O MOTOR DE DESENHO
+// =============================================================================
+
+function figurinhaDoNivel(parte, nivel) {
+/*
+  \ SERVE PARA: Pegar o desenho de uma parte num nível: { x, y, linhas, ancoras }.
+  \ COMO FUNCIONA: se o nível não foi desenhado, usa o do nível '0' (todo nível que falta "herda" o padrão).
+*/
+  const desenho = parte.niveis[nivel] !== undefined ? parte.niveis[nivel] : parte.niveis['0'];
+  return { x: desenho.x, y: desenho.y, linhas: desenho.linhas, ancoras: desenho.ancoras || null };
+}
+
+function larguraDoDesenho(linhas) {
+/* \ SERVE PARA: A largura de um desenho = o tamanho da linha mais comprida. */
+  return Math.max.apply(null, linhas.map(linha => linha.length));
+}
+
+function idAncora(nomeParte, referencia) {
+/*
+  \ SERVE PARA: Descobrir o número (1 a 9) de uma âncora.
+  \ COMO FUNCIONA: se 'referencia' já é um número, devolve ele; se é um nome ('boca'), procura em 'pontos' da parte.
+  \ DEVOLVE: o número, ou null se não existir.
+*/
+  if (typeof referencia === 'number') return referencia;
+  const pontos = (PARTES[nomeParte] && PARTES[nomeParte].pontos) || {};
+  for (const numero in pontos) if (pontos[numero] === referencia) return Number(numero);
+  return null;
+}
+
+function ancoraDaParte(nome, numero, nivel) {
+/*
+  \ SERVE PARA: Onde está a âncora 'numero' da parte, no nível dado: [x, y] no plano 64x64 (ainda sem deslocamentos).
+  \ ETAPAS:
+  \   1. Procura a âncora no desenho do nível.
+  \   2. Se não achar, usa a do nível 0.
+  \   3. Se nenhum dos dois tiver, devolve null.
+*/
+  const parte = PARTES[nome];
+  if (!parte || !numero) return null;
+  const desenho = figurinhaDoNivel(parte, nivel);
+  if (desenho.ancoras && desenho.ancoras[numero]) return desenho.ancoras[numero];
+  const desenho0 = figurinhaDoNivel(parte, 0);
+  return (desenho0.ancoras && desenho0.ancoras[numero]) || null;
+}
+
+function esticoDaParte(nome) {
+/*
+  \ SERVE PARA: Quantas linhas a parte ganha (+) ou perde (-) agora.
+  \ COMO FUNCIONA: lê o comprimento dela; parte sem 'elasticas' nunca estica (0). O valor fica entre -4 e +4 por segurança.
+*/
+  const parte = PARTES[nome];
+  if (!parte || !parte.elasticas) return 0;
+  return Math.max(-4, Math.min(4, comprimentos[nome] || 0));
+}
+
+function linhasExtrasDaParte(nome) {
+/*
+  \ SERVE PARA: Dizer quais linhas da parte repetem ou somem agora: { y: extra }.
+  \   extra +1 = a linha aparece 1 vez a mais; +2 = 2 vezes a mais; -1 = a linha some.
+  \ COMO FUNCIONA:
+  \   1. Vê quantas linhas mudar (esticoDaParte) e escolhe a lista: 'mais' para esticar, 'menos' para encolher
+  \      (ou 'linhas' quando a lista específica não existe).
+  \   2. Joga fora as linhas que não existem no desenho do nível atual (assim nunca abre um buraco).
+  \   3. Percorre a lista em círculo até completar a quantidade: ao esticar, a mesma linha pode ser escolhida de novo;
+  \      ao encolher, cada linha só pode sumir uma vez (se acabarem as linhas, encolhe menos do que o pedido).
+*/
+  const extras = {};
+  const quantas = esticoDaParte(nome);
+  if (!quantas) return extras;
+  const parte = PARTES[nome];
+  const elasticas = parte.elasticas;
+  const desenho = figurinhaDoNivel(parte, formas[nome] || 0);
+  const primeiraLinha = desenho.y, ultimaLinha = desenho.y + desenho.linhas.length - 1;
+  const listaBruta = quantas > 0 ? (elasticas.mais || elasticas.linhas) : (elasticas.menos || elasticas.linhas);
+  const lista = (listaBruta || []).filter(y => y >= primeiraLinha && y <= ultimaLinha);
+  if (!lista.length) return extras;
+
+  let feitas = 0;
+  for (let i = 0; feitas < Math.abs(quantas) && i < lista.length * 4; i++) {
+    const y = lista[i % lista.length];
+    if (quantas > 0) { extras[y] = (extras[y] || 0) + 1; feitas++; }
+    else if (!extras[y]) { extras[y] = -1; feitas++; }
+  }
+  return extras;
+}
+
+function mapaDaParte(nome, profundidade) {
+/*
+  \ SERVE PARA: Descobrir onde a parte aparece DE FATO no desenho. É o coração das ligações entre partes.
+  \ DEVOLVE: { dx, extras, mapY(y) }
+  \   dx      : quanto a parte anda para os lados.
+  \   extras  : as linhas que repetem ou somem (linhasExtrasDaParte).
+  \   mapY(y) : em que linha da tela a linha 'y' do desenho começa a ser pintada.
+  \ COMO FUNCIONA:
+  \   A parte cresce "para cima": a linha de baixo fica no lugar e o que está acima sobe (ou desce) conforme as linhas
+  \   extras. Por isso S(y) soma as extras da linha y para baixo, e mapY(y) = y + base - S(y).
+  \   A 'base' vem do PAI:
+  \     prende : a âncora 'meu' desta parte vai para onde a âncora 'ponto' do pai aparece (o pai já com o seu próprio mapa).
+  \     segue  : a linha 'linha' desta parte vai para onde a mesma linha do pai aparece.
+  \   Sem pai (ou com âncora faltando) a parte não anda (dx = 0, base = 0).
+  \   'profundidade' conta quantos pais já foram visitados: para em 8, por segurança contra ligações em círculo.
+*/
+  const parte = PARTES[nome];
+  const extras = linhasExtrasDaParte(nome);
+  const somaDaquiParaBaixo = y => {
+    let total = 0;
+    for (const linha in extras) if (Number(linha) >= y) total += extras[linha];
+    return total;
+  };
+  const nivelDoPai = profundidade || 0;
+  let dx = 0, base = 0;
+
+  if (parte && nivelDoPai <= 8) {
+    if (parte.prende) {
+      const regra = parte.prende;
+      const ancoraPai = ancoraDaParte(regra.em, idAncora(regra.em, regra.ponto), formas[regra.em] || 0);
+      const minhaAncora = ancoraDaParte(nome, idAncora(nome, regra.meu), formas[nome] || 0);
+      if (ancoraPai && minhaAncora) {
+        const mapaPai = mapaDaParte(regra.em, nivelDoPai + 1);
+        dx = ancoraPai[0] + mapaPai.dx - minhaAncora[0];
+        base = mapaPai.mapY(ancoraPai[1]) - minhaAncora[1] + somaDaquiParaBaixo(minhaAncora[1]);
+      }
+    } else if (parte.segue && PARTES[parte.segue.de]) {
+      const mapaPai = mapaDaParte(parte.segue.de, nivelDoPai + 1);
+      dx = mapaPai.dx;
+      base = mapaPai.mapY(parte.segue.linha) - parte.segue.linha + somaDaquiParaBaixo(parte.segue.linha);
+    }
+  }
+  return { dx: dx, extras: extras, mapY: y => y + base - somaDaquiParaBaixo(y) };
+}
+
+function deslocamentoDaParte(nome) {
+/* \ SERVE PARA: Quanto a parte anda [dx, dy], medido no topo do desenho do nível atual (o editor mostra isso). */
+  const parte = PARTES[nome];
+  if (!parte) return [0, 0];
+  const mapa = mapaDaParte(nome);
+  const desenho = figurinhaDoNivel(parte, formas[nome] || 0);
+  return [mapa.dx, mapa.mapY(desenho.y) - desenho.y];
+}
+
+function retanguloDaParte(nome, x, y, largura, altura) {
+/*
+  \ SERVE PARA: Onde um retângulo do desenho da parte aparece de fato: [x, y, largura, altura],
+  \ já com o deslocamento e as linhas esticadas (o topo e a base passam pelo mapa da parte).
+*/
+  const mapa = mapaDaParte(nome);
+  const topo = mapa.mapY(y);
+  return [x + mapa.dx, topo, largura, Math.max(0, mapa.mapY(y + altura) - topo)];
+}
+
+function caixaDasPartes(nomes) {
+/*
+  \ SERVE PARA: O menor retângulo que contém as partes agora: [x1, y1, x2, y2]. Sem lista = o corpo todo.
+  \ As miniaturas usam isso para recortar só a região que interessa.
+*/
+  let x1 = 64, y1 = 64, x2 = 0, y2 = 0;
+  (nomes || Object.keys(PARTES)).forEach(nome => {
+    const desenho = figurinhaDoNivel(PARTES[nome], formas[nome] || 0);
+    const r = retanguloDaParte(nome, desenho.x, desenho.y, larguraDoDesenho(desenho.linhas), desenho.linhas.length);
+    x1 = Math.min(x1, r[0]); y1 = Math.min(y1, r[1]);
+    x2 = Math.max(x2, r[0] + r[2]); y2 = Math.max(y2, r[1] + r[3]);
+  });
+  return [x1, y1, x2, y2];
+}
+
+function desenharParte(nome) {
+/*
+  \ SERVE PARA: Pintar UMA parte na folha de montagem.
+  \ ETAPAS:
+  \   1. Pega o desenho do nível atual e o mapa da parte (onde ela fica e quais linhas repetem/somem).
+  \   2. Para cada linha do desenho, calcula quantas cópias pintar (0 = some, 1 = normal, 2 = repetida...).
+  \   3. Pinta cada cópia na linha de destino. Pixels vizinhos com o mesmo dígito viram UM retângulo só
+  \      (menos chamadas de pintura = mais rápido). O dígito 0 é pulado (transparente).
+*/
+  const parte = PARTES[nome];
+  const desenho = figurinhaDoNivel(parte, formas[nome] || 0);
+  const mapa = mapaDaParte(nome);
+
+  desenho.linhas.forEach((linha, i) => {
+    const y = desenho.y + i;
+    const copias = 1 + (mapa.extras[y] || 0);
+    const destino = mapa.mapY(y);
+    for (let copia = 0; copia < copias; copia++) {
+      let inicio = 0;
+      while (inicio < linha.length) {
+        const digito = linha[inicio];
+        let fim = inicio;
+        while (fim + 1 < linha.length && linha[fim + 1] === digito) fim++;
+        if (digito !== '0') {
+          ctxMontagem.fillStyle = PALETA[Number(digito)];
+          ctxMontagem.fillRect(desenho.x + mapa.dx + inicio, destino + copia, fim - inicio + 1, 1);
+        }
+        inicio = fim + 1;
+      }
+    }
+  });
+}
+
+function desenharPartes(nomes) {
+/* \ SERVE PARA: Pintar as partes (todas, se não vier lista) em ordem de z: as de z maior ficam por cima. */
+  (nomes || Object.keys(PARTES))
+    .filter(nome => PARTES[nome])
+    .sort((a, b) => PARTES[a].z - PARTES[b].z)
+    .forEach(desenharParte);
+}
+
+function desenharAncoras(nome) {
+/* \ SERVE PARA: (modo Desenvolvedor) Pintar um pixel colorido em cada âncora da parte, onde ela aparece de fato. */
+  const mapa = mapaDaParte(nome);
+  for (let numero = 1; numero <= 9; numero++) {
+    const ancora = ancoraDaParte(nome, numero, formas[nome] || 0);
+    if (!ancora) continue;
+    ctxMontagem.fillStyle = CORES_ANCORA[numero - 1];
+    ctxMontagem.fillRect(ancora[0] + mapa.dx, mapa.mapY(ancora[1]), 1, 1);
+  }
+}
+
+function montarPersonagem() {
+/* \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelas miniaturas e pelo PNG). */
+  ctxMontagem.clearRect(0, 0, 64, 64);
+  desenharPartes();
+}
+
+function editorAberto() {
+/* \ SERVE PARA: Saber se o painel do editor (modo Desenvolvedor) está à mostra. */
+  return !!(editor.painel && !editor.painel.hidden);
+}
+
+function desenharTudo() {
+/*
+  \ SERVE PARA: Redesenhar o quadro inteiro, sempre do zero, a partir das matrizes.
+  \ ETAPAS (a ordem de montagem):
+  \   1. Prepara o realce (ele usa a folha de montagem como rascunho, por isso vem antes).
+  \   2. Monta o personagem na folha 64x64.
+  \   3. Modo Desenvolvedor: pinta o retângulo amarelo da parte em edição e as âncoras dela.
+  \   4. A câmera: leva o ponto (0,0) ao centro, aplica o zoom e recua até o foco.
+  \      Conta da câmera: posição na tela = (ponto - foco) x zoom + 32.
+  \   5. Pinta o fundo (parede e chão da tirinha, ou verde), carimba o personagem e, se houver, o realce por cima.
+  \   6. Se o balão de fala está aberto, reposiciona o risquinho (o personagem ou a câmera podem ter mudado).
+*/
+  ctxTela.clearRect(0, 0, canvasTela.width, canvasTela.height);
+
+  const forcaRealce = prepararRealce();
+  montarPersonagem();
+
+  if (editor.destaque) {
+    const d = editor.destaque;
+    const r = retanguloDaParte(d.nome, d.x, d.y, d.largura, d.altura);
+    ctxMontagem.fillStyle = 'rgba(255, 230, 0, 0.30)';
+    ctxMontagem.fillRect(r[0], r[1], r[2], r[3]);
+  }
+  if (editorAberto() && editor.caixaVerAncoras.checked) desenharAncoras(editor.seletorParte.value);
+
+  ctxTela.save();                                          // guarda o pincel "limpo" (sem zoom)
+  ctxTela.translate(32, 32);
+  ctxTela.scale(camera.zoom, camera.zoom);
+  ctxTela.translate(-Math.round(camera.focoX), -Math.round(camera.focoY));
+
+  if (fundoAtual === 'tirinha') {
+    ctxTela.fillStyle = '#ffffff';
+    ctxTela.fillRect(-200, -200, 464, 464);
+    ctxTela.fillStyle = '#dedede';
+    ctxTela.fillRect(-200, CHAO_Y, 464, 300);
+  } else if (fundoAtual === 'verde') {
+    ctxTela.fillStyle = '#6abe30';
+    ctxTela.fillRect(-200, -200, 464, 464);
+  }                                                        // 'transparente': não pinta fundo (o CSS mostra o xadrez)
+
+  ctxTela.drawImage(canvasMontagem, 0, 0);
+  if (forcaRealce > 0) {
+    ctxTela.globalAlpha = forcaRealce;
+    ctxTela.drawImage(canvasRealce, 0, 0);
+    ctxTela.globalAlpha = 1;
+  }
+  ctxTela.restore();                                       // volta ao pincel sem zoom
+
+  if (!$('balao').hidden) posicionarBalao();
+}
+
+
+// =============================================================================
+// ETAPA 5: AS REGRAS DE FORMA, COMPRIMENTO E ALTURA GERAL
+// =============================================================================
+
+function niveisDaParte(nome) {
+/*
+  \ SERVE PARA: A lista dos níveis que a parte TEM desenhados, em ordem. Ex.: testa -> [-2, -1, 0, 1, 2].
+  \ COMO FUNCIONA: lê as chaves de 'niveis' (respeitando 'min' e 'max', se a parte tiver) e garante o 0.
+  \ Se você desenhar um nível '3', ele aparece sozinho no menu (a fileira de miniaturas passa a deslizar).
+*/
+  const parte = PARTES[nome];
+  if (!parte) return [0];
+  const lista = Object.keys(parte.niveis).map(Number).filter(n => !isNaN(n)
+    && (parte.min === undefined || n >= parte.min) && (parte.max === undefined || n <= parte.max));
+  if (!lista.includes(0)) lista.push(0);
+  return lista.sort((a, b) => a - b);
+}
+
+function niveisDoGrupo(nomes) {
+/* \ SERVE PARA: Os níveis de um grupo = todos os níveis que ALGUMA das partes tem, sem repetir. */
+  const todos = new Set();
+  nomes.forEach(nome => niveisDaParte(nome).forEach(nivel => todos.add(nivel)));
+  return [...todos].sort((a, b) => a - b);
+}
+
+function limitarNivel(nivel, nome) {
+/* \ SERVE PARA: Manter o nível dentro dos que a parte tem (do menor ao maior desenhado). */
+  const lista = niveisDaParte(nome);
+  return Math.max(lista[0], Math.min(lista[lista.length - 1], nivel));
+}
+
+function temFormas(nome) {
+/* \ SERVE PARA: Saber se a parte já tem mais de um desenho (senão não há o que escolher no 'Formato'). */
+  return niveisDaParte(nome).length > 1;
+}
+
+function temComprimentoProprio(nome) {
+/* \ SERVE PARA: Saber se a parte ganha seletor 'Comprimento': tem linhas elásticas e não copia o comprimento de outra. */
+  const parte = PARTES[nome];
+  return !!(parte && parte.elasticas && !parte.comprimentoDe);
+}
+
+function seguidoresDe(nome) {
+/* \ SERVE PARA: As partes que copiam o comprimento desta (as que têm comprimentoDe: nome). Ex.: peito -> os dois ombros. */
+  return Object.keys(PARTES).filter(outro => PARTES[outro].comprimentoDe === nome);
+}
+
+function comSeguidores(nomes) {
+/* \ SERVE PARA: A lista de partes mais as que acompanham o comprimento delas (para o realce e as miniaturas). */
+  return nomes.concat(...nomes.map(seguidoresDe));
+}
+
+function sincronizarSeguidores() {
+/* \ SERVE PARA: Copiar o comprimento para as partes com 'comprimentoDe' (os ombros recebem o do peito). */
+  Object.keys(PARTES).forEach(nome => {
+    const lider = PARTES[nome].comprimentoDe;
+    if (lider) comprimentos[nome] = comprimentos[lider] || 0;
+  });
+}
+
+function partesDaAlturaGeral() {
+/*
+  \ SERVE PARA: Quais partes a ALTURA GERAL controla.
+  \ REGRA: toda parte com comprimento próprio, menos as marcadas com 'foraDaAlturaGeral' (a cabeça).
+  \ Assim a altura geral mexe só no corpo (peito, braços, abdômen, pernas), e uma parte nova com 'elasticas'
+  \ entra sozinha, sem precisar mudar esta função.
+*/
+  return Object.keys(PARTES).filter(nome => temComprimentoProprio(nome) && !PARTES[nome].foraDaAlturaGeral);
+}
+
+function aplicarAlturaGeral(nivel) {
+/* \ SERVE PARA: Pôr o mesmo comprimento em todas as partes da altura geral (e copiar para os seguidores). */
+  partesDaAlturaGeral().forEach(nome => { comprimentos[nome] = nivel; });
+  sincronizarSeguidores();
+}
+
+function alturaGeralAtual() {
+/*
+  \ SERVE PARA: Descobrir o nível da altura geral olhando as partes do corpo.
+  \ COMO FUNCIONA: se todas têm o mesmo comprimento (e ele está entre -2 e +2), esse é o nível.
+  \ Se alguma foi mexida sozinha e ficou diferente, devolve null (a tela mostra '--').
+*/
+  const valores = partesDaAlturaGeral().map(nome => comprimentos[nome] || 0);
+  if (!valores.length) return 0;
+  const primeiro = valores[0];
+  return (valores.every(v => v === primeiro) && NIVEIS.includes(primeiro)) ? primeiro : null;
+}
+
+
+// =============================================================================
+// ETAPA 6: AS MUDANÇAS NO PERSONAGEM, O HISTÓRICO E A MEMÓRIA DO NAVEGADOR
+// =============================================================================
+/*
+  \ REGRA DE OURO: toda mudança que o usuário faz passa pela função 'mudar'. Assim, com uma única porta de entrada,
+  \ nenhuma mudança esquece de entrar no histórico, redesenhar, atualizar o painel ou fazer o personagem reagir.
+*/
+
+function mudar(tipo, sentido, fazerMudanca) {
+/*
+  \ SERVE PARA: A porta de entrada de toda mudança no personagem.
+  \ ETAPAS:
+  \   1. Guarda a foto de ANTES no histórico (para o Ctrl+Z).
+  \   2. Faz a mudança (a função recebida em 'fazerMudanca').
+  \   3. Atualiza o painel, redesenha o quadro e o editor (se estiver aberto).
+  \   4. O personagem reage: pulinho, bip e, às vezes, uma fala. 'tipo' e 'sentido' (+ cresceu, - diminuiu) escolhem a fala.
+*/
+  registrarHistorico();
+  fazerMudanca();
+  atualizarTela();
+  desenharTudo();
+  sincronizarEditor();
+  reagir(tipo, sentido);
+}
+
+function definirForma(nomes, nivel) {
+/*
+  \ SERVE PARA: Escolher o nível de FORMA de uma ou mais partes (o grupo inteiro ou um lado só).
+  \ ETAPAS:
+  \   1. Se todas já estão nesse nível, não faz nada (não enche o histórico à toa).
+  \   2. Muda (cada parte fica dentro dos níveis que tem desenhados).
+  \   3. Faz as partes piscarem no desenho.
+*/
+  if (nomes.every(nome => formas[nome] === limitarNivel(nivel, nome))) return;
+  const antes = formas[nomes[0]];
+  mudar('forma', nivel - antes, () => nomes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); }));
+  realcar(nomes);
+}
+
+function definirComprimento(nomes, nivel) {
+/*
+  \ SERVE PARA: Escolher o COMPRIMENTO de uma ou mais partes (o seletor 'Comprimento' de qualquer cartão).
+  \ ETAPAS: igual a definirForma; no fim, os seguidores (ombros) copiam o novo comprimento e piscam junto.
+  \ Mexer numa parte do corpo sozinha pode deixar a altura geral em '--' (as partes deixam de combinar).
+*/
+  if (nomes.every(nome => (comprimentos[nome] || 0) === nivel)) return;
+  const antes = comprimentos[nomes[0]] || 0;
+  mudar('comprimento', nivel - antes, () => {
+    nomes.forEach(nome => { comprimentos[nome] = nivel; });
+    sincronizarSeguidores();
+  });
+  realcar(comSeguidores(nomes));
+}
+
+function definirAlturaGeral(nivel) {
+/* \ SERVE PARA: O cartão 'Altura': põe o comprimento de todo o corpo no nível escolhido (veja aplicarAlturaGeral). */
+  const antes = alturaGeralAtual();
+  if (antes === nivel) return;
+  mudar('altura', nivel - (antes === null ? 0 : antes), () => aplicarAlturaGeral(nivel));
+  realcar(comSeguidores(partesDaAlturaGeral()));
+}
+
+function alternarSeparacao(grupo, separar) {
+/*
+  \ SERVE PARA: O interruptor 'Separar esquerda e direita' de um grupo.
+  \ COMO FUNCIONA: ao SEPARAR, cada lado ganha a sua fileira. Ao UNIR, todos os lados copiam o nível do primeiro (a esquerda).
+*/
+  mudar(separar ? 'separar' : 'unir', 0, () => {
+    ladosSeparados[grupo.id] = separar;
+    if (!separar) {
+      const nivel = formas[grupo.partes[0]];
+      grupo.partes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); });
+    }
+  });
+}
+
+function surpreender() {
+/*
+  \ SERVE PARA: O botão 'Surpreenda-me': um personagem sorteado.
+  \ ETAPAS:
+  \   1. Sorteia a altura geral (o corpo todo).
+  \   2. Para cada grupo: une os lados, sorteia uma forma e, nas partes fora da altura geral (a testa), também o comprimento.
+*/
+  mudar('aleatorio', 0, () => {
+    aplicarAlturaGeral(sortear(NIVEIS));
+    GRUPOS.forEach(grupo => {
+      ladosSeparados[grupo.id] = false;
+      const nivel = sortear(niveisDoGrupo(grupo.partes));
+      grupo.partes.forEach(nome => {
+        formas[nome] = limitarNivel(nivel, nome);
+        if (temComprimentoProprio(nome) && PARTES[nome].foraDaAlturaGeral) comprimentos[nome] = sortear(NIVEIS);
+      });
+    });
+    sincronizarSeguidores();
+  });
+}
+
+function recomecar() {
+/* \ SERVE PARA: O botão 'Recomeçar': todas as formas e comprimentos em 0 e todos os lados unidos (a cor fica). */
+  mudar('padrao', 0, () => {
+    Object.keys(formas).forEach(nome => { formas[nome] = 0; });
+    Object.keys(comprimentos).forEach(nome => { comprimentos[nome] = 0; });
+    Object.keys(ladosSeparados).forEach(id => { ladosSeparados[id] = false; });
+  });
+}
+
+
+// ---------- Histórico (desfazer / refazer) ----------
+
+function estadoEmTexto() {
+/* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, tom: tomAtual });
+}
+
+function carregarEstadoDeTexto(texto) {
+/*
+  \ SERVE PARA: Voltar o personagem para uma foto em texto.
+  \ ETAPAS:
+  \   1. Lê o texto. Aceita também fotos da versão anterior (com os nomes antigos 'niveis', 'alturaInd' e 'separado').
+  \   2. Copia as formas (só de partes que existem, dentro dos níveis desenhados).
+  \   3. Troca os comprimentos e os lados separados pelos da foto e copia o comprimento para os seguidores.
+  \   4. Aplica o tom de pele.
+*/
+  const foto = JSON.parse(texto);
+  const formasFoto = foto.formas || foto.niveis || {};
+  const comprimentosFoto = foto.comprimentos || foto.alturaInd || {};
+  Object.keys(formasFoto).forEach(nome => { if (nome in formas) formas[nome] = limitarNivel(Number(formasFoto[nome]) || 0, nome); });
+  Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
+  Object.keys(comprimentosFoto).forEach(nome => { if (PARTES[nome]) comprimentos[nome] = Number(comprimentosFoto[nome]) || 0; });
+  sincronizarSeguidores();
+  Object.keys(ladosSeparados).forEach(id => delete ladosSeparados[id]);
+  Object.assign(ladosSeparados, foto.ladosSeparados || foto.separado || {});
+  aplicarTom(foto.tom || 'cinza');
+}
+
+function registrarHistorico() {
+/* \ SERVE PARA: Guardar a foto de agora no passado (no máximo 80) e esquecer o futuro (uma mudança nova apaga o "refazer"). */
+  historico.passado.push(estadoEmTexto());
+  if (historico.passado.length > 80) historico.passado.shift();
+  historico.futuro = [];
+}
+
+function andarHistorico(origem, destino) {
+/*
+  \ SERVE PARA: Desfazer ou refazer (é a mesma conta, só trocando as pilhas de lugar).
+  \ ETAPAS:
+  \   1. Se a pilha de origem está vazia, o personagem avisa.
+  \   2. Guarda a foto de agora na pilha de destino e volta para a última foto da origem.
+  \   3. Atualiza o painel, o desenho e o editor; pulinho e bip.
+*/
+  if (!origem.length) { falar(sortear(FALAS.vazio), true); return; }
+  destino.push(estadoEmTexto());
+  carregarEstadoDeTexto(origem.pop());
+  atualizarTela();
+  desenharTudo();
+  sincronizarEditor();
+  pular();
+  tocarBip(1, 'triangle');
+}
+function desfazerPersonagem() { andarHistorico(historico.passado, historico.futuro); }
+function refazerPersonagem() { andarHistorico(historico.futuro, historico.passado); }
+
+
+// ---------- Memória do navegador (localStorage) ----------
+
+function salvarLocal() {
+/*
+  \ SERVE PARA: Lembrar o personagem, o fundo e o som neste navegador.
+  \ O 'try' existe porque alguns navegadores bloqueiam a memória (aba anônima, por exemplo): aí só não salva.
+*/
+  try {
+    localStorage.setItem('dw-personagem', estadoEmTexto());
+    localStorage.setItem('dw-fundo', fundoAtual);
+    localStorage.setItem('dw-som', somLigado ? '1' : '0');
+  } catch (erro) { /* sem memória: tudo bem */ }
+}
+
+function carregarLocal() {
+/*
+  \ SERVE PARA: Recuperar o último personagem deste navegador ao abrir a página.
+  \ Os nomes antigos de fundo ('grama' e 'xadrez') são traduzidos para os atuais ('verde' e 'transparente').
+*/
+  try {
+    const texto = localStorage.getItem('dw-personagem');
+    if (texto) carregarEstadoDeTexto(texto);
+    const nomesAntigos = { grama: 'verde', xadrez: 'transparente' };
+    const fundo = localStorage.getItem('dw-fundo');
+    const fundoTraduzido = nomesAntigos[fundo] || fundo;
+    if (FUNDOS.includes(fundoTraduzido)) fundoAtual = fundoTraduzido;
+    somLigado = localStorage.getItem('dw-som') !== '0';
+  } catch (erro) { /* começa do zero */ }
+}
+
+
+// =============================================================================
+// ETAPA 7: A COR DA PELE
+// =============================================================================
+
+function hexParaHsl(hex) {
+/*
+  \ SERVE PARA: Converter uma cor '#rrggbb' para HSL: [matiz 0-360, saturação 0-100, luz 0-100].
+  \ Em HSL fica fácil criar sombras: é só baixar a luz e mexer um pouco na matiz.
+*/
+  const numero = parseInt(hex.slice(1), 16);
+  const r = (numero >> 16) / 255, g = ((numero >> 8) & 255) / 255, b = (numero & 255) / 255;
+  const maior = Math.max(r, g, b), menor = Math.min(r, g, b), luz = (maior + menor) / 2;
+  let matiz = 0, saturacao = 0;
+  if (maior !== menor) {
+    const diferenca = maior - menor;
+    saturacao = luz > 0.5 ? diferenca / (2 - maior - menor) : diferenca / (maior + menor);
+    matiz = maior === r ? (g - b) / diferenca + (g < b ? 6 : 0) : maior === g ? (b - r) / diferenca + 2 : (r - g) / diferenca + 4;
+    matiz *= 60;
+  }
+  return [matiz, saturacao * 100, luz * 100];
+}
+
+function hslParaHex(matiz, saturacao, luz) {
+/* \ SERVE PARA: O caminho de volta: HSL para '#rrggbb' (fórmula padrão de conversão). */
+  saturacao /= 100; luz /= 100;
+  const k = n => (n + matiz / 30) % 12;
+  const a = saturacao * Math.min(luz, 1 - luz);
+  const canal = n => Math.round(255 * (luz - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+  return '#' + [canal(0), canal(8), canal(4)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function rampaDoTom(corBase) {
+/*
+  \ SERVE PARA: Criar as 5 cores da pele (2 a 6) a partir de uma cor só (a 5, a pele).
+  \ COMO FUNCIONA: cada passo é [luz, saturação, matiz] somados à cor base: as sombras ficam mais escuras e
+  \ levemente frias; a luz (cor 6) fica mais clara e menos saturada.
+*/
+  const hsl = hexParaHsl(corBase);
+  const passos = [[-40, -8, 10], [-27, -5, 6], [-13, -2, 3], [0, 0, 0], [15, -6, -4]];
+  return passos.map(p => hslParaHex(
+    (hsl[0] + p[2] + 360) % 360,
+    Math.max(0, Math.min(100, hsl[1] + p[1])),
+    Math.max(4, Math.min(96, hsl[2] + p[0]))
+  ));
+}
+
+function ehCorLivre(id) {
+/* \ SERVE PARA: Saber se o tom é uma cor escrita '#rrggbb' (o tom livre). */
+  return /^#[0-9a-f]{6}$/i.test(id);
+}
+
+function coresDoTom(id) {
+/* \ SERVE PARA: As 5 cores (2 a 6) de um tom: um id de TONS_PELE, uma cor livre '#rrggbb' ou, qualquer outra coisa, o molde cinza. */
+  const tom = TONS_PELE.find(t => t.id === id);
+  if (tom) return tom.cores || rampaDoTom(tom.base);
+  if (ehCorLivre(id)) return rampaDoTom(id);
+  return CORES_MOLDE;
+}
+
+function aplicarTom(id) {
+/*
+  \ SERVE PARA: Trocar as cores 2 a 6 da PALETA pelo tom escolhido.
+  \ ETAPAS:
+  \   1. Copia as 5 cores do tom para a PALETA.
+  \   2. Guarda qual tom está em uso.
+  \   3. Se o editor existe, repinta os botões da paleta e a grade (eles mostram as cores da PALETA).
+*/
+  coresDoTom(id).forEach((cor, i) => { PALETA[i + 2] = cor; });
+  tomAtual = (TONS_PELE.some(t => t.id === id) || ehCorLivre(id)) ? id : 'cinza';
+  if (editor.botoesPaleta) {
+    editor.botoesPaleta.forEach((botao, digito) => { if (digito > 0) { botao.style.backgroundColor = PALETA[digito]; botao.title = PALETA[digito]; } });
+    if (editorAberto()) renderizarGrade();
+  }
+}
+
+let ultimoTomLivre = 0;
+function escolherTom(id, veioDoTomLivre) {
+/*
+  \ SERVE PARA: Escolher um tom pelo painel.
+  \ COMO FUNCIONA: arrastando o seletor de cor livre, a cor muda dezenas de vezes por segundo; nesse caso as mudanças
+  \ com menos de 0,4 s de intervalo NÃO entram no histórico (senão o Ctrl+Z teria que voltar cor por cor).
+*/
+  if (id === tomAtual) return;
+  if (veioDoTomLivre && Date.now() - ultimoTomLivre < 400) {
+    aplicarTom(id); atualizarTela(); desenharTudo();
+    return;
+  }
+  ultimoTomLivre = Date.now();
+  mudar('cor', 0, () => aplicarTom(id));
+}
+
+
+// =============================================================================
+// ETAPA 8: A INTERFACE
+// =============================================================================
+
+// ---------- Atalhos ----------
+
+const $ = id => document.getElementById(id);
+/* \ SERVE PARA: Atalho: $('balao') é o mesmo que document.getElementById('balao'). */
+
+const comSinal = n => (n > 0 ? '+' + n : String(n));
+/* \ SERVE PARA: Escrever um nível com sinal: 2 -> '+2', -1 -> '-1', 0 -> '0'. */
+
+const sortear = lista => lista[Math.floor(Math.random() * lista.length)];
+/* \ SERVE PARA: Escolher um item qualquer de uma lista. */
+
+function criarElemento(tag, propriedades, filhos) {
+/*
+  \ SERVE PARA: Criar um elemento HTML de uma vez: a etiqueta, as propriedades e o que vai dentro.
+  \ Ex.: criarElemento('span', { className: 'selo', textContent: 'em breve' })
+  \ COMO FUNCIONA: cria o elemento, copia as propriedades (Object.assign) e põe os filhos dentro, na ordem.
+*/
+  const elemento = document.createElement(tag);
+  Object.assign(elemento, propriedades || {});
+  (filhos || []).forEach(filho => elemento.append(filho));
+  return elemento;
+}
+
+function svgPixels(linhas) {
+/* \ SERVE PARA: Transformar uma lista de linhas de '0' e '1' em quadradinhos SVG (um <rect> por pixel pintado). */
+  let svg = '';
+  linhas.forEach((linha, y) => {
+    for (let x = 0; x < linha.length; x++) {
+      if (linha[x] !== '0') svg += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="currentColor"/>';
+    }
+  });
+  return svg;
+}
+
+function iconeSvg(linhas) {
+/*
+  \ SERVE PARA: Um ícone em pixel art pronto para pôr num botão (<svg> com os quadradinhos).
+  \ shape-rendering="crispEdges" deixa as bordas retas; fill="currentColor" usa a cor do texto do botão (troca no modo noturno).
+*/
+  return '<svg viewBox="0 0 ' + linhas[0].length + ' ' + linhas.length + '" shape-rendering="crispEdges" aria-hidden="true">' + svgPixels(linhas) + '</svg>';
+}
+
+
+// ---------- Miniaturas: o personagem fotografado em cada opção ----------
+
+function guardarEstadoRapido() {
+/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos e cores), para desfazer depois de fotografar. */
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), paleta: PALETA.slice() };
+}
+
+function voltarEstadoRapido(copia) {
+/* \ SERVE PARA: Voltar a cópia feita por guardarEstadoRapido (sem histórico, sem redesenhar). */
+  Object.assign(formas, copia.formas);
+  Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
+  Object.assign(comprimentos, copia.comprimentos);
+  copia.paleta.forEach((cor, i) => { PALETA[i] = cor; });
+}
+
+function renderizarFileira(fileira) {
+/*
+  \ SERVE PARA: Fotografar cada opção de uma fileira de miniaturas, todas com o MESMO recorte (para dar para comparar).
+  \ ETAPAS:
+  \   1. Guarda o estado de agora.
+  \   2. Simula cada opção e mede onde as partes da fileira ficam; junta tudo num retângulo só.
+  \   3. Transforma esse retângulo num quadrado (com 2 pixels de folga, no mínimo 14x14) centralizado nas partes.
+  \   4. Simula cada opção de novo, monta o personagem e copia o quadrado para a miniatura dela.
+  \   5. Volta o estado de agora e fotografa também a miniatura do título do cartão (o estado atual).
+*/
+  const estadoReal = guardarEstadoRapido();
+  let x1 = 64, y1 = 64, x2 = 0, y2 = 0;
+  fileira.valores.forEach(valor => {
+    voltarEstadoRapido(estadoReal);
+    fileira.simular(valor);
+    const caixa = caixaDasPartes(fileira.partesFoco);
+    x1 = Math.min(x1, caixa[0]); y1 = Math.min(y1, caixa[1]);
+    x2 = Math.max(x2, caixa[2]); y2 = Math.max(y2, caixa[3]);
+  });
+
+  const lado = Math.min(64, Math.max(14, Math.max(x2 - x1, y2 - y1) + 4));
+  const recorteX = Math.max(0, Math.min(64 - lado, Math.round((x1 + x2 - lado) / 2)));
+  const recorteY = Math.max(0, Math.min(64 - lado, Math.round((y1 + y2 - lado) / 2)));
+  const fotografar = miniatura => {
+    miniatura.width = miniatura.height = lado;
+    const pincel = miniatura.getContext('2d');
+    pincel.imageSmoothingEnabled = false;
+    pincel.clearRect(0, 0, lado, lado);
+    pincel.drawImage(canvasMontagem, recorteX, recorteY, lado, lado, 0, 0, lado, lado);
+  };
+
+  fileira.valores.forEach((valor, i) => {
+    voltarEstadoRapido(estadoReal);
+    fileira.simular(valor);
+    montarPersonagem();
+    fotografar(fileira.miniaturas[i]);
+  });
+  voltarEstadoRapido(estadoReal);
+  if (fileira.miniaturaDoTitulo) { montarPersonagem(); fotografar(fileira.miniaturaDoTitulo); }
+}
+
+let pedidoMiniaturas = 0;
+function agendarMiniaturas() {
+/*
+  \ SERVE PARA: Refazer as miniaturas no próximo quadro de animação do navegador.
+  \ COMO FUNCIONA: várias mudanças seguidas pedem várias vezes, mas só a primeira agenda; as fotos saem uma vez só.
+  \ No fim redesenha o quadro, porque as fotos usaram a folha de montagem como rascunho.
+*/
+  if (pedidoMiniaturas) return;
+  pedidoMiniaturas = requestAnimationFrame(() => {
+    pedidoMiniaturas = 0;
+    fileirasDeMiniaturas.forEach(renderizarFileira);
+    desenharTudo();
+  });
+}
+
+
+// ---------- Peças do painel ----------
+
+function criarFileira(config) {
+/*
+  \ SERVE PARA: Uma fileira de miniaturas clicáveis (funciona como botões de rádio: só uma fica escolhida).
+  \ RECEBE um objeto com:
+  \   rotulo     : o nome da fileira (ex.: 'Formato').
+  \   valores    : as opções (padrão: os níveis -2 a +2). rotulos: o texto de cada uma (padrão: o nível com sinal).
+  \   lerValor   : função que diz qual opção está escolhida agora.
+  \   escolher   : função que muda de verdade (com histórico), ao clicar.
+  \   simular    : função que muda só para a foto da miniatura (sem histórico).
+  \   partesFoco : as partes que a miniatura recorta (null = o corpo todo).
+  \ ETAPAS:
+  \   1. Monta o cabeçalho (nome + valor atual) e um botão com <canvas> para cada opção.
+  \   2. Liga as setas do teclado (trocam a opção, como num grupo de rádio).
+  \   3. Registra a fileira para as fotos e um atualizador que marca a opção ativa e rola até ela, se precisar.
+  \ DEVOLVE: a caixa da fileira (com .fileira para o cartão usar a foto dela no título).
+*/
+  const valores = config.valores || NIVEIS;
+  const rotulos = config.rotulos || valores.map(comSinal);
+  const textoValor = criarElemento('span', { className: 'seletor-valor' });
+  const cabecalho = criarElemento('div', { className: 'seletor-cab' }, [criarElemento('span', { className: 'seletor-nome', textContent: config.rotulo }), textoValor]);
+  const fila = criarElemento('div', { className: 'miniaturas' });
+  fila.setAttribute('role', 'radiogroup');
+  fila.setAttribute('aria-label', config.rotulo);
+
+  const miniaturas = [], botoes = [];
+  valores.forEach((valor, i) => {
+    const miniatura = criarElemento('canvas', { width: 16, height: 16 });
+    const botao = criarElemento('button', { type: 'button', className: 'mini', onclick: () => config.escolher(valor) },
+      [miniatura, criarElemento('span', { className: 'mini-num', textContent: rotulos[i] })]);
+    botao.setAttribute('role', 'radio');
+    botao.setAttribute('aria-label', config.rotulo + ': ' + rotulos[i]);
+    fila.append(botao);
+    miniaturas.push(miniatura);
+    botoes.push(botao);
+  });
+
+  fila.addEventListener('keydown', evento => {
+    const passo = (evento.key === 'ArrowRight' || evento.key === 'ArrowUp') ? 1
+      : (evento.key === 'ArrowLeft' || evento.key === 'ArrowDown') ? -1 : 0;
+    if (!passo) return;
+    evento.preventDefault();
+    const atual = valores.indexOf(config.lerValor());
+    const novo = Math.max(0, Math.min(valores.length - 1, (atual < 0 ? Math.floor(valores.length / 2) : atual) + passo));
+    config.escolher(valores[novo]);
+    botoes[novo].focus();
+  });
+
+  const caixa = criarElemento('div', { className: 'seletor' }, [cabecalho, fila]);
+  const fileira = { miniaturas: miniaturas, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, miniaturaDoTitulo: null };
+  fileirasDeMiniaturas.push(fileira);
+  caixa.fileira = fileira;
+
+  atualizadoresDoPainel.push(() => {
+    const escolhida = valores.indexOf(config.lerValor());
+    textoValor.textContent = escolhida < 0 ? '--' : rotulos[escolhida];
+    botoes.forEach((botao, i) => {
+      const ligado = i === escolhida;
+      botao.classList.toggle('ativo', ligado);
+      botao.setAttribute('aria-checked', ligado ? 'true' : 'false');
+      // Só um botão da fileira recebe o Tab (o escolhido, ou o do meio se nenhum estiver): as setas fazem o resto.
+      botao.tabIndex = (ligado || (escolhida < 0 && i === Math.floor(valores.length / 2))) ? 0 : -1;
+    });
+    if (escolhida >= 0 && fila.scrollWidth > fila.clientWidth) {
+      // Fileira com mais de 5 opções: rola de lado até a escolhida ficar à vista (sem mexer na página).
+      const botao = botoes[escolhida];
+      if (botao.offsetLeft < fila.scrollLeft) fila.scrollLeft = botao.offsetLeft - 4;
+      else if (botao.offsetLeft + botao.offsetWidth > fila.scrollLeft + fila.clientWidth) fila.scrollLeft = botao.offsetLeft + botao.offsetWidth - fila.clientWidth + 8;
+    }
+  });
+  return caixa;
+}
+
+function criarChave(texto, aoMudar) {
+/*
+  \ SERVE PARA: Um interruptor (como o 'Separar esquerda e direita').
+  \ COMO FUNCIONA: por baixo é um checkbox escondido; o trilho com a bolinha é desenhado pelo CSS (.chave-trilho).
+  \ DEVOLVE: { rotulo, caixa } (o rótulo vai para a tela; a caixa é o checkbox, para marcar ou desmarcar).
+*/
+  const caixa = criarElemento('input', { type: 'checkbox', onchange: () => aoMudar(caixa.checked) });
+  const rotulo = criarElemento('label', { className: 'chave' }, [caixa, criarElemento('span', { className: 'chave-trilho' }), document.createTextNode(texto)]);
+  return { rotulo: rotulo, caixa: caixa };
+}
+
+function criarCartao(config) {
+/*
+  \ SERVE PARA: A "casca" de todo cartão que abre e fecha.
+  \ RECEBE: { id, titulo, partesFoco, montarConteudo(caixa), resumo() }.
+  \   Fechado: miniatura do estado atual + título + resumo + setinha.
+  \   Aberto : o conteúdo (as fileiras), montado por 'montarConteudo'.
+  \ ETAPAS:
+  \   1. Monta o cabeçalho (um botão do tamanho da linha toda) e a caixa do conteúdo.
+  \   2. Chama montarConteudo; a primeira fileira que ele devolver empresta a foto para a miniatura do título.
+  \   3. Ao clicar, abre ou fecha. Ao ABRIR, as partes do cartão piscam no desenho e toca um bip.
+  \   4. Registra um atualizador que mantém a classe 'aberto', o aria-expanded e o resumo em dia.
+*/
+  const miniatura = criarElemento('canvas', { className: 'cartao-mini', width: 16, height: 16 });
+  const resumo = criarElemento('span', { className: 'cartao-resumo' });
+  const seta = criarElemento('span', { className: 'seta' });   // a setinha (desenhada no CSS)
+  seta.setAttribute('aria-hidden', 'true');
+  const cabecalho = criarElemento('button', { type: 'button', className: 'cartao-cab' }, [
+    miniatura,
+    criarElemento('span', { className: 'cartao-textos' }, [criarElemento('span', { className: 'cartao-titulo', textContent: config.titulo }), resumo]),
+    seta
+  ]);
+  const conteudo = criarElemento('div', { className: 'cartao-corpo', id: 'corpo-' + config.id });
+  cabecalho.setAttribute('aria-controls', conteudo.id);
+  const cartao = criarElemento('article', { className: 'cartao' }, [cabecalho, conteudo]);
+
+  const primeiraFileira = config.montarConteudo(conteudo);
+  if (primeiraFileira && primeiraFileira.fileira) primeiraFileira.fileira.miniaturaDoTitulo = miniatura;
+
+  const mostrarAbertoOuFechado = () => {
+    const aberto = cartoesAbertos.has(config.id);
+    cartao.classList.toggle('aberto', aberto);
+    conteudo.hidden = !aberto;
+    cabecalho.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    cabecalho.title = aberto ? 'Esconder as variações' : 'Ver as variações';
+  };
+  cabecalho.onclick = () => {
+    const abrir = !cartoesAbertos.has(config.id);
+    if (abrir) cartoesAbertos.add(config.id); else cartoesAbertos.delete(config.id);
+    mostrarAbertoOuFechado();
+    atualizarBotaoTodas();
+    if (abrir) { realcar(config.partesFoco, true); tocarBip(3, 'triangle'); }
+  };
+  atualizadoresDoPainel.push(() => { mostrarAbertoOuFechado(); resumo.textContent = config.resumo(); });
+  return cartao;
+}
+
+function cartaoEmBreve(titulo) {
+/* \ SERVE PARA: Um cartão tracejado, que não abre, para partes que ainda não têm variações. */
+  return criarElemento('article', { className: 'cartao cartao-breve' }, [
+    criarElemento('div', { className: 'cartao-cab' }, [
+      criarElemento('span', { className: 'cartao-textos' }, [criarElemento('span', { className: 'cartao-titulo', textContent: titulo })]),
+      criarElemento('span', { className: 'selo', textContent: 'variações em breve' })
+    ])
+  ]);
+}
+
+function criarCartaoGrupo(grupo) {
+/*
+  \ SERVE PARA: O cartão de QUALQUER grupo (Testa, Busto, Braços...). É uma função só para todos, de propósito:
+  \ o que um cartão ganha, todos ganham.
+  \ ETAPAS:
+  \   1. Descobre o que o grupo tem: formas para escolher? comprimento próprio? Nada disso = cartão 'em breve'.
+  \   2. Grupo com 2 partes e formas: interruptor 'Separar' + uma fileira 'Formato' unida + uma fileira por lado.
+  \   3. Grupo com comprimento: fileira 'Comprimento' (as partes que copiam o comprimento piscam junto nas fotos).
+  \   4. Registra um atualizador que mostra a fileira unida OU as dos lados, conforme o interruptor.
+  \   5. O resumo do título diz o formato (ou os dois lados) e o comprimento.
+*/
+  const partes = grupo.partes;
+  const temForma = partes.some(temFormas);
+  const temComprimento = partes.every(temComprimentoProprio);
+  if (!temForma && !temComprimento) return cartaoEmBreve(grupo.rotulo);
+  const podeSeparar = temForma && partes.length > 1;
+
+  return criarCartao({
+    id: grupo.id,
+    titulo: grupo.rotulo,
+    partesFoco: partes,
+    montarConteudo: caixa => {
+      let primeira = null, chave = null, fileiraUnida = null, fileirasLados = [];
+
+      if (podeSeparar) {
+        chave = criarChave('Separar esquerda e direita', marcado => alternarSeparacao(grupo, marcado));
+        caixa.append(chave.rotulo);
+      }
+      if (temForma) {
+        fileiraUnida = criarFileira({
+          rotulo: 'Formato', valores: niveisDoGrupo(partes), partesFoco: partes,
+          lerValor: () => formas[partes[0]],
+          escolher: nivel => definirForma(partes, nivel),
+          simular: nivel => partes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); })
+        });
+        caixa.append(fileiraUnida);
+        primeira = fileiraUnida;
+      }
+      if (podeSeparar) {
+        fileirasLados = partes.map((nome, i) => criarFileira({
+          rotulo: grupo.rotulosPartes[i], valores: niveisDaParte(nome), partesFoco: [nome],
+          lerValor: () => formas[nome],
+          escolher: nivel => definirForma([nome], nivel),
+          simular: nivel => { formas[nome] = limitarNivel(nivel, nome); }
+        }));
+        fileirasLados.forEach(fileira => caixa.append(fileira));
+      }
+      if (temComprimento) {
+        const fileiraComprimento = criarFileira({
+          rotulo: 'Comprimento', partesFoco: comSeguidores(partes),
+          lerValor: () => comprimentos[partes[0]] || 0,
+          escolher: nivel => definirComprimento(partes, nivel),
+          simular: nivel => { partes.forEach(nome => { comprimentos[nome] = nivel; }); sincronizarSeguidores(); }
+        });
+        caixa.append(fileiraComprimento);
+        if (!temForma) caixa.append(criarElemento('p', { className: 'dica', textContent: 'Os formatos de ' + grupo.rotulo.toLowerCase() + ' chegam em breve.' }));
+        primeira = primeira || fileiraComprimento;
+      }
+
+      if (podeSeparar) {
+        atualizadoresDoPainel.push(() => {
+          const separado = !!ladosSeparados[grupo.id];
+          fileiraUnida.hidden = separado;
+          fileirasLados.forEach(fileira => { fileira.hidden = !separado; });
+          chave.caixa.checked = separado;
+        });
+      }
+      return primeira;
+    },
+    resumo: () => {
+      const textos = [];
+      if (temForma) {
+        textos.push(podeSeparar && ladosSeparados[grupo.id]
+          ? partes.map((nome, i) => grupo.rotulosPartes[i].replace(/ .*/, '').slice(0, 3) + '. ' + comSinal(formas[nome])).join(' · ')
+          : 'Formato ' + comSinal(formas[partes[0]]));
+      }
+      if (temComprimento) textos.push((temForma ? 'comprimento ' : 'Comprimento ') + comSinal(comprimentos[partes[0]] || 0));
+      return textos.join(' · ');
+    }
+  });
+}
+
+function criarCartaoAltura() {
+/*
+  \ SERVE PARA: O cartão da ALTURA GERAL (fotos do corpo inteiro em cada altura).
+  \ A dica embaixo explica o '--', que aparece quando algum comprimento do corpo foi ajustado sozinho.
+*/
+  const cartao = criarCartao({
+    id: 'altura',
+    titulo: 'Altura',
+    partesFoco: comSeguidores(partesDaAlturaGeral()),
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Corpo inteiro', partesFoco: null,
+        lerValor: alturaGeralAtual,
+        escolher: definirAlturaGeral,
+        simular: aplicarAlturaGeral
+      });
+      const dica = criarElemento('p', { className: 'dica' });
+      caixa.append(fileira, dica);
+      atualizadoresDoPainel.push(() => {
+        dica.textContent = alturaGeralAtual() === null
+          ? 'Altura em "--": algum comprimento foi ajustado sozinho. Escolha uma altura para alinhar tudo de novo.'
+          : 'Põe o comprimento do corpo todo neste mesmo nível (peito, braços, barriga e pernas). A cabeça não muda. Depois dá para ajustar cada parte no cartão dela.';
+      });
+      return fileira;
+    },
+    resumo: () => { const nivel = alturaGeralAtual(); return nivel === null ? 'Ajustada por partes (--)' : 'Nível ' + comSinal(nivel); }
+  });
+  cartao.classList.add('cartao-destaque');
+  return cartao;
+}
+
+function painelCor() {
+/*
+  \ SERVE PARA: A aba Cor: os 5 tons de pele (com fotos, como as partes), o botão do molde cinza e o tom livre.
+  \ O tom livre é um <input type="color">: você escolhe a pele e as sombras são calculadas (rampaDoTom).
+*/
+  return criarCartao({
+    id: 'tom',
+    titulo: 'Tom de pele',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Do mais claro ao mais escuro', partesFoco: null,
+        valores: TONS_PELE.map(t => t.id), rotulos: TONS_PELE.map(t => t.rotulo),
+        lerValor: () => tomAtual,
+        escolher: id => escolherTom(id),
+        simular: id => coresDoTom(id).forEach((cor, i) => { PALETA[i + 2] = cor; })
+      });
+      const botaoMolde = criarElemento('button', { type: 'button', className: 'bt bt-pequeno', textContent: 'Molde cinza',
+        title: 'Volta às cores do molde (útil para desenhar no editor)', onclick: () => escolherTom('cinza') });
+      const seletorCor = criarElemento('input', { type: 'color', value: ehCorLivre(tomAtual) ? tomAtual : '#ead4aa' });
+      seletorCor.oninput = () => escolherTom(seletorCor.value, true);
+      const tomLivre = criarElemento('label', { className: 'tom-livre' }, [seletorCor, criarElemento('span', { textContent: 'Tom livre' })]);
+      caixa.append(fileira,
+        criarElemento('div', { className: 'tom-extras' }, [tomLivre, botaoMolde]),
+        criarElemento('p', { className: 'dica', textContent: 'No tom livre você escolhe a cor da pele e as sombras se ajustam sozinhas.' }));
+      atualizadoresDoPainel.push(() => { botaoMolde.classList.toggle('ativo', tomAtual === 'cinza'); });
+      return fileira;
+    },
+    resumo: () => {
+      const tom = TONS_PELE.find(t => t.id === tomAtual);
+      return tom ? 'Tom ' + tom.rotulo : tomAtual === 'cinza' ? 'Molde cinza' : 'Tom livre ' + tomAtual;
+    }
+  });
+}
+
+function painelEmBreve(categoria) {
+/* \ SERVE PARA: Categoria que ainda não existe: um esboço de como vai ficar e o roteiro do projeto (ROTEIRO). */
+  const vagas = criarElemento('div', { className: 'vagas' });
+  for (let i = 0; i < 6; i++) vagas.append(criarElemento('div', { className: 'vaga', textContent: '?' }));
+  const esboco = criarElemento('article', { className: 'cartao cartao-aviso' }, [
+    criarElemento('header', { className: 'cartao-cab' }, [criarElemento('h3', { textContent: 'Em construção' }), criarElemento('span', { className: 'selo', textContent: 'em breve' })]),
+    criarElemento('p', { className: 'dica', textContent: 'As variações de ' + categoria.nome.toLowerCase() + ' vão aparecer aqui como miniaturas, no mesmo jeito do Corpo: clicou, vestiu.' }),
+    vagas
+  ]);
+
+  const estados = { feito: 'pronto', agora: 'em andamento', depois: 'depois' };
+  const lista = criarElemento('ol', { className: 'roteiro' });
+  ROTEIRO.forEach(([id, estado]) => {
+    const nome = CATEGORIAS.find(c => c.id === id).nome;
+    lista.append(criarElemento('li', { className: estado + (id === categoria.id ? ' aqui' : '') }, [
+      criarElemento('span', { className: 'ponto' }), criarElemento('span', { textContent: nome }), criarElemento('small', { textContent: estados[estado] })
+    ]));
+  });
+  const roteiro = criarElemento('article', { className: 'cartao cartao-aviso' }, [criarElemento('h3', { className: 'roteiro-titulo', textContent: 'Roteiro' }), lista]);
+
+  const pedacos = document.createDocumentFragment();
+  pedacos.append(esboco, roteiro);
+  return pedacos;
+}
+
+function criarTrilho() {
+/* \ SERVE PARA: Montar os botões de categoria (coluna da esquerda), um para cada item de CATEGORIAS. */
+  const trilho = $('trilho');
+  CATEGORIAS.forEach(categoria => {
+    const botao = criarElemento('button', { type: 'button', className: 'trilho-bt' + (categoria.bloqueado ? ' bloqueado' : ''), innerHTML: iconeSvg(ICONES_CATEGORIAS[categoria.id]) });
+    botao.dataset.id = categoria.id;
+    botao.append(criarElemento('span', { className: 'trilho-nome', textContent: categoria.nome }));
+    const selo = categoria.bloqueado ? 'em breve' : categoria.selo;
+    if (selo) botao.append(criarElemento('span', { className: 'trilho-selo', textContent: selo }));
+    botao.onclick = () => abrirCategoria(categoria.id, true);
+    trilho.append(botao);
+  });
+}
+
+function abrirCategoria(id, peloClique) {
+/*
+  \ SERVE PARA: Trocar a categoria do painel da direita.
+  \ ETAPAS: marca o botão do trilho, troca título e descrição, monta os cartões e mostra/esconde o 'Abrir todas'.
+  \ Clicar numa categoria bloqueada faz o personagem avisar que ela está sendo desenhada.
+*/
+  categoriaAtual = id;
+  const categoria = CATEGORIAS.find(c => c.id === id);
+  document.querySelectorAll('.trilho-bt').forEach(botao => botao.setAttribute('aria-current', botao.dataset.id === id ? 'true' : 'false'));
+  $('tituloCategoria').textContent = categoria.nome;
+  $('descCategoria').textContent = categoria.desc;
+  renderizarPainel();
+  $('btTodas').hidden = !!(categoria.bloqueado || categoria.tipo === 'cor');
+  if (peloClique && categoria.bloqueado) falar(sortear(FALAS.breve), true);
+}
+
+function renderizarPainel() {
+/*
+  \ SERVE PARA: Montar os cartões da categoria escolhida.
+  \ ETAPAS:
+  \   1. Esvazia o painel e as listas de atualizadores e fileiras (os cartões antigos vão embora).
+  \   2. Monta o painel certo: em breve, cor, ou o cartão Altura (se houver) + um cartão por grupo.
+  \   3. Atualiza tudo (valores, botões ativos, miniaturas).
+*/
+  const categoria = CATEGORIAS.find(c => c.id === categoriaAtual);
+  const caixa = $('menu-partes');
+  caixa.textContent = '';
+  atualizadoresDoPainel = [];
+  fileirasDeMiniaturas = [];
+
+  if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
+  else if (categoria.tipo === 'cor') caixa.append(painelCor());
+  else {
+    if (categoria.alturaGeral) caixa.append(criarCartaoAltura());
+    categoria.grupos.forEach(id => caixa.append(criarCartaoGrupo(GRUPOS.find(g => g.id === id))));
+    caixa.append(criarElemento('p', { className: 'painel-rodape', textContent: 'Dica: use as setas do teclado numa fileira de miniaturas, e Ctrl+Z para desfazer.' }));
+  }
+  atualizarTela();
+}
+
+function idsDosCartoesQueAbrem() {
+/* \ SERVE PARA: Os ids dos cartões do painel que abrem e fecham (o conteúdo de cada um tem id 'corpo-<id>'). */
+  return [...document.querySelectorAll('#menu-partes .cartao-corpo')].map(conteudo => conteudo.id.replace('corpo-', ''));
+}
+
+function alternarTodas() {
+/* \ SERVE PARA: O botão 'Abrir todas / Fechar todas': se algum cartão está fechado, abre todos; senão, fecha todos. */
+  const ids = idsDosCartoesQueAbrem();
+  const abrir = ids.some(id => !cartoesAbertos.has(id));
+  ids.forEach(id => { if (abrir) cartoesAbertos.add(id); else cartoesAbertos.delete(id); });
+  atualizarTela();
+}
+
+function atualizarBotaoTodas() {
+/* \ SERVE PARA: Escrever 'Abrir todas' (se algum cartão está fechado) ou 'Fechar todas' (se todos estão abertos). */
+  const algumFechado = idsDosCartoesQueAbrem().some(id => !cartoesAbertos.has(id));
+  $('btTodas').textContent = algumFechado ? 'Abrir todas' : 'Fechar todas';
+}
+
+function atualizarTela() {
+/*
+  \ SERVE PARA: Deixar a tela igual ao estado: roda todos os atualizadores do painel, os botões de desfazer/refazer,
+  \ salva no navegador e agenda as miniaturas novas.
+*/
+  atualizadoresDoPainel.forEach(atualizar => atualizar());
+  atualizarBotaoTodas();
+  $('btDesfazer').disabled = !historico.passado.length;
+  $('btRefazer').disabled = !historico.futuro.length;
+  salvarLocal();
+  agendarMiniaturas();
+}
+
+
+// =============================================================================
+// ETAPA 9: EFEITOS (REALCE, BALÃO, SOM, PULINHO), CÂMERA E FUNDO
+// =============================================================================
+
+// ---------- Realce: a parte que mudou pisca no desenho ----------
+
+const REALCE_MS = 1100;
+/* \ SERVE PARA: Quanto dura o realce de duas piscadas, em milissegundos (o de uma piscada dura um pouco mais da metade). */
+
+let realce = null;            // o realce em andamento: { partes, inicio, vezes } ou null
+let ultimoRealce = '';        // quais partes piscaram da última vez (para decidir entre 1 ou 2 piscadas)
+let animandoRealce = false;   // se a animação já está rodando
+
+function realcar(partes, duasVezes) {
+/*
+  \ SERVE PARA: Fazer partes piscarem (contorno verde + brilho). Sem lista = o corpo todo.
+  \ COMO FUNCIONA:
+  \   - Pisca DUAS vezes quando são partes diferentes das últimas (ou ao abrir o cartão delas: duasVezes = true);
+  \     pisca UMA vez quando você continua trocando as variações das mesmas partes.
+  \   - A animação redesenha o quadro a cada quadro do navegador (requestAnimationFrame) até o realce acabar.
+  \     Se ela já está rodando, só troca o realce: não cria uma segunda animação.
+*/
+  const lista = partes || Object.keys(PARTES);
+  const chave = lista.slice().sort().join(',');
+  const vezes = (duasVezes || chave !== ultimoRealce) ? 2 : 1;
+  ultimoRealce = chave;
+  realce = { partes: lista, inicio: performance.now(), vezes: vezes };
+  if (animandoRealce) return;
+  animandoRealce = true;
+  const animar = () => {
+    desenharTudo();
+    if (realce) requestAnimationFrame(animar);
+    else { animandoRealce = false; desenharTudo(); }
+  };
+  requestAnimationFrame(animar);
+}
+
+function prepararRealce() {
+/*
+  \ SERVE PARA: Montar a imagem do realce e dizer a força dele agora (0 a 1). 0 = acabou.
+  \ ETAPAS:
+  \   1. Calcula quanto do tempo já passou (t de 0 a 1). Passou de 1: o realce acaba.
+  \   2. Pinta só as partes realçadas na folha de montagem e copia para a MÁSCARA (a silhueta delas).
+  \   3. Contorno: carimba a máscara 1 pixel para cada lado, pinta tudo de verde e recorta a silhueta do meio
+  \      (sobra só a borda de fora). 'source-in' pinta só onde já tem desenho; 'destination-out' apaga.
+  \   4. Brilho: pinta a própria máscara de verde-claro e põe por cima do contorno.
+  \   5. Limpa a folha de montagem (desenharTudo vai montar o personagem de verdade logo depois).
+  \   6. A força: uma piscada = acende e apaga; duas = uma onda (cosseno) que vai sumindo.
+*/
+  if (!realce) return 0;
+  const duracao = realce.vezes === 2 ? REALCE_MS : REALCE_MS * 0.55;
+  const t = (performance.now() - realce.inicio) / duracao;
+  if (t >= 1) { realce = null; return 0; }
+
+  ctxMontagem.clearRect(0, 0, 64, 64);
+  desenharPartes(realce.partes);
+  ctxMascara.clearRect(0, 0, 64, 64);
+  ctxMascara.drawImage(canvasMontagem, 0, 0);
+
+  ctxRealce.clearRect(0, 0, 64, 64);
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => ctxRealce.drawImage(canvasMascara, dx, dy));
+  ctxRealce.globalCompositeOperation = 'source-in';
+  ctxRealce.fillStyle = '#2f9e1f';                       // contorno verde
+  ctxRealce.fillRect(0, 0, 64, 64);
+  ctxRealce.globalCompositeOperation = 'destination-out';
+  ctxRealce.drawImage(canvasMascara, 0, 0);
+
+  ctxMascara.globalCompositeOperation = 'source-in';
+  ctxMascara.fillStyle = 'rgba(98, 255, 0, 0.81)';       // brilho verde-claro por dentro
+  ctxMascara.fillRect(0, 0, 64, 64);
+  ctxMascara.globalCompositeOperation = 'source-over';
+  ctxRealce.globalCompositeOperation = 'source-over';
+  ctxRealce.drawImage(canvasMascara, 0, 0);
+
+  ctxMontagem.clearRect(0, 0, 64, 64);
+  if (realce.vezes === 1) return 1 - t;
+  return (1 - t) * (0.65 + 0.35 * Math.cos(t * Math.PI * 4));
+}
+
+
+// ---------- Fundo ----------
+
+function definirFundo(fundo) {
+/* \ SERVE PARA: Trocar o fundo do quadro ('tirinha', 'verde' ou 'transparente'), marcar o botão certo, salvar e redesenhar. */
+  fundoAtual = fundo;
+  $('quadro').dataset.fundo = fundo;
+  document.querySelectorAll('.fundo-bt').forEach(botao => {
+    const ligado = botao.dataset.fundo === fundo;
+    botao.classList.toggle('ativo', ligado);
+    botao.setAttribute('aria-checked', ligado ? 'true' : 'false');
+  });
+  salvarLocal();
+  desenharTudo();
+}
+
+
+// ---------- Câmera: zoom e arraste ----------
+
+function definirZoom(zoom) {
+/*
+  \ SERVE PARA: A ÚNICA função que muda o zoom (rodinha, barra, botões + e -).
+  \ COMO FUNCIONA: arredonda, mantém entre 1x e 6x, atualiza a barra e o texto ('2x') e redesenha.
+*/
+  camera.zoom = Math.max(1, Math.min(6, Math.round(Number(zoom) || 1)));
+  $('barraZoom').value = camera.zoom;
+  $('labelZoom').textContent = camera.zoom + 'x';
+  desenharTudo();
+}
+
+function resetarCamera() {
+/* \ SERVE PARA: Voltar a câmera ao começo: foco no centro (32, 32) e zoom 1x (botão de centralizar e duplo clique). */
+  camera.focoX = 32;
+  camera.focoY = 32;
+  definirZoom(1);
+}
+
+function comecarArraste(evento) {
+/* \ SERVE PARA: Apertou o botão do mouse (ou encostou o dedo) no quadro: começa o arraste e anota onde. */
+  arraste.ativo = true;
+  arraste.ultimoX = evento.clientX;
+  arraste.ultimoY = evento.clientY;
+}
+
+function moverArraste(evento) {
+/*
+  \ SERVE PARA: Mover a câmera enquanto arrasta.
+  \ COMO FUNCIONA: o mouse andou N pixels da TELA; dividindo pelo tamanho de um pixel do personagem na tela
+  \ (largura do quadro / 64) e pelo zoom, sabemos quantos pixels do PLANO isso vale. A câmera anda ao contrário
+  \ do mouse (arrastar para a direita mostra o que está à esquerda).
+*/
+  if (!arraste.ativo) return;
+  const quadro = canvasTela.getBoundingClientRect();
+  camera.focoX -= (evento.clientX - arraste.ultimoX) / (quadro.width / 64) / camera.zoom;
+  camera.focoY -= (evento.clientY - arraste.ultimoY) / (quadro.height / 64) / camera.zoom;
+  arraste.ultimoX = evento.clientX;
+  arraste.ultimoY = evento.clientY;
+  desenharTudo();
+}
+
+function zoomPelaRodinha(evento) {
+/* \ SERVE PARA: A rodinha do mouse sobre o quadro: para cima aproxima, para baixo afasta (sem rolar a página). */
+  evento.preventDefault();
+  definirZoom(camera.zoom + (evento.deltaY < 0 ? 1 : -1));
+}
+
+
+// ---------- Balão de fala ----------
+
+let timerFala = 0, ultimaFala = 0;
+function falar(texto, sempre) {
+/*
+  \ SERVE PARA: Mostrar o balão de fala por 2,6 segundos.
+  \ COMO FUNCIONA: sem 'sempre', o personagem só fala se a última fala foi há mais de 2,4 s (não fala a cada clique).
+  \ ETAPAS: escreve o texto, mostra o balão, posiciona (agora dá para medir a largura), reinicia a animação de entrada
+  \ e agenda o sumiço (cancelando o sumiço anterior, se houver).
+*/
+  if (!sempre && Date.now() - ultimaFala < 2400) return;
+  ultimaFala = Date.now();
+  const balao = $('balao');
+  $('balaoTexto').textContent = texto;
+  balao.hidden = false;
+  posicionarBalao();
+  balao.classList.remove('entra');
+  void balao.offsetWidth;   // força o navegador a "perceber" a remoção, para a animação recomeçar
+  balao.classList.add('entra');
+  clearTimeout(timerFala);
+  timerFala = setTimeout(() => { balao.hidden = true; $('rabo').setAttribute('hidden', ''); }, 2600);
+}
+
+function pontoDaBoca() {
+/*
+  \ SERVE PARA: Onde a boca está AGORA no plano 64x64 (âncora 'boca' da bochecha, já com os deslocamentos).
+  \ +0,5 = o meio do pixel (e não o canto). Sem âncora, usa um ponto aproximado do rosto.
+*/
+  const numero = idAncora('bochecha', 'boca');
+  const ancora = numero ? ancoraDaParte('bochecha', numero, formas.bochecha || 0) : null;
+  if (!ancora) return [32, 28];
+  const mapa = mapaDaParte('bochecha');
+  return [ancora[0] + mapa.dx + 0.5, mapa.mapY(ancora[1]) + 0.5];
+}
+
+function posicionarBalao() {
+/*
+  \ SERVE PARA: Pôr o balão um pouco à direita da boca e desenhar o risquinho até a beirada da cabeça.
+  \ ETAPAS:
+  \   1. Converte a boca do plano 64x64 para pixels da moldura, com a mesma conta da câmera:
+  \        tela = (ponto - foco) x zoom + 32, vezes o tamanho de um pixel do personagem na tela.
+  \   2. Põe o balão 30px à direita da boca, sem passar das bordas (pode vazar 18px, como fala saindo do quadro).
+  \   3. O risquinho começa na base do balão. Para achar o fim, anda da boca em direção ao balão, pixel por pixel
+  \      do desenho, até SAIR do personagem, e avança mais 2,5 pixels: termina na beirada da cabeça, sem riscar o rosto.
+  \   4. Se a boca saiu do quadro (zoom ou arraste), o fim fica dentro do quadro, com 8px de folga.
+  \   5. Desenha uma curva (Q = curva com um ponto de controle) que desce do balão e vira para quem fala.
+*/
+  const balao = $('balao'), rabo = $('rabo');
+  if (balao.hidden) { rabo.setAttribute('hidden', ''); return; }   // (num <svg>, hidden é um atributo)
+  const moldura = balao.parentElement.getBoundingClientRect();
+  const quadro = canvasTela.getBoundingClientRect();
+  const tamanhoPixel = quadro.width / 64;
+  const focoX = Math.round(camera.focoX), focoY = Math.round(camera.focoY);
+  const planoParaTela = (x, y) => [
+    quadro.left - moldura.left + ((x - focoX) * camera.zoom + 32) * tamanhoPixel,
+    quadro.top - moldura.top + ((y - focoY) * camera.zoom + 32) * tamanhoPixel
+  ];
+  const telaParaPlano = (x, y) => [
+    (x - (quadro.left - moldura.left)) / tamanhoPixel / camera.zoom - 32 / camera.zoom + focoX,
+    (y - (quadro.top - moldura.top)) / tamanhoPixel / camera.zoom - 32 / camera.zoom + focoY
+  ];
+
+  // 1 e 2. a boca na tela e o balão à direita dela
+  const boca = pontoDaBoca();
+  const [bocaX] = planoParaTela(boca[0], boca[1]);
+  const largura = balao.offsetWidth;
+  const esquerda = Math.max(-18, Math.min(moldura.width + 18 - largura, bocaX + 30));
+  balao.style.left = esquerda + 'px';
+
+  // 3. início (base do balão) e fim (beirada da cabeça) do risquinho
+  const inicioX = Math.max(esquerda + 26, Math.min(esquerda + largura - 26, bocaX + 46));
+  const inicioY = balao.offsetTop + balao.offsetHeight - 3;
+  const alvo = telaParaPlano(inicioX, inicioY);
+  const pixels = ctxMontagem.getImageData(0, 0, 64, 64).data;   // 4 números por pixel: vermelho, verde, azul, opacidade
+  const temDesenho = (x, y) => {
+    x = Math.floor(x); y = Math.floor(y);
+    return x >= 0 && y >= 0 && x < 64 && y < 64 && pixels[(y * 64 + x) * 4 + 3] > 0;
+  };
+  const vx = alvo[0] - boca[0], vy = alvo[1] - boca[1], distancia = Math.hypot(vx, vy) || 1;
+  let fim = null;
+  for (let passo = 0; passo < distancia; passo += 0.25) {
+    if (!temDesenho(boca[0] + vx / distancia * passo, boca[1] + vy / distancia * passo)) { fim = passo + 2.5; break; }
+  }
+  if (fim === null) fim = Math.max(0, distancia - 3);
+  let [fimX, fimY] = planoParaTela(boca[0] + vx / distancia * fim, boca[1] + vy / distancia * fim);
+
+  // 4. sempre dentro do quadro
+  fimX = Math.max(quadro.left - moldura.left + 8, Math.min(quadro.right - moldura.left - 8, fimX));
+  fimY = Math.max(inicioY + 16, Math.min(quadro.bottom - moldura.top - 8, fimY));
+
+  // 5. a curva
+  const controleX = inicioX + (fimX - inicioX) * 0.12, controleY = inicioY + (fimY - inicioY) * 0.9;
+  const caminho = 'M' + inicioX.toFixed(1) + ' ' + inicioY.toFixed(1) + ' Q ' + controleX.toFixed(1) + ' ' + controleY.toFixed(1) + ' ' + fimX.toFixed(1) + ' ' + fimY.toFixed(1);
+  rabo.setAttribute('width', moldura.width);
+  rabo.setAttribute('height', moldura.height);
+  rabo.querySelectorAll('path').forEach(path => path.setAttribute('d', caminho));
+  rabo.removeAttribute('hidden');
+}
+
+
+// ---------- Som e pulinho ----------
+
+let audio = null;
+function tocarBip(tom, onda) {
+/*
+  \ SERVE PARA: Um 'bip' de videogame, feito na hora pelo navegador (sem arquivo de som).
+  \ COMO FUNCIONA: um oscilador (gerador de onda) começa numa nota e sobe um pouquinho em 0,08 s, enquanto o volume
+  \ cai até sumir em 0,14 s. 'tom' maior = mais agudo; 'onda' = 'square' (quadrada, mais "8 bits") ou 'triangle' (mais suave).
+*/
+  if (!somLigado) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const agora = audio.currentTime, oscilador = audio.createOscillator(), volume = audio.createGain();
+    oscilador.type = onda || 'square';
+    oscilador.frequency.setValueAtTime(330 * Math.pow(2, tom / 6), agora);
+    oscilador.frequency.exponentialRampToValueAtTime(330 * Math.pow(2, (tom + 1.5) / 6), agora + 0.08);
+    volume.gain.setValueAtTime(0.05, agora);
+    volume.gain.exponentialRampToValueAtTime(0.0001, agora + 0.14);
+    oscilador.connect(volume).connect(audio.destination);
+    oscilador.start(agora);
+    oscilador.stop(agora + 0.15);
+  } catch (erro) { /* sem som neste navegador */ }
+}
+
+function pular() {
+/* \ SERVE PARA: O pulinho do personagem: tira e põe de novo a classe 'pulo' (a animação está no CSS). */
+  canvasTela.classList.remove('pulo');
+  void canvasTela.offsetWidth;   // reinicia a animação
+  canvasTela.classList.add('pulo');
+}
+
+function reagir(tipo, sentido) {
+/*
+  \ SERVE PARA: A resposta do personagem a cada mudança: pulinho, bip (mais agudo quando cresce) e às vezes uma fala.
+  \ COMO FUNCIONA: o 'tipo' escolhe a lista de FALAS (altura -> alto/baixo; forma e comprimento -> mais/menos;
+  \ os outros têm lista com o próprio nome). Sorteio e padrão sempre falam; o resto fala em 55% das vezes.
+*/
+  pular();
+  tocarBip(sentido > 0 ? 4 + sentido : sentido < 0 ? 2 + sentido : 3, tipo === 'aleatorio' ? 'triangle' : 'square');
+  let lista;
+  if (tipo === 'altura') lista = sentido > 0 ? FALAS.alto : FALAS.baixo;
+  else if (tipo === 'forma' || tipo === 'comprimento') lista = sentido > 0 ? FALAS.mais : FALAS.menos;
+  else lista = FALAS[tipo];
+  if (!lista) return;
+  const sempre = tipo === 'aleatorio' || tipo === 'padrao';
+  if (sempre || Math.random() < 0.55) falar(sortear(lista), sempre);
+}
+
+
+// =============================================================================
+// ETAPA 10: EXPORTAR, TEMA E LIGAÇÃO DOS BOTÕES
+// =============================================================================
+
+function exportar() {
+/*
+  \ SERVE PARA: Gerar o PNG do personagem (fundo transparente) em 64x64 e ampliado 8x (512x512) sem borrar.
+  \ ETAPAS:
+  \   1. Monta só o personagem (sem marcas do editor).
+  \   2. Copia para uma folha de 512x512 com a suavização desligada.
+  \   3. Transforma as duas folhas em imagens (toDataURL) e põe na janela de exportação e nos links de baixar.
+  \   4. Redesenha o quadro e abre a janela, com o foco no botão Fechar (para o teclado).
+*/
+  montarPersonagem();
+  const grande = document.createElement('canvas');
+  grande.width = grande.height = 512;
+  const pincel = grande.getContext('2d');
+  pincel.imageSmoothingEnabled = false;
+  pincel.drawImage(canvasMontagem, 0, 0, 512, 512);
+  const imagem512 = grande.toDataURL('image/png');
+  const imagem64 = canvasMontagem.toDataURL('image/png');
+  desenharTudo();
+  $('imgExportar').src = imagem512;
+  $('linkExportar8').href = imagem512;
+  $('linkExportar1').href = imagem64;
+  $('modalExportar').hidden = false;
+  $('btFecharModal').focus();
+  tocarBip(5, 'triangle');
+}
+
+function fecharModal() {
+/* \ SERVE PARA: Fechar a janela de exportação e devolver o foco ao botão 'Exportar PNG'. */
+  $('modalExportar').hidden = true;
+  $('btExportar').focus();
+}
+
+function aplicarTema(tema) {
+/*
+  \ SERVE PARA: Trocar a página entre diurno ('light') e noturno ('dark').
+  \ COMO FUNCIONA: põe data-theme no <html>; o CSS faz o resto (as variáveis com light-dark). O botão mostra para onde vai.
+*/
+  document.documentElement.dataset.theme = tema;
+  const noturno = tema === 'dark';
+  const botao = $('btTema');
+  botao.innerHTML = iconeSvg(noturno ? ICONES_BOTOES.sol : ICONES_BOTOES.lua);
+  botao.title = noturno ? 'Mudar para o modo diurno' : 'Mudar para o modo noturno';
+  botao.setAttribute('aria-label', botao.title);
+  try { localStorage.setItem('dw-tema', tema); } catch (erro) { /* sem memória: tudo bem */ }
+}
+
+function temaInicial() {
+/* \ SERVE PARA: O tema ao abrir: o que você escolheu antes ou, na primeira visita, o do sistema. */
+  try { const tema = localStorage.getItem('dw-tema'); if (tema === 'light' || tema === 'dark') return tema; } catch (erro) { /* segue */ }
+  return (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+}
+
+function mostrarSom() {
+/* \ SERVE PARA: Deixar o botão de som igual ao estado (ícone da nota ou nota com X, texto e aria-pressed). */
+  const botao = $('btSom');
+  botao.setAttribute('aria-pressed', somLigado ? 'true' : 'false');
+  botao.innerHTML = iconeSvg(somLigado ? ICONES_BOTOES.som : ICONES_BOTOES.semSom);
+  botao.title = somLigado ? 'Som ligado' : 'Som desligado';
+}
+
+function alternarSom() {
+/* \ SERVE PARA: Ligar ou desligar o som (o bip de confirmação só toca se ficou ligado). */
+  somLigado = !somLigado;
+  mostrarSom();
+  salvarLocal();
+  tocarBip(3);
+}
+
+function atalhosDoTeclado(evento) {
+/*
+  \ SERVE PARA: Os atalhos da página: Esc fecha a janela de exportação; Ctrl+Z desfaz; Ctrl+Y ou Ctrl+Shift+Z refaz.
+  \ Não age dentro do editor (ele tem os seus próprios atalhos) nem quando você está digitando num campo.
+*/
+  if (evento.key === 'Escape' && !$('modalExportar').hidden) { fecharModal(); return; }
+  const alvo = evento.target;
+  if (alvo.closest && alvo.closest('#editor-partes')) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(alvo.tagName)) return;
+  const ctrl = evento.ctrlKey || evento.metaKey, tecla = evento.key.toLowerCase();
+  if (ctrl && tecla === 'z' && !evento.shiftKey) { evento.preventDefault(); desfazerPersonagem(); }
+  else if (ctrl && (tecla === 'y' || (tecla === 'z' && evento.shiftKey))) { evento.preventDefault(); refazerPersonagem(); }
+}
+
+function ligarInterface() {
+/*
+  \ SERVE PARA: Ligar TODOS os botões e eventos da página num lugar só (o HTML não tem nenhum onclick).
+  \ ETAPAS:
+  \   1. Desenha os ícones em pixel art nos botões pequenos.
+  \   2. Liga os botões do topo, do painel e da janela de exportação.
+  \   3. Liga a câmera: arrastar, rodinha, duplo clique, barra e botões de zoom.
+  \   4. Liga os botões de fundo, o tema, o teclado e o redimensionar da janela.
+*/
+  const icones = { btDesfazer: 'desfazer', btRefazer: 'refazer', btZoomMenos: 'menos', btZoomMais: 'mais', btCentralizar: 'centro' };
+  Object.keys(icones).forEach(id => { $(id).innerHTML = iconeSvg(ICONES_BOTOES[icones[id]]); });
+  mostrarSom();
+
+  $('btDesfazer').onclick = desfazerPersonagem;
+  $('btRefazer').onclick = refazerPersonagem;
+  $('btSom').onclick = alternarSom;
+  $('btTema').onclick = () => { aplicarTema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); tocarBip(3, 'triangle'); };
+  $('btPadrao').onclick = recomecar;
+  $('btAleatorio').onclick = surpreender;
+  $('btExportar').onclick = exportar;
+  $('botaoDev').onclick = alternarDesenvolvedor;
+  $('btTodas').onclick = alternarTodas;
+  $('btFecharModal').onclick = fecharModal;
+  $('modalExportar').onclick = evento => { if (evento.target.id === 'modalExportar') fecharModal(); };   // clicou fora da caixa
+
+  canvasTela.addEventListener('pointerdown', comecarArraste);
+  window.addEventListener('pointermove', moverArraste);
+  window.addEventListener('pointerup', () => { arraste.ativo = false; });
+  canvasTela.addEventListener('wheel', zoomPelaRodinha, { passive: false });   // passive: false deixa cancelar a rolagem da página
+  canvasTela.addEventListener('dblclick', resetarCamera);
+  $('barraZoom').oninput = () => definirZoom($('barraZoom').value);
+  $('btZoomMenos').onclick = () => definirZoom(camera.zoom - 1);
+  $('btZoomMais').onclick = () => definirZoom(camera.zoom + 1);
+  $('btCentralizar').onclick = resetarCamera;
+
+  document.querySelectorAll('.fundo-bt').forEach(botao => { botao.onclick = () => definirFundo(botao.dataset.fundo); });
+  aplicarTema(temaInicial());
+  document.addEventListener('keydown', atalhosDoTeclado);
+  window.addEventListener('resize', posicionarBalao);   // a tela mudou de tamanho: o risquinho se ajusta
+}
+
+
+// =============================================================================
+// ETAPA 11: EDITOR DE PARTES (MODO DESENVOLVEDOR)
+// =============================================================================
+/*
+  \ Um painel dentro da página (na caixa <div id="editor-partes">) para VER e EDITAR os pixels das partes.
+  \ Cada pixel vira uma célula colorida da grade. Dá para:
+  \   - PINTAR: escolha um dígito na paleta (0 a 7) e clique ou arraste sobre as células.
+  \   - SELECIONAR: clique no número de uma COLUNA (em cima) ou de uma LINHA (à esquerda). Arraste pelos números para
+  \     pegar várias; Shift+clique estende. Com a ferramenta 'Selecionar' dá para arrastar um retângulo. O canto (▦) pega tudo.
+  \   - Com algo selecionado: Preencher, Apagar (vira 0), Excluir linhas/colunas, Copiar, Recortar, Colar, Inserir.
+  \   - Largura e Altura mudam o tamanho da área (acrescentam ou cortam à direita e embaixo).
+  \   - ÂNCORA: escolha o número (1 a 9) e clique numa célula. Nível sem âncora própria usa a do nível 0 (aparece tracejada).
+  \   - ELÁSTICA: clique numa linha para pôr ou tirar da lista de linhas elásticas escolhida (a ordem dos cliques é a prioridade).
+  \   - Teclas: 0 a 7 escolhem a cor (e preenchem a seleção), Delete apaga, Ctrl+Z desfaz, Ctrl+C/X/V copiam e colam.
+  \     Botão direito numa célula pega a cor dela.
+  \ x e y dizem onde o canto de cima à esquerda da matriz fica no plano 64x64.
+  \ O campo 'Código' mostra o texto pronto do nível: é ele que vai para o script.
+  \ Tudo que você edita vale na hora, mas só nesta aba: para ficar para sempre, o código precisa ir para PARTES.
+*/
+
+function posicaoX() { return Number(editor.campoX.value) || 0; }
+function posicaoY() { return Number(editor.campoY.value) || 0; }
+/* \ SERVE PARA: Ler os campos x e y do editor como números (campo vazio = 0). */
+
+function criarEditor() {
+/*
+  \ SERVE PARA: Montar o painel do editor (começa escondido; o botão Desenvolvedor mostra).
+  \ ETAPAS:
+  \   1. Cria os campos (parte, nível, x, y, largura, altura), a paleta de dígitos e os botões de ferramenta.
+  \   2. Cria as linhas de botões de ação e a área do código.
+  \   3. Liga os eventos: trocar parte/nível, mudar x/y/tamanho, mouse na grade e teclado.
+  \   4. Abre no nível em que o personagem já está.
+*/
+  const painel = $('editor-partes');
+  if (!painel) return;
+  editor.painel = painel;
+  painel.hidden = true;
+  painel.tabIndex = 0;   // deixa o painel receber as teclas (0 a 7, Delete, Ctrl+Z)
+
+  Object.assign(editor, {
+    matriz: [], selecao: null, digito: 1, ferramenta: 'pintar', pilhaDesfazer: [], arrasteGrade: null,
+    celulas: [], cabecalhosColunas: [], cabecalhosLinhas: [], areaCopiada: null, ancoras: {}, ancoraEscolhida: 1
+  });
+  /*
+    \ matriz          : o desenho em edição (lista de linhas; cada linha é uma lista de números de 0 a 7).
+    \ selecao         : { linha1, coluna1, linha2, coluna2 } ou null.   digito: a cor escolhida na paleta.
+    \ ferramenta      : 'pintar', 'selecionar', 'ancora' ou 'elastica'.
+    \ pilhaDesfazer   : fotos da matriz para o Ctrl+Z do editor.        arrasteGrade: o que o mouse está arrastando.
+    \ celulas e cabecalhos: os quadradinhos da grade na tela.           areaCopiada: o que foi copiado (Ctrl+C).
+    \ ancoras         : as âncoras do nível em edição.                  ancoraEscolhida: o número (1 a 9) da ferramenta Âncora.
+  */
+
+  // 1. campos
+  const campoNumero = (valor, extras) => criarElemento('input', Object.assign({ type: 'number', value: valor, className: 'campo-curto' }, extras || {}));
+  editor.seletorParte = criarElemento('select');
+  Object.keys(PARTES).forEach(nome => editor.seletorParte.append(criarElemento('option', { value: nome, textContent: nome })));
+  editor.seletorNivel = criarElemento('select');
+  editor.campoX = campoNumero(0);
+  editor.campoY = campoNumero(0);
+  editor.campoLargura = campoNumero(1, { min: 1, max: 64 });
+  editor.campoAltura = campoNumero(1, { min: 1, max: 64 });
+  editor.caixaDestacar = criarElemento('input', { type: 'checkbox', checked: true });
+  editor.caixaColarSemZero = criarElemento('input', { type: 'checkbox', checked: false });
+  editor.caixaVerAncoras = criarElemento('input', { type: 'checkbox', checked: true });
+
+  editor.paleta = criarElemento('div', { className: 'editor-paleta' });
+  editor.botoesPaleta = [];
+  for (let digito = 0; digito <= 7; digito++) {
+    const botao = criarElemento('button', { type: 'button', className: 'paleta-botao', textContent: String(digito), title: digito === 0 ? '0 = transparente' : PALETA[digito] });
+    if (digito === 0) botao.classList.add('vazio');
+    else { botao.style.backgroundColor = PALETA[digito]; botao.style.color = digito <= 3 ? '#ffffff' : '#000000'; }
+    botao.onclick = () => { editor.digito = digito; marcarFerramentas(); };
+    editor.paleta.append(botao);
+    editor.botoesPaleta.push(botao);
+  }
+
+  const botao = (texto, acao, dica) => criarElemento('button', { type: 'button', textContent: texto, title: dica || '', onclick: acao });
+  editor.botoesFerramenta = {
+    pintar: botao('Pintar', () => escolherFerramenta('pintar')),
+    selecionar: botao('Selecionar', () => escolherFerramenta('selecionar')),
+    ancora: botao('Âncora', () => escolherFerramenta('ancora'), 'Clique numa célula para pôr a âncora escolhida'),
+    elastica: botao('Elástica', () => escolherFerramenta('elastica'), 'Clique numa linha para marcar/desmarcar como elástica (repete ou some ao mudar o comprimento)')
+  };
+
+  editor.seletorListaElastica = criarElemento('select', { title: 'Em qual lista a linha entra', onchange: marcarElasticas });
+  [['linhas', 'linhas (esticar e encolher)'], ['mais', 'mais (só esticar)'], ['menos', 'menos (só encolher)']]
+    .forEach(([valor, texto]) => editor.seletorListaElastica.append(criarElemento('option', { value: valor, textContent: texto })));
+
+  editor.seletorAncora = criarElemento('select', { title: 'Número da âncora (1 a 9)' });
+  for (let numero = 1; numero <= 9; numero++) editor.seletorAncora.append(criarElemento('option', { value: String(numero) }));
+  editor.seletorAncora.onchange = () => { editor.ancoraEscolhida = Number(editor.seletorAncora.value); atualizarSeletorAncora(true); };
+  editor.campoNomeAncora = criarElemento('input', { type: 'text', placeholder: 'nome (opcional)', className: 'campo-nome', maxLength: 20, oninput: nomearAncora });
+
+  editor.grade = criarElemento('div', { className: 'editor-grade' });
+  editor.textoAncora = criarElemento('div', { className: 'editor-status' });
+  editor.textoSelecao = criarElemento('div', { className: 'editor-status' });
+  editor.textoStatus = criarElemento('div', { className: 'editor-status' });
+  editor.campoCodigo = criarElemento('textarea', { className: 'editor-codigo', readOnly: true, rows: 6, spellcheck: false });
+  editor.campoCodigo.setAttribute('wrap', 'off');
+
+  // 2. a montagem do painel, linha por linha
+  const rotulo = (texto, campo) => criarElemento('label', { className: 'editor-rotulo' }, [document.createTextNode(texto + ' '), campo]);
+  const linha = filhos => criarElemento('div', { className: 'editor-linha' }, filhos);
+  painel.append(
+    criarElemento('h3', { textContent: 'Editor de partes (matriz de pixels)' }),
+    linha([rotulo('Parte', editor.seletorParte), editor.seletorNivel, rotulo('x', editor.campoX), rotulo('y', editor.campoY), rotulo('Destacar', editor.caixaDestacar)]),
+    linha([rotulo('Largura', editor.campoLargura), rotulo('Altura', editor.campoAltura), botao('Cortar vazio', cortarVazio, 'Tira as linhas e colunas vazias (0) das bordas')]),
+    linha([editor.botoesFerramenta.pintar, editor.botoesFerramenta.selecionar, editor.botoesFerramenta.ancora, editor.botoesFerramenta.elastica, editor.paleta]),
+    linha([rotulo('Âncora', editor.seletorAncora), editor.campoNomeAncora,
+      botao('Remover âncora', removerAncora, 'Tira a âncora escolhida deste nível (o nível passa a usar a do nível 0)'),
+      rotulo('Ver âncoras', editor.caixaVerAncoras)]),
+    linha([rotulo('Linhas elásticas', editor.seletorListaElastica), botao('Limpar lista', limparElasticas, 'Tira todas as linhas elásticas da lista escolhida')]),
+    editor.textoAncora,
+    criarElemento('div', { className: 'editor-caixa' }, [editor.grade]),
+    editor.textoSelecao,
+    linha([
+      botao('Preencher', () => preencherSelecao(editor.digito), 'Pinta a seleção com o dígito escolhido'),
+      botao('Apagar', () => preencherSelecao(0), 'Põe 0 (transparente) na seleção. Atalho: Delete'),
+      botao('Excluir linhas', excluirLinhas, 'Remove da matriz as linhas selecionadas'),
+      botao('Excluir colunas', excluirColunas, 'Remove da matriz as colunas selecionadas')
+    ]),
+    linha([
+      botao('Copiar seleção', () => copiarSelecao(false), 'Copia as células selecionadas. Atalho: Ctrl+C'),
+      botao('Recortar', () => copiarSelecao(true), 'Copia e apaga (vira 0). Atalho: Ctrl+X'),
+      botao('Colar', colarSelecao, 'Cola no canto de cima da seleção (ou em 0,0). Atalho: Ctrl+V'),
+      rotulo('Colar sem os 0', editor.caixaColarSemZero)
+    ]),
+    linha([
+      botao('+ Linha acima', () => inserir('linha', true)), botao('+ Linha abaixo', () => inserir('linha', false)),
+      botao('+ Coluna à esq.', () => inserir('coluna', true)), botao('+ Coluna à dir.', () => inserir('coluna', false))
+    ]),
+    linha([
+      botao('Desfazer (Ctrl+Z)', desfazerEditor),
+      botao('Restaurar este nível', restaurarNivel, 'Volta este nível ao desenho que está no script (descarta o que foi pintado aqui)'),
+      botao('Copiar código', copiarCodigo)
+    ]),
+    editor.textoStatus,
+    criarElemento('div', { className: 'editor-rotulo', textContent: 'Código (é isto que vai para o script):' }),
+    editor.campoCodigo
+  );
+
+  // 3. eventos
+  editor.seletorParte.onchange = carregarMatriz;
+  editor.seletorNivel.onchange = carregarMatriz;
+  editor.campoX.oninput = () => { renderizarGrade(); aplicarMatriz(true); };
+  editor.campoY.oninput = () => { renderizarGrade(); aplicarMatriz(true); };
+  editor.caixaDestacar.onchange = () => aplicarMatriz(false);
+  editor.caixaVerAncoras.onchange = () => aplicarMatriz(false);
+  editor.campoLargura.onchange = redimensionar;
+  editor.campoAltura.onchange = redimensionar;
+
+  editor.grade.addEventListener('mousedown', aoApertarNaGrade);
+  editor.grade.addEventListener('mouseover', aoPassarNaGrade);
+  editor.grade.addEventListener('contextmenu', evento => {   // botão direito: pega a cor da célula
+    const celula = evento.target.closest('[data-tipo="celula"]');
+    if (celula) { evento.preventDefault(); editor.digito = editor.matriz[+celula.dataset.linha][+celula.dataset.coluna]; marcarFerramentas(); }
+  });
+  document.addEventListener('mouseup', () => { editor.arrasteGrade = null; });
+  painel.addEventListener('keydown', atalhosDoEditor);
+
+  // 4. começa no nível atual da parte
+  NIVEIS.forEach(nivel => editor.seletorNivel.append(criarElemento('option', { value: String(nivel) })));
+  editor.seletorNivel.value = String(formas[editor.seletorParte.value] || 0);
+  carregarMatriz();
+}
+
+function atalhosDoEditor(evento) {
+/* \ SERVE PARA: As teclas do editor (só quando o foco está no painel e não num campo de texto). */
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(evento.target.tagName)) return;
+  const ctrl = evento.ctrlKey || evento.metaKey, tecla = evento.key.toLowerCase();
+  if (ctrl && tecla === 'z') { evento.preventDefault(); desfazerEditor(); }
+  else if (ctrl && tecla === 'c') { evento.preventDefault(); copiarSelecao(false); }
+  else if (ctrl && tecla === 'x') { evento.preventDefault(); copiarSelecao(true); }
+  else if (ctrl && tecla === 'v') { evento.preventDefault(); colarSelecao(); }
+  else if (/^[0-7]$/.test(evento.key) && !ctrl) { editor.digito = Number(evento.key); marcarFerramentas(); if (editor.selecao) preencherSelecao(editor.digito); }
+  else if (evento.key === 'Delete' || evento.key === 'Backspace') { evento.preventDefault(); preencherSelecao(0); }
+}
+
+function escolherFerramenta(nome) {
+/* \ SERVE PARA: Trocar a ferramenta do editor ('pintar', 'selecionar', 'ancora' ou 'elastica'). */
+  editor.ferramenta = nome;
+  marcarFerramentas();
+}
+
+function marcarFerramentas() {
+/* \ SERVE PARA: Acender o dígito escolhido na paleta e o botão da ferramenta ativa. */
+  editor.botoesPaleta.forEach((botao, digito) => botao.classList.toggle('ativo', digito === editor.digito));
+  Object.keys(editor.botoesFerramenta).forEach(nome => editor.botoesFerramenta[nome].classList.toggle('ativo', nome === editor.ferramenta));
+}
+
+
+// ---------- A grade ----------
+
+function pintarCelula(celula, digito) {
+/* \ SERVE PARA: Dar a uma célula da grade a cor e o número do dígito (texto claro em cores escuras e vice-versa). */
+  celula.textContent = String(digito);
+  celula.classList.toggle('vazio', digito === 0);
+  celula.style.backgroundColor = digito === 0 ? '' : PALETA[digito];
+  celula.style.color = digito === 0 ? '#777777' : (digito <= 3 ? '#ffffff' : '#000000');
+}
+
+function renderizarGrade() {
+/*
+  \ SERVE PARA: Desenhar a grade inteira a partir da matriz (use quando o tamanho ou a posição mudam).
+  \ ETAPAS:
+  \   1. Escolhe o tamanho da célula (cabe em ~380px, entre 14 e 26px) e monta as colunas da grade CSS.
+  \   2. Cria o canto (▦), os números das colunas (x) e, para cada linha, o número dela (y) e as células.
+  \      Cada pedaço guarda em data-tipo o que é ('tudo', 'coluna', 'linha', 'celula') e a sua posição.
+  \   3. Atualiza os campos de tamanho e marca âncoras, linhas elásticas e seleção.
+*/
+  const altura = editor.matriz.length, largura = editor.matriz[0].length;
+  const x0 = posicaoX(), y0 = posicaoY();
+  const tamanho = Math.max(14, Math.min(26, Math.floor(380 / largura)));
+  editor.grade.style.setProperty('--cel', tamanho + 'px');
+  editor.grade.style.gridTemplateColumns = '30px repeat(' + largura + ', var(--cel))';
+  editor.grade.textContent = '';
+  editor.celulas = []; editor.cabecalhosColunas = []; editor.cabecalhosLinhas = [];
+
+  const pedaco = (classe, texto, titulo, dados) => {
+    const div = criarElemento('div', { className: classe, textContent: texto, title: titulo || '' });
+    Object.assign(div.dataset, dados);
+    editor.grade.append(div);
+    return div;
+  };
+  pedaco('g-cab g-canto', '▦', 'Selecionar tudo', { tipo: 'tudo' });
+  for (let coluna = 0; coluna < largura; coluna++) {
+    editor.cabecalhosColunas.push(pedaco('g-cab g-col', String(x0 + coluna), 'Coluna x = ' + (x0 + coluna), { tipo: 'coluna', coluna: coluna }));
+  }
+  for (let linha = 0; linha < altura; linha++) {
+    editor.cabecalhosLinhas.push(pedaco('g-cab g-lin', String(y0 + linha), 'Linha y = ' + (y0 + linha), { tipo: 'linha', linha: linha }));
+    const celulasDaLinha = [];
+    for (let coluna = 0; coluna < largura; coluna++) {
+      const celula = pedaco('g-cel', '', '', { tipo: 'celula', linha: linha, coluna: coluna });
+      pintarCelula(celula, editor.matriz[linha][coluna]);
+      celulasDaLinha.push(celula);
+    }
+    editor.celulas.push(celulasDaLinha);
+  }
+  editor.campoLargura.value = largura;
+  editor.campoAltura.value = altura;
+  marcarAncoras();
+  marcarElasticas();
+  marcarSelecao();
+}
+
+function limitesDaSelecao() {
+/* \ SERVE PARA: A seleção com os cantos em ordem (linha1 <= linha2, coluna1 <= coluna2), ou null se não há seleção. */
+  const s = editor.selecao;
+  if (!s) return null;
+  return { linha1: Math.min(s.linha1, s.linha2), linha2: Math.max(s.linha1, s.linha2), coluna1: Math.min(s.coluna1, s.coluna2), coluna2: Math.max(s.coluna1, s.coluna2) };
+}
+
+function marcarSelecao() {
+/* \ SERVE PARA: Pintar de amarelo as células e os números dentro da seleção e escrever o resumo dela. */
+  const s = limitesDaSelecao();
+  const altura = editor.matriz.length, largura = editor.matriz[0].length;
+  for (let linha = 0; linha < altura; linha++) {
+    const linhaDentro = !!s && linha >= s.linha1 && linha <= s.linha2;
+    editor.cabecalhosLinhas[linha].classList.toggle('sel', linhaDentro && s.coluna1 === 0 && s.coluna2 === largura - 1);
+    for (let coluna = 0; coluna < largura; coluna++) editor.celulas[linha][coluna].classList.toggle('sel', linhaDentro && coluna >= s.coluna1 && coluna <= s.coluna2);
+  }
+  for (let coluna = 0; coluna < largura; coluna++) {
+    editor.cabecalhosColunas[coluna].classList.toggle('sel', !!s && coluna >= s.coluna1 && coluna <= s.coluna2 && s.linha1 === 0 && s.linha2 === altura - 1);
+  }
+  const x0 = posicaoX(), y0 = posicaoY();
+  editor.textoSelecao.textContent = s
+    ? 'Seleção: x ' + (x0 + s.coluna1) + ' a ' + (x0 + s.coluna2) + ', y ' + (y0 + s.linha1) + ' a ' + (y0 + s.linha2)
+      + ' (' + (s.coluna2 - s.coluna1 + 1) + ' col. x ' + (s.linha2 - s.linha1 + 1) + ' lin.)'
+    : 'Sem seleção. Clique no número de uma coluna ou linha para selecionar.';
+}
+
+function aoApertarNaGrade(evento) {
+/*
+  \ SERVE PARA: O clique do mouse na grade. O que acontece depende do que foi clicado e da ferramenta:
+  \   célula ou linha + Elástica : marca/desmarca a linha.     célula + Âncora   : põe a âncora ali.
+  \   célula + Pintar            : pinta e começa a pintar arrastando.
+  \   célula + Selecionar        : começa um retângulo.        número de coluna/linha: seleciona a coluna/linha (Shift estende).
+  \   canto (▦)                  : seleciona tudo.
+*/
+  const alvo = evento.target.closest('[data-tipo]');
+  if (!alvo) return;
+  evento.preventDefault();
+  editor.painel.focus();
+  const altura = editor.matriz.length, largura = editor.matriz[0].length, tipo = alvo.dataset.tipo;
+  const linha = Number(alvo.dataset.linha), coluna = Number(alvo.dataset.coluna);
+
+  if ((tipo === 'celula' || tipo === 'linha') && editor.ferramenta === 'elastica') {
+    alternarElastica(linha);
+  } else if (tipo === 'celula' && editor.ferramenta === 'ancora') {
+    definirAncora(linha, coluna);
+  } else if (tipo === 'celula' && editor.ferramenta === 'pintar') {
+    salvarDesfazerEditor();
+    editor.selecao = null; marcarSelecao();
+    editor.arrasteGrade = 'pintar';
+    pintarEm(linha, coluna);
+  } else if (tipo === 'celula') {
+    editor.arrasteGrade = 'celula';
+    editor.selecao = { linha1: linha, coluna1: coluna, linha2: linha, coluna2: coluna };
+    marcarSelecao();
+  } else if (tipo === 'coluna') {
+    editor.arrasteGrade = 'coluna';
+    if (evento.shiftKey && editor.selecao) editor.selecao.coluna2 = coluna;
+    else editor.selecao = { linha1: 0, linha2: altura - 1, coluna1: coluna, coluna2: coluna };
+    marcarSelecao();
+  } else if (tipo === 'linha') {
+    editor.arrasteGrade = 'linha';
+    if (evento.shiftKey && editor.selecao) editor.selecao.linha2 = linha;
+    else editor.selecao = { linha1: linha, linha2: linha, coluna1: 0, coluna2: largura - 1 };
+    marcarSelecao();
+  } else if (tipo === 'tudo') {
+    editor.selecao = { linha1: 0, linha2: altura - 1, coluna1: 0, coluna2: largura - 1 };
+    marcarSelecao();
+  }
+}
+
+function aoPassarNaGrade(evento) {
+/* \ SERVE PARA: O mouse passando com o botão apertado: continua pintando ou estende a seleção. */
+  if (!editor.arrasteGrade) return;
+  const alvo = evento.target.closest('[data-tipo]');
+  if (!alvo) return;
+  const tipo = alvo.dataset.tipo, linha = Number(alvo.dataset.linha), coluna = Number(alvo.dataset.coluna);
+  if (editor.arrasteGrade === 'pintar' && tipo === 'celula') pintarEm(linha, coluna);
+  else if (editor.arrasteGrade === 'celula' && tipo === 'celula') { editor.selecao.linha2 = linha; editor.selecao.coluna2 = coluna; marcarSelecao(); }
+  else if (editor.arrasteGrade === 'coluna' && tipo === 'coluna') { editor.selecao.coluna2 = coluna; marcarSelecao(); }
+  else if (editor.arrasteGrade === 'linha' && tipo === 'linha') { editor.selecao.linha2 = linha; marcarSelecao(); }
+}
+
+function pintarEm(linha, coluna) {
+/* \ SERVE PARA: Pintar um pixel com o dígito escolhido e atualizar só a célula (mais rápido que refazer a grade). */
+  if (editor.matriz[linha][coluna] === editor.digito) return;
+  editor.matriz[linha][coluna] = editor.digito;
+  pintarCelula(editor.celulas[linha][coluna], editor.digito);
+  aplicarMatriz(true);
+}
+
+
+// ---------- Linhas elásticas ----------
+
+function alternarElastica(linha) {
+/*
+  \ SERVE PARA: Ferramenta 'Elástica': põe ou tira a linha clicada da lista escolhida (linhas, mais ou menos).
+  \ COMO FUNCIONA: o número guardado é o y do plano (y da matriz + linha). Lista vazia é apagada; 'elasticas' vazio também.
+*/
+  const parte = PARTES[editor.seletorParte.value], lista = editor.seletorListaElastica.value;
+  const y = posicaoY() + linha;
+  if (!parte.elasticas) parte.elasticas = {};
+  const linhas = parte.elasticas[lista] || (parte.elasticas[lista] = []);
+  if (linhas.includes(y)) parte.elasticas[lista] = linhas.filter(outra => outra !== y);
+  else linhas.push(y);
+  if (!parte.elasticas[lista].length) delete parte.elasticas[lista];
+  if (!Object.keys(parte.elasticas).length) delete parte.elasticas;
+  marcarElasticas();
+  aplicarMatriz(false);
+}
+
+function limparElasticas() {
+/* \ SERVE PARA: Esvaziar a lista de linhas elásticas escolhida da parte em edição. */
+  const parte = PARTES[editor.seletorParte.value];
+  if (parte.elasticas) {
+    delete parte.elasticas[editor.seletorListaElastica.value];
+    if (!Object.keys(parte.elasticas).length) delete parte.elasticas;
+  }
+  marcarElasticas();
+  aplicarMatriz(false);
+}
+
+function marcarElasticas() {
+/* \ SERVE PARA: Pintar de azul o número das linhas elásticas da lista escolhida, com a posição delas na lista (↕1,2...). */
+  const parte = PARTES[editor.seletorParte.value];
+  const lista = (parte.elasticas && parte.elasticas[editor.seletorListaElastica.value]) || [];
+  const y0 = posicaoY();
+  editor.cabecalhosLinhas.forEach((cabecalho, linha) => {
+    const posicoes = [];
+    lista.forEach((y, i) => { if (y === y0 + linha) posicoes.push(i + 1); });
+    cabecalho.classList.toggle('elastica', posicoes.length > 0);
+    cabecalho.textContent = String(y0 + linha) + (posicoes.length ? '↕' + posicoes.join(',') : '');
+  });
+}
+
+
+// ---------- Âncoras ----------
+
+function ancoraHerdada(numero) {
+/* \ SERVE PARA: A âncora do nível 0 da parte em edição (a que os outros níveis usam quando não têm a sua), ou null. */
+  const desenho0 = figurinhaDoNivel(PARTES[editor.seletorParte.value], 0);
+  return (desenho0.ancoras && desenho0.ancoras[numero]) || null;
+}
+
+function marcarAncoras() {
+/* \ SERVE PARA: Mostrar as âncoras na grade: número colorido na célula; contorno tracejado = herdada do nível 0. */
+  const x0 = posicaoX(), y0 = posicaoY();
+  const nivelZero = Number(editor.seletorNivel.value) === 0;
+  editor.celulas.forEach(linha => linha.forEach(celula => {
+    celula.removeAttribute('data-a');
+    celula.classList.remove('ancora', 'herdada');
+    celula.style.removeProperty('--ac');
+  }));
+  for (let numero = 1; numero <= 9; numero++) {
+    let ancora = editor.ancoras[numero], herdada = false;
+    if (!ancora && !nivelZero) { ancora = ancoraHerdada(numero); herdada = true; }
+    if (!ancora) continue;
+    const linha = ancora[1] - y0, coluna = ancora[0] - x0;
+    if (linha < 0 || coluna < 0 || linha >= editor.matriz.length || coluna >= editor.matriz[0].length) continue;   // fora da grade
+    const celula = editor.celulas[linha][coluna];
+    celula.dataset.a = (celula.dataset.a ? celula.dataset.a + ',' : '') + numero;
+    celula.classList.add(herdada ? 'herdada' : 'ancora');
+    celula.style.setProperty('--ac', CORES_ANCORA[numero - 1]);
+  }
+}
+
+function atualizarSeletorAncora(atualizarNome) {
+/* \ SERVE PARA: Escrever no seletor o estado de cada âncora (própria ✓, herdada, vazia), o nome e a linha de informação. */
+  const nomes = PARTES[editor.seletorParte.value].pontos || {};
+  const nivelZero = Number(editor.seletorNivel.value) === 0;
+  for (let numero = 1; numero <= 9; numero++) {
+    const opcao = editor.seletorAncora.options[numero - 1];
+    const propria = !!editor.ancoras[numero], herdada = !propria && !nivelZero && !!ancoraHerdada(numero);
+    opcao.textContent = numero + (nomes[numero] ? ' · ' + nomes[numero] : '') + (propria ? ' ✓' : herdada ? ' (herdada)' : ' (vazia)');
+    opcao.style.backgroundColor = CORES_ANCORA[numero - 1];
+    opcao.style.color = '#000000';
+  }
+  const numero = editor.ancoraEscolhida;
+  editor.seletorAncora.value = String(numero);
+  if (atualizarNome) editor.campoNomeAncora.value = nomes[numero] || '';
+  const ancora = editor.ancoras[numero] || (!nivelZero ? ancoraHerdada(numero) : null);
+  editor.textoAncora.textContent = ancora
+    ? 'Âncora ' + numero + (nomes[numero] ? ' "' + nomes[numero] + '"' : '') + ' em x ' + ancora[0] + ', y ' + ancora[1] + (editor.ancoras[numero] ? ' (deste nível).' : ' (herdada do nível 0).')
+    : 'Âncora ' + numero + ' ainda não existe: escolha a ferramenta Âncora e clique numa célula.';
+}
+
+function definirAncora(linha, coluna) {
+/* \ SERVE PARA: Pôr a âncora escolhida na célula clicada, neste nível (guardada em coordenadas do plano). */
+  salvarDesfazerEditor();
+  editor.ancoras[editor.ancoraEscolhida] = [posicaoX() + coluna, posicaoY() + linha];
+  marcarAncoras();
+  atualizarSeletorAncora(false);
+  aplicarMatriz(true);
+}
+
+function removerAncora() {
+/* \ SERVE PARA: Tirar a âncora escolhida DESTE nível (no nível 0 ela some de vez; nos outros, volta a valer a do 0). */
+  if (!editor.ancoras[editor.ancoraEscolhida]) { editor.textoStatus.textContent = 'A âncora ' + editor.ancoraEscolhida + ' não tem posição própria neste nível.'; return; }
+  salvarDesfazerEditor();
+  delete editor.ancoras[editor.ancoraEscolhida];
+  marcarAncoras();
+  atualizarSeletorAncora(false);
+  aplicarMatriz(true);
+}
+
+function nomearAncora() {
+/* \ SERVE PARA: Guardar o nome (opcional) da âncora escolhida. O nome vale para a parte toda, em todos os níveis. */
+  const parte = PARTES[editor.seletorParte.value];
+  parte.pontos = parte.pontos || {};
+  const nome = editor.campoNomeAncora.value.trim();
+  if (nome) parte.pontos[editor.ancoraEscolhida] = nome; else delete parte.pontos[editor.ancoraEscolhida];
+  atualizarSeletorAncora(false);
+  aplicarMatriz(false);
+}
+
+
+// ---------- Desfazer do editor e operações na matriz ----------
+
+function fotoDoEditor() {
+/* \ SERVE PARA: Uma foto da matriz, da posição e das âncoras (em texto), para o desfazer do editor. */
+  return JSON.stringify({ x: posicaoX(), y: posicaoY(), matriz: editor.matriz, ancoras: editor.ancoras });
+}
+
+function salvarDesfazerEditor() {
+/* \ SERVE PARA: Guardar a foto de agora na pilha do Ctrl+Z do editor (no máximo 100). */
+  editor.pilhaDesfazer.push(fotoDoEditor());
+  if (editor.pilhaDesfazer.length > 100) editor.pilhaDesfazer.shift();
+}
+
+function desfazerEditor() {
+/* \ SERVE PARA: Voltar a matriz para a última foto guardada (o Ctrl+Z do editor é separado do Ctrl+Z do personagem). */
+  const anterior = editor.pilhaDesfazer.pop();
+  if (!anterior) { editor.textoStatus.textContent = 'Nada para desfazer.'; return; }
+  const foto = JSON.parse(anterior);
+  editor.campoX.value = foto.x;
+  editor.campoY.value = foto.y;
+  editor.matriz = foto.matriz;
+  editor.ancoras = foto.ancoras || {};
+  editor.selecao = null;
+  atualizarSeletorAncora(false);
+  renderizarGrade();
+  aplicarMatriz(true);
+}
+
+function operar(mudanca) {
+/* \ SERVE PARA: Rodar uma mudança na estrutura da matriz: guarda o desfazer, muda, refaz a grade, grava e redesenha. */
+  salvarDesfazerEditor();
+  mudanca();
+  renderizarGrade();
+  aplicarMatriz(true);
+}
+
+function exigirSelecao(aviso) {
+/* \ SERVE PARA: Devolver a seleção, ou escrever o aviso e devolver null quando não há nada selecionado. */
+  const s = limitesDaSelecao();
+  if (!s) editor.textoStatus.textContent = aviso;
+  return s;
+}
+
+function preencherSelecao(digito) {
+/* \ SERVE PARA: Pintar toda a seleção com o dígito (0 apaga). */
+  const s = exigirSelecao('Selecione algo primeiro (clique no número de uma coluna ou linha).');
+  if (!s) return;
+  operar(() => {
+    for (let linha = s.linha1; linha <= s.linha2; linha++) for (let coluna = s.coluna1; coluna <= s.coluna2; coluna++) editor.matriz[linha][coluna] = digito;
+  });
+}
+
+function copiarSelecao(recortar) {
+/* \ SERVE PARA: Copiar as células selecionadas (vale entre partes e níveis). Recortar = copiar e depois apagar (vira 0). */
+  const s = exigirSelecao('Selecione algo para copiar (clique no número de uma coluna ou linha, ou arraste com "Selecionar").');
+  if (!s) return;
+  editor.areaCopiada = editor.matriz.slice(s.linha1, s.linha2 + 1).map(linha => linha.slice(s.coluna1, s.coluna2 + 1));
+  const tamanho = editor.areaCopiada[0].length + ' col. x ' + editor.areaCopiada.length + ' lin.';
+  if (recortar) preencherSelecao(0);
+  editor.textoStatus.textContent = (recortar ? 'Recortado: ' : 'Copiado: ') + tamanho + '. Selecione o destino e use Colar (Ctrl+V).';
+}
+
+function colarSelecao() {
+/*
+  \ SERVE PARA: Colar a área copiada com o canto de cima à esquerda na seleção (ou em 0,0 sem seleção).
+  \ Se não couber, a matriz cresce para a direita e para baixo (até 64). Com 'Colar sem os 0', o 0 não apaga nada.
+*/
+  const copia = editor.areaCopiada;
+  if (!copia) { editor.textoStatus.textContent = 'Nada copiado ainda: selecione e use Copiar seleção.'; return; }
+  const s = limitesDaSelecao();
+  const linha0 = s ? s.linha1 : 0, coluna0 = s ? s.coluna1 : 0;
+  const pularZeros = editor.caixaColarSemZero.checked;
+  operar(() => {
+    const novaAltura = Math.min(64, Math.max(editor.matriz.length, linha0 + copia.length));
+    const novaLargura = Math.min(64, Math.max(editor.matriz[0].length, coluna0 + copia[0].length));
+    while (editor.matriz.length < novaAltura) editor.matriz.push(new Array(editor.matriz[0].length).fill(0));
+    editor.matriz.forEach(linha => { while (linha.length < novaLargura) linha.push(0); });
+    copia.forEach((linhaCopiada, i) => linhaCopiada.forEach((digito, j) => {
+      const linha = linha0 + i, coluna = coluna0 + j;
+      if (linha < novaAltura && coluna < novaLargura && !(pularZeros && digito === 0)) editor.matriz[linha][coluna] = digito;
+    }));
+    editor.selecao = { linha1: linha0, coluna1: coluna0, linha2: Math.min(novaAltura - 1, linha0 + copia.length - 1), coluna2: Math.min(novaLargura - 1, coluna0 + copia[0].length - 1) };
+  });
+  editor.textoStatus.textContent = 'Colado em x ' + (posicaoX() + coluna0) + ', y ' + (posicaoY() + linha0) + '.';
+}
+
+function excluirLinhas() {
+/* \ SERVE PARA: Remover as linhas selecionadas. Se saírem as de cima, y desce junto: o resto do desenho NÃO se mexe. */
+  const s = exigirSelecao('Selecione as linhas (clique no número delas).');
+  if (!s) return;
+  const quantas = s.linha2 - s.linha1 + 1;
+  if (quantas >= editor.matriz.length) { editor.textoStatus.textContent = 'Não dá para excluir todas as linhas.'; return; }
+  operar(() => {
+    editor.matriz.splice(s.linha1, quantas);
+    if (s.linha1 === 0) editor.campoY.value = posicaoY() + quantas;
+    editor.selecao = null;
+  });
+}
+
+function excluirColunas() {
+/* \ SERVE PARA: Remover as colunas selecionadas. Se saírem as da esquerda, x anda junto: o resto do desenho NÃO se mexe. */
+  const s = exigirSelecao('Selecione as colunas (clique no número delas).');
+  if (!s) return;
+  const quantas = s.coluna2 - s.coluna1 + 1;
+  if (quantas >= editor.matriz[0].length) { editor.textoStatus.textContent = 'Não dá para excluir todas as colunas.'; return; }
+  operar(() => {
+    editor.matriz.forEach(linha => linha.splice(s.coluna1, quantas));
+    if (s.coluna1 === 0) editor.campoX.value = posicaoX() + quantas;
+    editor.selecao = null;
+  });
+}
+
+function inserir(tipo, antes) {
+/*
+  \ SERVE PARA: Inserir linhas ou colunas vazias (0) antes ou depois da seleção (sem seleção: 1, no começo ou no fim).
+  \ Inserir no começo recua x ou y: o desenho que já existia fica no mesmo lugar do plano.
+*/
+  const s = limitesDaSelecao();
+  const altura = editor.matriz.length, largura = editor.matriz[0].length;
+  operar(() => {
+    if (tipo === 'linha') {
+      const quantas = s ? s.linha2 - s.linha1 + 1 : 1;
+      const posicao = antes ? (s ? s.linha1 : 0) : (s ? s.linha2 + 1 : altura);
+      for (let i = 0; i < quantas; i++) editor.matriz.splice(posicao, 0, new Array(largura).fill(0));
+      if (posicao === 0) editor.campoY.value = posicaoY() - quantas;
+      editor.selecao = { linha1: posicao, linha2: posicao + quantas - 1, coluna1: 0, coluna2: largura - 1 };
+    } else {
+      const quantas = s ? s.coluna2 - s.coluna1 + 1 : 1;
+      const posicao = antes ? (s ? s.coluna1 : 0) : (s ? s.coluna2 + 1 : largura);
+      editor.matriz.forEach(linha => linha.splice(posicao, 0, ...new Array(quantas).fill(0)));
+      if (posicao === 0) editor.campoX.value = posicaoX() - quantas;
+      editor.selecao = { linha1: 0, linha2: altura - 1, coluna1: posicao, coluna2: posicao + quantas - 1 };
+    }
+  });
+}
+
+function redimensionar() {
+/* \ SERVE PARA: Mudar a Largura/Altura da matriz: acrescenta zeros ou corta à direita e embaixo (de 1 a 64). */
+  const novaLargura = Math.max(1, Math.min(64, Math.round(Number(editor.campoLargura.value) || 1)));
+  const novaAltura = Math.max(1, Math.min(64, Math.round(Number(editor.campoAltura.value) || 1)));
+  operar(() => {
+    editor.matriz.length = Math.min(editor.matriz.length, novaAltura);
+    while (editor.matriz.length < novaAltura) editor.matriz.push([]);
+    editor.matriz.forEach(linha => { linha.length = Math.min(linha.length, novaLargura); while (linha.length < novaLargura) linha.push(0); });
+    editor.selecao = null;
+  });
+}
+
+function cortarVazio() {
+/* \ SERVE PARA: Tirar as linhas e colunas só de zeros das bordas (x e y se ajustam: o desenho não se mexe). */
+  let linha1 = Infinity, linha2 = -1, coluna1 = Infinity, coluna2 = -1;
+  editor.matriz.forEach((linha, l) => linha.forEach((digito, c) => {
+    if (digito !== 0) { linha1 = Math.min(linha1, l); linha2 = Math.max(linha2, l); coluna1 = Math.min(coluna1, c); coluna2 = Math.max(coluna2, c); }
+  }));
+  if (linha2 < 0) { editor.textoStatus.textContent = 'A matriz só tem zeros: nada para cortar.'; return; }
+  operar(() => {
+    editor.matriz = editor.matriz.slice(linha1, linha2 + 1).map(linha => linha.slice(coluna1, coluna2 + 1));
+    editor.campoX.value = posicaoX() + coluna1;
+    editor.campoY.value = posicaoY() + linha1;
+    editor.selecao = null;
+  });
+}
+
+
+// ---------- Parte, nível, código e ligação com o personagem ----------
+
+function atualizarOpcoesNivel() {
+/* \ SERVE PARA: Mostrar no seletor de nível só os níveis permitidos para a parte (de 'min' a 'max'; padrão -2 a +2). */
+  const parte = PARTES[editor.seletorParte.value];
+  const menor = parte.min !== undefined ? parte.min : -2, maior = parte.max !== undefined ? parte.max : 2;
+  const atual = Number(editor.seletorNivel.value);
+  const escolhido = (atual >= menor && atual <= maior) ? atual : 0;
+  editor.seletorNivel.textContent = '';
+  for (let nivel = menor; nivel <= maior; nivel++) {
+    editor.seletorNivel.append(criarElemento('option', { value: String(nivel), textContent: 'Nível ' + comSinal(nivel), selected: nivel === escolhido }));
+  }
+}
+
+function carregarMatriz() {
+/*
+  \ SERVE PARA: Mostrar no editor a parte e o nível escolhidos e levar o personagem para esse nível.
+  \ ETAPAS:
+  \   1. Ajusta as opções de nível e lê o desenho (nível sem desenho mostra o do 0, para servir de ponto de partida).
+  \   2. Copia o desenho para a matriz (texto -> números) e as âncoras (só se o nível existe de verdade).
+  \   3. Zera a seleção e o desfazer, refaz a grade e põe o personagem nesse nível (sem entrar no histórico).
+*/
+  atualizarOpcoesNivel();
+  const nome = editor.seletorParte.value, nivel = Number(editor.seletorNivel.value);
+  const desenho = figurinhaDoNivel(PARTES[nome], nivel);
+  editor.campoX.value = desenho.x;
+  editor.campoY.value = desenho.y;
+  editor.matriz = desenho.linhas.map(linha => linha.split('').map(Number));
+  const nivelExiste = PARTES[nome].niveis[String(nivel)] !== undefined;
+  editor.ancoras = (nivelExiste && desenho.ancoras) ? JSON.parse(JSON.stringify(desenho.ancoras)) : {};
+  atualizarSeletorAncora(true);
+  editor.selecao = null;
+  editor.pilhaDesfazer = [];
+  marcarFerramentas();
+  renderizarGrade();
+
+  formas[nome] = nivel;
+  atualizarTela();
+  aplicarMatriz(false);
+}
+
+function restaurarNivel() {
+/* \ SERVE PARA: Voltar o nível em edição ao desenho original do script (PARTES_ORIGINAIS). Nível que não existia é apagado. */
+  const nome = editor.seletorParte.value, nivel = editor.seletorNivel.value;
+  const original = PARTES_ORIGINAIS[nome].niveis[nivel];
+  if (original) PARTES[nome].niveis[nivel] = JSON.parse(JSON.stringify(original));
+  else delete PARTES[nome].niveis[nivel];
+  carregarMatriz();
+  editor.textoStatus.textContent = original ? 'Nível restaurado ao desenho do script.' : 'Este nível não existe no script: foi apagado (vale o nível 0).';
+}
+
+function copiarCodigo() {
+/* \ SERVE PARA: Copiar o texto do campo 'Código' para a área de transferência do computador. */
+  const texto = editor.campoCodigo.value;
+  const avisar = () => { editor.textoStatus.textContent = 'Código copiado.'; };
+  if (navigator.clipboard) navigator.clipboard.writeText(texto).then(avisar, () => { editor.campoCodigo.select(); document.execCommand('copy'); avisar(); });
+  else { editor.campoCodigo.select(); document.execCommand('copy'); avisar(); }
+}
+
+function codigoDasRegras(parte) {
+/* \ SERVE PARA: As linhas de comentário do código que lembram as regras da parte (elas ficam FORA dos níveis, em PARTES). */
+  let texto = '';
+  const pontos = parte.pontos || {};
+  if (Object.keys(pontos).length) texto += '// pontos: { ' + Object.keys(pontos).map(n => n + ": '" + pontos[n] + "'").join(', ') + ' }\n';
+  if (parte.prende) texto += "// prende: { em: '" + parte.prende.em + "', ponto: '" + parte.prende.ponto + "', meu: '" + parte.prende.meu + "' }\n";
+  if (parte.segue) texto += "// segue: { de: '" + parte.segue.de + "', linha: " + parte.segue.linha + ' }\n';
+  if (parte.elasticas) {
+    const listas = ['linhas', 'mais', 'menos'].filter(lista => parte.elasticas[lista] && parte.elasticas[lista].length);
+    texto += '// elasticas: { ' + listas.map(lista => lista + ': [' + parte.elasticas[lista].join(', ') + ']').join(', ') + ' }\n';
+  }
+  return texto ? '// regras da parte (ficam fora dos níveis):\n' + texto : '';
+}
+
+function aplicarMatriz(gravar) {
+/*
+  \ SERVE PARA: Atualizar o código, o texto de status e o desenho. Com gravar = true, guarda a matriz no nível em PARTES.
+  \ ETAPAS:
+  \   1. Transforma a matriz em linhas de texto (números -> dígitos).
+  \   2. Se for para gravar, troca o desenho do nível em PARTES (com as âncoras, se houver).
+  \   3. Escreve o código pronto: as regras da parte (em comentário) e o nível, linha por linha, com o y de cada linha.
+  \   4. Escreve o status: tamanho, área ocupada e, se a parte está presa a outra, quanto ela está deslocada no desenho.
+  \   5. Atualiza o retângulo amarelo, redesenha e, se gravou, refaz as miniaturas do painel.
+*/
+  const nome = editor.seletorParte.value, nivel = editor.seletorNivel.value, parte = PARTES[nome];
+  const x = posicaoX(), y = posicaoY();
+  const linhas = editor.matriz.map(linha => linha.join('')), largura = linhas[0].length;
+  const temAncoras = Object.keys(editor.ancoras).length > 0;
+
+  if (gravar) {
+    const desenhoNovo = { x: x, y: y, linhas: linhas };
+    if (temAncoras) desenhoNovo.ancoras = JSON.parse(JSON.stringify(editor.ancoras));
+    parte.niveis[nivel] = desenhoNovo;
+  }
+
+  let codigo = codigoDasRegras(parte);
+  codigo += "'" + nivel + "': {\n  x: " + x + ', y: ' + y + ',\n';
+  if (temAncoras) codigo += '  ancoras: { ' + Object.keys(editor.ancoras).map(n => n + ': [' + editor.ancoras[n][0] + ', ' + editor.ancoras[n][1] + ']').join(', ') + ' },\n';
+  codigo += '  linhas: [\n';
+  linhas.forEach((linha, i) => { codigo += "    '" + linha + "'" + (i < linhas.length - 1 ? ',' : ' ') + '   // linha ' + (y + i) + '\n'; });
+  codigo += '  ]\n}';
+  editor.campoCodigo.value = codigo;
+  editor.campoCodigo.rows = codigo.split('\n').length + 1;
+
+  const deslocamento = deslocamentoDaParte(nome);
+  const presa = parte.prende
+    ? ' Prende em "' + parte.prende.em + '" (ponto ' + parte.prende.ponto + ') pelo ponto ' + parte.prende.meu
+      + ((deslocamento[0] || deslocamento[1]) ? '; no desenho está deslocada (' + deslocamento[0] + ', ' + deslocamento[1] + ').' : '.')
+    : '';
+  editor.textoStatus.textContent = nome + ', nível ' + nivel + ': ' + largura + ' colunas x ' + linhas.length + ' linhas, '
+    + 'ocupa x ' + x + ' a ' + (x + largura - 1) + ' e y ' + y + ' a ' + (y + linhas.length - 1) + '.' + presa;
+
+  editor.destaque = (editor.caixaDestacar.checked && editorAberto()) ? { nome: nome, x: x, y: y, largura: largura, altura: linhas.length } : null;
+  desenharTudo();
+  if (gravar) agendarMiniaturas();
+}
+
+function sincronizarEditor() {
+/* \ SERVE PARA: Se a parte aberta no editor mudou de nível pelo painel (ou pelo desfazer), o editor passa a mostrar esse nível. */
+  if (!editorAberto()) return;
+  const nome = editor.seletorParte.value;
+  if (String(formas[nome]) !== editor.seletorNivel.value) {
+    editor.seletorNivel.value = String(formas[nome]);
+    carregarMatriz();
+  }
+}
+
+function alternarDesenvolvedor() {
+/*
+  \ SERVE PARA: O botão 'Desenvolvedor': mostra ou esconde o editor.
+  \ COMO FUNCIONA: põe a classe 'dev' no <main> (o CSS abre a coluna do editor) e, ao abrir, carrega o nível atual da parte.
+*/
+  if (!editor.painel) return;
+  const ligar = editor.painel.hidden;
+  editor.painel.hidden = !ligar;
+  $('app').classList.toggle('dev', ligar);
+  $('botaoDev').setAttribute('aria-pressed', ligar ? 'true' : 'false');
+  if (ligar) { editor.seletorNivel.value = String(formas[editor.seletorParte.value] || 0); carregarMatriz(); }
+  aplicarMatriz(false);   // liga ou desliga o retângulo amarelo e redesenha
+}
+
+
+// =============================================================================
+// ETAPA 12: INICIALIZAÇÃO (O QUE RODA QUANDO A PÁGINA ABRE)
+// =============================================================================
+
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.scrollTo(0, 0);
+/* \ A página sempre abre no topo (o navegador não tenta voltar para onde você tinha rolado). */
+
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--topo', document.querySelector('.topo').offsetHeight + 'px');
+}).observe(document.querySelector('.topo'));
+/* \ Mede o cabeçalho sempre que o tamanho dele muda e guarda na variável CSS --topo (as colunas grudam logo abaixo dele). */
+
+carregarLocal();          // 1. recupera o último personagem, o fundo e o som deste navegador
+criarTrilho();            // 2. monta os botões de categoria
+ligarInterface();         // 3. liga botões, câmera, teclado e tema
+criarEditor();            // 4. constrói o editor (escondido até apertar 'Desenvolvedor')
+definirFundo(fundoAtual); // 5. aplica o fundo salvo
+abrirCategoria('corpo');  // 6. monta os cartões do Corpo
+desenharTudo();           // 7. primeiro desenho (não precisa esperar imagem: as partes estão neste arquivo)
+
+setTimeout(() => falar(sortear(FALAS.inicio), true), 500);
+/* \ O personagem dá oi meio segundo depois de abrir. */
