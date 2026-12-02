@@ -509,6 +509,7 @@ const PARTES = {
     niveis: {
       '-2': {
         x: 20, y: 35,
+        ancoras: { 1: [20, 35], 2: [20, 40] },
         linhas: [
           '554',   // linha 35
           '554',   // linha 36
