@@ -594,6 +594,25 @@ const PARTES = {
     pontos: { 1: 'ombroEsq', 2: 'ombroDir', 3: 'cabeca', 4: 'abdomen' },   // 'cabeca': onde a cabeça se encaixa. 'abdomen': onde o peito se encaixa no abdômen
     prende: { em: 'abdomen', ponto: 'peito', meu: 'abdomen' },   // a base do peito fica colada no topo do abdômen
     elasticas: { mais: [34], menos: [36, 35] },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): busto (tronco 1 pixel mais estreito à esquerda: a âncora ombroDir vai para x 24)
+        '0': {
+          x: 24, y: 30,
+          ancoras: { 1: [36, 33], 2: [24, 33], 3: [32, 30], 4: [32, 38] },
+          linhas: [
+            '433333333330000',   // linha 30
+            '654333333433000',   // linha 31
+            '555444444444330',   // linha 32
+            '555555544444440',   // linha 33
+            '556655545544443',   // linha 34
+            '566555534544443',   // linha 35
+            '545555434444433',   // linha 36
+            '443333444333332',   // linha 37
+            '044555544443200'    // linha 38
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 24, y: 30,
@@ -681,7 +700,22 @@ const PARTES = {
     prende: { em: 'peito', ponto: 'ombroDir', meu: 'peitoDir' },
     elasticas: { mais: [34] },   // só 'mais': o ombro estica junto com o peito, mas não encolhe
     comprimentoDe: 'peito',      // o comprimento do ombro é sempre o mesmo do peito
-    sexos: { feminino: { usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 } } },   // RASCUNHO: igual ao ombro esquerdo
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): ombro mais estreito e redondo
+        '0': {
+          x: 21, y: 31,
+          ancoras: { 1: [22, 35], 2: [24, 33] },
+          linhas: [
+            '006',   // linha 31
+            '065',   // linha 32
+            '655',   // linha 33
+            '555',   // linha 34
+            '054'    // linha 35
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 21, y: 32,
@@ -746,7 +780,22 @@ const PARTES = {
     prende: { em: 'peito', ponto: 'ombroEsq', meu: 'peitoEsq' },
     elasticas: { mais: [34] },
     comprimentoDe: 'peito',
-    sexos: { feminino: { usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 } } },   // RASCUNHO: ombros mais estreitos (o feminino 0 usa o desenho -1 do masculino)
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): ombro mais estreito
+        '0': {
+          x: 35, y: 31,
+          ancoras: { 1: [36, 35], 2: [35, 33] },
+          linhas: [
+            '55',   // linha 31
+            '44',   // linha 32
+            '44',   // linha 33
+            '44',   // linha 34
+            '44'    // linha 35
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 35, y: 32,
@@ -809,6 +858,22 @@ const PARTES = {
     pontos: { 1: 'ombro', 2: 'mao' },
     prende: { em: 'ombroDir', ponto: 'braco', meu: 'ombro' },   // o ponto 'braco' do ombro e o ponto 'ombro' do braço ficam juntos
     elasticas: { linhas: [39, 36] },                              // a mão NÃO estica: só desce junto (pelo ponto 'mao')
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): braço mais fino (3 pixels), encostado no tronco
+        '0': {
+          x: 21, y: 35,
+          ancoras: { 1: [22, 35], 2: [22, 40] },
+          linhas: [
+            '554',   // linha 35
+            '554',   // linha 36
+            '453',   // linha 37
+            '554',   // linha 38
+            '554',   // linha 39
+            '554'    // linha 40
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 20, y: 35,
@@ -876,6 +941,22 @@ const PARTES = {
     pontos: { 1: 'ombro', 2: 'mao' },
     prende: { em: 'ombroEsq', ponto: 'braco', meu: 'ombro' },
     elasticas: { linhas: [39, 36] },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): braço mais fino (2 pixels)
+        '0': {
+          x: 36, y: 35,
+          ancoras: { 1: [37, 35], 2: [37, 40] },
+          linhas: [
+            '43',   // linha 35
+            '34',   // linha 36
+            '23',   // linha 37
+            '34',   // linha 38
+            '34',   // linha 39
+            '44'    // linha 40
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 36, y: 35,
@@ -984,7 +1065,24 @@ const PARTES = {
     pontos: { 1: 'peito', 2: 'quadril' },   // 'peito': onde o peito se encaixa. 'quadril': onde o abdômen se encaixa no quadril
     prende: { em: 'quadril', ponto: 'abdomen', meu: 'quadril' },
     elasticas: { mais: [41, 43], menos: [43, 44] },   // só linhas lisas (sem marcas): as marcas da barriga nunca mudam de lugar
-    sexos: { feminino: { usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 } } },   // RASCUNHO: cintura mais fina
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): cintura marcada, só com o umbigo
+        '0': {
+          x: 24, y: 38,
+          ancoras: { 1: [32, 38], 2: [32, 45] },
+          linhas: [
+            '345555554443',   // linha 38
+            '034555554430',   // linha 39
+            '003455554300',   // linha 40
+            '003455554300',   // linha 41
+            '003455534300',   // linha 42
+            '034555554430',   // linha 43
+            '345555554443'    // linha 44
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 25, y: 38,
@@ -1057,7 +1155,20 @@ const PARTES = {
     z: 5,
     pontos: { 1: 'abdomen', 2: 'pernas' },   // 'abdomen': onde o abdômen se encaixa. 'pernas': onde o quadril se encaixa nas pernas
     prende: { em: 'pernaDir', ponto: 'quadril', meu: 'pernas' },
-    sexos: { feminino: { usa: { '-2': -1, '-1': 0, '0': 1, '1': 2, '2': 2 } } },   // RASCUNHO: quadril mais largo
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      usa: { '-2': -1, '-1': 0, '0': 1, '1': 2, '2': 2 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): quadril mais largo, abrindo a partir da cintura
+        '0': {
+          x: 22, y: 44,
+          ancoras: { 1: [32, 45], 2: [32, 46] },
+          linhas: [
+            '0345555555444430',   // linha 44
+            '3455555555444443',   // linha 45
+            '3455555555444443'    // linha 46
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 25, y: 44,
@@ -1112,6 +1223,22 @@ const PARTES = {
     pontos: { 1: 'quadril' },   // onde o quadril se encaixa nas pernas
     z: 2,
     elasticas: { mais: [50, 48], menos: [50, 48] },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): coxa mais larga em cima, afinando até o tornozelo
+        '0': {
+          x: 23, y: 46,
+          ancoras: { 1: [32, 46] },
+          linhas: [
+            '3455553',   // linha 46
+            '3455553',   // linha 47
+            '0345553',   // linha 48
+            '0345553',   // linha 49
+            '0034553',   // linha 50
+            '0034553'    // linha 51
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 25, y: 46,
@@ -1175,6 +1302,21 @@ const PARTES = {
   pernaEsq: {
     z: 1,
     elasticas: { mais: [50, 48], menos: [50, 48] },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): coxa mais larga em cima, afinando até o tornozelo
+        '0': {
+          x: 30, y: 46,
+          linhas: [
+            '5444443',   // linha 46
+            '3444443',   // linha 47
+            '3444430',   // linha 48
+            '2444300',   // linha 49
+            '2444300',   // linha 50
+            '2444300'    // linha 51
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 30, y: 46,
