@@ -3606,9 +3606,24 @@ function montarFiltroDoEditor() {
   atualizarListaDoEditor();
 }
 
+function opcoesPorGuia(entradas) {
+/*
+  \ SERVE PARA: Transformar uma lista de entradas do editor (veja entradasDoEditor) em opções de um <select>,
+  \ divididas por guia (Corpo, Cabeça, Rosto...), na mesma ordem do trilho.
+  \ COMO FUNCIONA: cada guia que tem alguma entrada vira um <optgroup> (o navegador mostra como um título em negrito
+  \ com as partes embaixo). Cada parte vira um <option> com o nome amigável e, entre parênteses, a chave em PARTES.
+  \ É usada pelos DOIS seletores de parte do editor: 'Parte' (o que editar) e 'Prende em' (do bloco Criar).
+  \ DEVOLVE: a lista de <optgroup>, pronta para replaceChildren.
+*/
+  const opcao = entrada => criarElemento('option', { value: entrada.id, textContent: entrada.rotulo + (entrada.rotulo === entrada.id ? '' : ' (' + entrada.id + ')') });
+  return CATEGORIAS
+    .filter(categoria => entradas.some(entrada => entrada.guia === categoria.id))
+    .map(categoria => criarElemento('optgroup', { label: categoria.nome }, entradas.filter(entrada => entrada.guia === categoria.id).map(opcao)));
+}
+
 function atualizarListaDoEditor() {
 /*
-  \ SERVE PARA: Refazer o seletor 'Parte' com o que passa no filtro de guia e na busca.
+  \ SERVE PARA: Refazer o seletor 'Parte' com o que passa no filtro de guia e na busca, dividido por guia (um <optgroup> por guia).
   \ A busca ignora maiúsculas e acentos e exige que todas as palavras digitadas apareçam. Se a parte aberta continua na lista,
   \ ela continua aberta; se saiu, o editor abre a primeira da lista (se a lista ficou vazia, não muda nada).
 */
@@ -3621,7 +3636,7 @@ function atualizarListaDoEditor() {
     return palavras.every(p => texto.includes(p));
   });
   const aberta = editor.seletorParte.value;
-  editor.seletorParte.replaceChildren(...lista.map(e => criarElemento('option', { value: e.id, textContent: e.rotulo + (e.rotulo === e.id ? '' : ' (' + e.id + ')') })));
+  editor.seletorParte.replaceChildren(...opcoesPorGuia(lista));   // dividida por guia (Corpo, Cabeça, Rosto...)
   editor.faixaGuias.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.guia === editor.filtroGuia ? 'true' : 'false'));
   editor.textoContagem.textContent = lista.length + (lista.length === 1 ? ' item' : ' itens');
   if (!lista.length) return;
@@ -3635,7 +3650,11 @@ function criarEditor() {
   \ SERVE PARA: Montar o painel do editor (começa escondido; o botão Desenvolvedor mostra).
   \ ETAPAS:
   \   1. Cria os campos (parte, nível, x, y, largura, altura), a paleta de dígitos e os botões de ferramenta.
-  \   2. Cria as linhas de botões de ação e a área do código.
+  \   2. Monta o painel em duas partes:
+  \      - a parte FIXA (fica grudada no alto do editor ao rolar): guias, busca, parte, nível, ferramentas, paleta,
+  \        a grade e os avisos;
+  \      - os BLOCOS que abrem e fecham, um por assunto: Criar item novo, Posição e tamanho, Cores A–D, Âncoras, Linhas elásticas,
+  \        Seleção e ações, Código (função blocoDoEditor).
   \   3. Liga os eventos: trocar parte/nível, mudar x/y/tamanho, mouse na grade e teclado.
   \   4. Abre no nível em que o personagem já está.
 */
@@ -3696,7 +3715,7 @@ function criarEditor() {
 
   editor.opacidades = {};     // e um campo de opacidade (%) para cada letra: o 'alfa' da área
   editor.coresDeOrigem = {};   // um seletor de cor para cada letra: a cor de ORIGEM (o 'padrao' no código) da área naquela parte
-  editor.caixaCoresDeOrigem = criarElemento('div', { className: 'editor-origens' }, [criarElemento('span', { textContent: 'Cor de origem das letras:' })]);
+  editor.caixaCoresDeOrigem = criarElemento('div', { className: 'editor-origens' });   // o título fica no bloco 'Cores de origem A–D'
   LETRAS_DE_COR.forEach(letra => {
     const seletor = criarElemento('input', { type: 'color', className: 'cor-livre', value: '#808080' });
     seletor.oninput = () => editarCorDeOrigem(letra, seletor.value);
@@ -3731,49 +3750,94 @@ function criarEditor() {
   editor.campoCodigo = criarElemento('textarea', { className: 'editor-codigo', readOnly: true, rows: 6, spellcheck: false });
   editor.campoCodigo.setAttribute('wrap', 'off');
 
-  // 2. a montagem do painel, linha por linha
+  // O lugar para CRIAR um item novo (roupa ou acessório). Por enquanto são só os campos: o botão 'Criar item' fica
+  // desligado até a frente de Desenvolvimento ligar estes campos ao catálogo de itens. Os campos ficam em editor.criar
+  // para essa ligação achar tudo num lugar só.
+  editor.criar = {
+    nome: criarElemento('input', { type: 'text', placeholder: 'ex.: Calça jeans', className: 'editor-campo-largo', maxLength: 40 }),
+    guia: criarElemento('select', {}, CATEGORIAS.filter(categoria => categoria.busca).map(categoria => criarElemento('option', { value: categoria.id, textContent: categoria.nome }))),
+    etiquetas: criarElemento('input', { type: 'text', placeholder: 'separe por vírgula: jeans, casual', className: 'editor-campo-largo' }),
+    prendeEm: criarElemento('select', {}, opcoesPorGuia(entradasDoEditor())),
+    largura: campoNumero(16, { min: 1, max: 64 }),
+    altura: campoNumero(16, { min: 1, max: 64 }),
+    botao: criarElemento('button', { type: 'button', className: 'editor-botao-criar', textContent: 'Criar item', disabled: true,
+      title: 'Em breve: este botão será ligado ao catálogo de itens (frente de Desenvolvimento)' })
+  };
+  /* \ guia: só as guias de itens (as que têm 'busca' em CATEGORIAS: Roupas e Acessórios).
+     \ prendeEm: a parte do corpo onde o item se encaixa por âncora (a mesma lista do seletor 'Parte', dividida por guia). */
+
+  // 2. a montagem do painel: a parte FIXA (sempre à vista) e os BLOCOS que abrem e fecham
   const rotulo = (texto, campo) => criarElemento('label', { className: 'editor-rotulo' }, [document.createTextNode(texto + ' '), campo]);
   const linha = filhos => criarElemento('div', { className: 'editor-linha' }, filhos);
-  painel.append(
-    criarElemento('h3', { textContent: 'Editor de partes (matriz de pixels)' }),
+  const campoTamanho = (texto, campo) => criarElemento('label', { className: 'editor-campo' }, [criarElemento('span', { textContent: texto }), campo]);
+
+  const parteFixa = criarElemento('div', { className: 'editor-fixo' }, [
+    criarElemento('h3', { textContent: 'Editor de partes' }),
     editor.faixaGuias,
     linha([editor.campoBusca, editor.textoContagem]),
-    linha([rotulo('Parte', editor.seletorParte), editor.seletorNivel, rotulo('x', editor.campoX), rotulo('y', editor.campoY), rotulo('Destacar', editor.caixaDestacar)]),
-    linha([rotulo('Largura', editor.campoLargura), rotulo('Altura', editor.campoAltura), botao('Cortar vazio', cortarVazio, 'Tira as linhas e colunas vazias (0) das bordas')]),
-    linha([editor.botoesFerramenta.pintar, editor.botoesFerramenta.selecionar, editor.botoesFerramenta.ancora, editor.botoesFerramenta.elastica, editor.paleta]),
-    editor.caixaCoresDeOrigem,
-    linha([rotulo('Âncora', editor.seletorAncora), editor.campoNomeAncora,
-      botao('Remover âncora', removerAncora, 'Tira a âncora escolhida deste nível (o nível passa a usar a do nível 0)'),
-      rotulo('Ver âncoras', editor.caixaVerAncoras)]),
-    linha([rotulo('Linhas elásticas', editor.seletorListaElastica), botao('Limpar lista', limparElasticas, 'Tira todas as linhas elásticas da lista escolhida')]),
-    editor.textoAncora,
+    criarElemento('div', { className: 'editor-linha editor-linha-parte' }, [rotulo('Parte', editor.seletorParte), editor.seletorNivel,
+      botao('+ Novo', () => abrirBlocoDoEditor('criar'), 'Criar uma roupa ou um acessório novo')]),
+    linha([editor.botoesFerramenta.pintar, editor.botoesFerramenta.selecionar, editor.botoesFerramenta.ancora, editor.botoesFerramenta.elastica,
+      botao('Desfazer', desfazerEditor, 'Desfaz a última mudança no desenho. Atalho: Ctrl+Z')]),
+    editor.paleta,
     criarElemento('div', { className: 'editor-caixa' }, [editor.grade]),
     editor.textoSelecao,
-    linha([
-      botao('Preencher', () => preencherSelecao(pixelEscolhido()), 'Pinta a seleção com o pixel escolhido (letra + tom)'),
-      botao('Apagar', () => preencherSelecao('0'), 'Põe 0 (transparente) na seleção. Atalho: Delete'),
-      botao('Excluir linhas', excluirLinhas, 'Remove da matriz as linhas selecionadas'),
-      botao('Excluir colunas', excluirColunas, 'Remove da matriz as colunas selecionadas')
+    editor.textoStatus
+  ]);
+
+  const blocos = criarElemento('div', { className: 'editor-blocos' }, [
+    blocoDoEditor('criar', 'Criar item novo', [
+      criarElemento('div', { className: 'editor-formulario' }, [
+        campoTamanho('Nome', editor.criar.nome), campoTamanho('Guia', editor.criar.guia),
+        campoTamanho('Etiquetas (para a busca)', editor.criar.etiquetas), campoTamanho('Prende em', editor.criar.prendeEm),
+        campoTamanho('Largura', editor.criar.largura), campoTamanho('Altura', editor.criar.altura)
+      ]),
+      linha([editor.criar.botao, criarElemento('span', { className: 'editor-dica', textContent: 'Em breve: o catálogo de itens está sendo preparado.' })])
     ]),
-    linha([
-      botao('Copiar seleção', () => copiarSelecao(false), 'Copia as células selecionadas. Atalho: Ctrl+C'),
-      botao('Recortar', () => copiarSelecao(true), 'Copia e apaga (vira 0). Atalho: Ctrl+X'),
-      botao('Colar', colarSelecao, 'Cola no canto de cima da seleção (ou em 0,0). Atalho: Ctrl+V'),
-      rotulo('Colar sem os 0', editor.caixaColarSemZero)
+    blocoDoEditor('posicao', 'Posição e tamanho', [
+      criarElemento('div', { className: 'editor-campos' }, [
+        campoTamanho('x', editor.campoX), campoTamanho('y', editor.campoY),
+        campoTamanho('Largura', editor.campoLargura), campoTamanho('Altura', editor.campoAltura)
+      ]),
+      linha([botao('Cortar vazio', cortarVazio, 'Tira as linhas e colunas vazias (0) das bordas'), rotulo('Destacar no quadro', editor.caixaDestacar)])
     ]),
-    linha([
-      botao('+ Linha acima', () => inserir('linha', true)), botao('+ Linha abaixo', () => inserir('linha', false)),
-      botao('+ Coluna à esq.', () => inserir('coluna', true)), botao('+ Coluna à dir.', () => inserir('coluna', false))
+    blocoDoEditor('cores', 'Cores de origem A–D', [
+      criarElemento('p', { className: 'editor-dica', textContent: 'A cor e a opacidade (%) que cada letra tem nesta parte, quando o usuário ainda não escolheu outra.' }),
+      editor.caixaCoresDeOrigem
     ]),
-    linha([
-      botao('Desfazer (Ctrl+Z)', desfazerEditor),
-      botao('Restaurar este nível', restaurarNivel, 'Volta este nível ao desenho que está no script (descarta o que foi pintado aqui)'),
-      botao('Copiar código', copiarCodigo)
+    blocoDoEditor('ancoras', 'Âncoras', [
+      linha([rotulo('Âncora', editor.seletorAncora), editor.campoNomeAncora]),
+      linha([botao('Remover âncora', removerAncora, 'Tira a âncora escolhida deste nível (o nível passa a usar a do nível 0)'), rotulo('Ver âncoras no quadro', editor.caixaVerAncoras)]),
+      editor.textoAncora
     ]),
-    editor.textoStatus,
-    criarElemento('div', { className: 'editor-rotulo', textContent: 'Código (é isto que vai para o script):' }),
-    editor.campoCodigo
-  );
+    blocoDoEditor('elasticas', 'Linhas elásticas', [
+      linha([rotulo('Lista', editor.seletorListaElastica), botao('Limpar lista', limparElasticas, 'Tira todas as linhas elásticas da lista escolhida')])
+    ]),
+    blocoDoEditor('acoes', 'Seleção e ações', [
+      linha([
+        botao('Preencher', () => preencherSelecao(pixelEscolhido()), 'Pinta a seleção com o pixel escolhido (letra + tom)'),
+        botao('Apagar', () => preencherSelecao('0'), 'Põe 0 (transparente) na seleção. Atalho: Delete'),
+        botao('Excluir linhas', excluirLinhas, 'Remove da matriz as linhas selecionadas'),
+        botao('Excluir colunas', excluirColunas, 'Remove da matriz as colunas selecionadas')
+      ]),
+      linha([
+        botao('Copiar seleção', () => copiarSelecao(false), 'Copia as células selecionadas. Atalho: Ctrl+C'),
+        botao('Recortar', () => copiarSelecao(true), 'Copia e apaga (vira 0). Atalho: Ctrl+X'),
+        botao('Colar', colarSelecao, 'Cola no canto de cima da seleção (ou em 0,0). Atalho: Ctrl+V'),
+        rotulo('Colar sem os 0', editor.caixaColarSemZero)
+      ]),
+      linha([
+        botao('+ Linha acima', () => inserir('linha', true)), botao('+ Linha abaixo', () => inserir('linha', false)),
+        botao('+ Coluna à esq.', () => inserir('coluna', true)), botao('+ Coluna à dir.', () => inserir('coluna', false))
+      ]),
+      linha([botao('Restaurar este nível', restaurarNivel, 'Volta este nível ao desenho que está no script (descarta o que foi pintado aqui)')])
+    ]),
+    blocoDoEditor('codigo', 'Código', [
+      linha([botao('Copiar código', copiarCodigo), criarElemento('span', { className: 'editor-dica', textContent: 'É isto que vai para o script.' })]),
+      editor.campoCodigo
+    ])
+  ]);
+  painel.append(parteFixa, blocos);
 
   // 3. eventos
   editor.seletorParte.onchange = carregarMatriz;
@@ -3801,6 +3865,44 @@ function criarEditor() {
   carregarMatriz();
 }
 
+const BLOCO_DA_FERRAMENTA = { ancora: 'ancoras', elastica: 'elasticas' };
+/* \ SERVE PARA: As ferramentas que precisam de um bloco aberto: a Âncora usa o número escolhido no bloco 'Âncoras';
+   \ a Elástica usa a lista escolhida no bloco 'Linhas elásticas'. Ao escolher a ferramenta, o bloco abre sozinho. */
+
+function blocosAbertosSalvos() {
+/* \ SERVE PARA: Quais blocos do editor estavam abertos da última vez (memória do navegador). Sem memória: nenhum. */
+  try { return JSON.parse(localStorage.getItem('dw-editor-blocos')) || []; } catch (erro) { return []; }
+}
+
+function blocoDoEditor(id, titulo, conteudo) {
+/*
+  \ SERVE PARA: Um bloco do editor que abre e fecha (Parte e posição, Âncoras, Código...).
+  \ COMO FUNCIONA: usa a etiqueta <details> do próprio HTML: o <summary> é o título clicável e o resto aparece
+  \ só quando o bloco está aberto. O navegador cuida do abre e fecha; o script só lembra quais blocos ficaram
+  \ abertos (localStorage), para o editor abrir do mesmo jeito na próxima vez.
+  \ ETAPAS:
+  \   1. Cria o <details> com o título e o conteúdo; abre se estava aberto da última vez.
+  \   2. Ao abrir ou fechar, guarda a lista de blocos abertos.
+  \ DEVOLVE: o <details> (o id fica em data-bloco, para a função abrirBlocoDoEditor achar).
+*/
+  const bloco = criarElemento('details', { className: 'editor-bloco', open: blocosAbertosSalvos().includes(id) },
+    [criarElemento('summary', { textContent: titulo })].concat(conteudo));
+  bloco.dataset.bloco = id;
+  bloco.addEventListener('toggle', () => {
+    const abertos = [...document.querySelectorAll('.editor-bloco[open]')].map(b => b.dataset.bloco);
+    try { localStorage.setItem('dw-editor-blocos', JSON.stringify(abertos)); } catch (erro) { /* sem memória: tudo bem */ }
+  });
+  return bloco;
+}
+
+function abrirBlocoDoEditor(id) {
+/* \ SERVE PARA: Abrir um bloco do editor pelo id e rolar o editor até ele (usado quando uma ferramenta precisa do bloco). */
+  const bloco = document.querySelector('.editor-bloco[data-bloco="' + id + '"]');
+  if (!bloco) return;
+  bloco.open = true;
+  bloco.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 function atalhosDoEditor(evento) {
 /* \ SERVE PARA: As teclas do editor (só quando o foco está no painel e não num campo de texto). */
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(evento.target.tagName)) return;
@@ -3814,9 +3916,10 @@ function atalhosDoEditor(evento) {
 }
 
 function escolherFerramenta(nome) {
-/* \ SERVE PARA: Trocar a ferramenta do editor ('pintar', 'selecionar', 'ancora' ou 'elastica'). */
+/* \ SERVE PARA: Trocar a ferramenta do editor ('pintar', 'selecionar', 'ancora' ou 'elastica'). Se ela usa um bloco (veja BLOCO_DA_FERRAMENTA), o bloco abre. */
   editor.ferramenta = nome;
   marcarFerramentas();
+  if (BLOCO_DA_FERRAMENTA[nome]) abrirBlocoDoEditor(BLOCO_DA_FERRAMENTA[nome]);
 }
 
 function marcarFerramentas() {
