@@ -205,9 +205,11 @@
   <div id="modalExportar" class="modal" hidden>
     <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="tituloExportar">
       <h2 id="tituloExportar">Seu personagem</h2>
+      <div id="abasExportar" class="abas" role="tablist" aria-label="Enquadramento"></div>
+      <!-- \ As abas (Corpo, Rosto 2x, Rosto 3x) são criadas pelo script a partir da lista ENQUADRAMENTOS. -->
       <div class="modal-img"><img id="imgExportar" alt="Personagem exportado em PNG"></div>
       <!-- \ alt = descrição da imagem para quem não consegue vê-la. O "src" (a imagem em si) é preenchido pelo script. -->
-      <p class="modal-dica">Fundo transparente, ampliado 8x sem borrar. Se o botão não baixar, clique com o botão direito na imagem e escolha “Salvar imagem”.</p>
+      <p id="textoDicaExportar" class="modal-dica"></p>
       <div class="modal-acoes">
         <a id="linkExportar8" class="bt bt-verde" download="personagem-512.png">Baixar 512×512</a>
         <a id="linkExportar1" class="bt" download="personagem-64.png">Baixar 64×64</a>

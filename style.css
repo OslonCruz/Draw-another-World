@@ -887,3 +887,34 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .pulo, .balao.entra { animation: none; }
   .mini, .bt, .seta::before { transition: none; }
 }
+/* --- Abas da janela de exportação (Corpo / Rosto 2x / Rosto 3x) ---
+   \ SERVE PARA: Trocar o enquadramento da imagem exportada. A aba escolhida (aria-selected="true") fica com o fundo verde. */
+.abas { display: flex; gap: 8px; flex-wrap: wrap; }
+.aba {
+  font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer;
+  background: var(--card, transparent); color: inherit;
+  border: 3px solid var(--ink, #1b1b2b); border-radius: 8px;
+}
+.aba[aria-selected="true"] { background: var(--verde); color: #13240c; }
+
+/* --- Filtro e busca do editor (modo Desenvolvedor) ---
+   \ SERVE PARA: Os botões de guia (reaproveitam .aba) e a caixa de busca acima do seletor 'Parte'. */
+.editor-guias { margin-bottom: 6px; }
+.editor-busca { font: inherit; padding: 5px 8px; border: 2px solid var(--ink, #1b1b2b); border-radius: 8px; min-width: 200px; }
+.editor-contagem { font-size: 13px; color: var(--ink2); }
+.editor-guias .aba[aria-selected="true"] { background: var(--verde); color: #13240c; border-color: var(--verde); }
+
+/* --- Cor das partes (olhos, sobrancelhas, boca) ---
+   \ SERVE PARA: A linha de cor do cartão: amostras redondas, o seletor livre e o botão Padrão. A amostra .ativa tem anel. */
+.cor-linha { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
+.amostras { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.amostra { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 2px solid var(--ink, #1b1b2b); cursor: pointer; }
+.amostra.ativa { outline: 3px solid var(--verde); outline-offset: 2px; }
+.cor-livre { width: 32px; height: 28px; padding: 0; border: 2px solid var(--ink, #1b1b2b); border-radius: 6px; background: none; cursor: pointer; }
+.letra-botao { min-width: 34px; font-size: 12px; }
+
+/* --- Cores de origem das letras (editor do Desenvolvedor) ---
+   \ SERVE PARA: Um seletor de cor para cada letra (A a D). Letra que a parte ainda não tem fica apagada (.sem-area). */
+.editor-origens { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.origem-letra { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.origem-letra.sem-area { opacity: .5; }
