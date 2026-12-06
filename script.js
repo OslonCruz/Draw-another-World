@@ -1765,12 +1765,16 @@ function partesDeIdentificacao(lista) {
 function renderizarIdentificacao(identificacao) {
 /*
   \ SERVE PARA: Fotografar a miniatura de identificação do título de um cartão: sempre a ARTE PADRÃO (todas as partes
-  \ no nível 0, com rosto, sem roupa), no gênero e nas cores de agora. Não muda quando você mexe no personagem: ela
+  \ no nível 0, sem roupa), no gênero e nas cores de agora. Não muda quando você mexe no personagem: ela
   \ serve para reconhecer o cartão de primeira.
+  \ ROSTO: as partes do rosto (olhos, sobrancelhas, nariz, boca) só aparecem se forem do próprio cartão. Assim os
+  \ cartões do Corpo, da Cabeça e da Cor mostram o personagem sem rosto, e o cartão Olhos mostra só o olho.
+  \ PARTES PEQUENAS: o quadrado mínimo é de 8x8 (e não 14x14, como nas fileiras), para a parte encher a miniatura.
   \ ETAPAS:
   \   1. Se nada que muda a foto mudou (gênero, tons, cores, opacidades, original/neutro), não faz nada (economiza tempo).
-  \   2. Guarda o estado de agora e monta o personagem padrão; 'preparar' acrescenta o que o cartão pedir (ex.: vestir um modelo).
-  \   3. Recorta um quadrado em volta das partes (2 pixels de folga, no mínimo 14x14) e copia para a miniatura.
+  \   2. Guarda o estado de agora e monta o personagem padrão, escondendo as partes do rosto que não são do cartão;
+  \      'preparar' acrescenta o que o cartão pedir (ex.: vestir um modelo).
+  \   3. Recorta um quadrado em volta das partes (2 pixels de folga, no mínimo 8x8) e copia para a miniatura.
   \   4. Volta o estado de agora.
 */
   const chave = [sexoAtual, PALETA.join(), JSON.stringify(coresDasPartes), JSON.stringify(opacidadesEscolhidas), mostrandoNeutro].join('|');
@@ -1780,12 +1784,14 @@ function renderizarIdentificacao(identificacao) {
   partesDoCorpo().forEach(nome => { formas[nome] = limitarNivel(0, nome); });
   Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
   partesOcultas.clear();
+  const partesDoCartao = identificacao.partes || [];
+  partesOpcionais().filter(nome => !partesDoCartao.includes(nome)).forEach(nome => partesOcultas.add(nome));   // o rosto só entra se for do cartão
   itensVestidos.clear();
   itensPorDentro.clear();
   if (identificacao.preparar) identificacao.preparar();
   montarPersonagem();
   const [x1, y1, x2, y2] = caixaDasPartes(identificacao.partes || undefined);
-  const lado = Math.min(64, Math.max(14, Math.max(x2 - x1, y2 - y1) + 4));
+  const lado = Math.min(64, Math.max(8, Math.max(x2 - x1, y2 - y1) + 4));
   const recorteX = Math.max(0, Math.min(64 - lado, Math.round((x1 + x2 - lado) / 2)));
   const recorteY = Math.max(0, Math.min(64 - lado, Math.round((y1 + y2 - lado) / 2)));
   identificacao.canvas.width = identificacao.canvas.height = lado;
@@ -1906,6 +1912,8 @@ function criarCartao(config) {
 /*
   \ SERVE PARA: A "casca" de todo cartão que abre e fecha.
   \ RECEBE: { id, titulo, partesFoco, montarConteudo(caixa), resumo(), identificacao (opcional) }.
+  \   identificacao: { partes, preparar, osDoisLados }. 'osDoisLados: true' mantém os dois lados de um par na foto
+  \   (as Expressões mostram o rosto inteiro); sem ele, num par fica só o lado direito do corpo.
   \   Fechado: miniatura de identificação + título + resumo + setinha.
   \   A miniatura do título é FIXA: a arte padrão das partes do cartão (veja renderizarIdentificacao). 'identificacao'
   \   pode trocar as partes e preparar o personagem da foto ({ partes, preparar() }; ex.: o cartão de um tipo de roupa
@@ -1933,7 +1941,8 @@ function criarCartao(config) {
 
   config.montarConteudo(conteudo);
   const identificacao = config.identificacao || { partes: config.partesFoco };
-  identificacoesDoPainel.push({ canvas: miniatura, partes: partesDeIdentificacao(identificacao.partes), preparar: identificacao.preparar || null, chave: '' });
+  const partesDaFoto = identificacao.osDoisLados ? identificacao.partes : partesDeIdentificacao(identificacao.partes);
+  identificacoesDoPainel.push({ canvas: miniatura, partes: partesDaFoto, preparar: identificacao.preparar || null, chave: '' });
 
   const mostrarAbertoOuFechado = () => {
     const aberto = cartoesAbertos.has(config.id);
@@ -2045,6 +2054,7 @@ function criarCartaoExpressoes() {
     id: 'expressoes',
     titulo: 'Expressões',
     partesFoco: partes,
+    identificacao: { partes: partes, osDoisLados: true },   // a foto do título mostra o rosto inteiro (os dois olhos)
     montarConteudo: caixa => {
       const fileira = criarFileira({
         rotulo: 'Receitas prontas', partesFoco: partes,
