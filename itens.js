@@ -20,9 +20,13 @@
   \ FORMATO DE UM ITEM:
 
         idDoItem: {
-          nome: 'Calça jeans do Edu',           o nome que aparece no painel.
+          nome: 'Calça jeans',                  o nome do modelo, que aparece debaixo da miniatura dele no painel.
           guia: 'roupas',                       a guia do painel: 'roupas' ou 'acessorios'.
-          etiquetas: ['calça', 'jeans'],        palavras para a busca e para os filtros do painel.
+          tipo: 'calca',                        o TIPO de roupa (um id de TIPOS_DE_ITEM): o painel mostra um cartão por tipo
+                                                  ("Calça") e, dentro dele, todos os modelos daquele tipo. Vestir um modelo tira
+                                                  o outro modelo do mesmo tipo que estiver vestido.
+          etiquetas: ['calça', 'jeans', 'edu'], palavras para a busca. Aparecem como balõezinhos no cartão: é assim que
+                                                  um modelo fica identificado (ex.: 'edu' = a roupa do Edu das tirinhas).
           camada: 'principal',                  (opcional) de dentro para fora: 'interna' (por baixo), 'principal' ou 'externa' (por cima).
                                                   Sem 'camada' = 'principal'. Veja CAMADAS no script.js.
           genero: 'feminino',                   (opcional) 'unissex', 'masculino' ou 'feminino'. Sem 'genero' = unissex.
@@ -61,12 +65,46 @@
   \     mostra o item inteiro pronto para colar aqui.
 */
 
+const TIPOS_DE_ITEM = [
+/*
+  \ SERVE PARA: Os TIPOS de roupa e acessório, na ordem em que os cartões aparecem no painel. Cada item de ITENS diz o seu
+  \ em 'tipo'. O cartão "Calça" mostra todos os modelos de calça (jeans, cintura alta...); os balõezinhos de etiqueta
+  \ identificam cada modelo (ex.: 'edu').
+  \   id   : o nome usado em 'tipo' nos itens.    nome : o título do cartão.    guia : 'roupas' ou 'acessorios'.
+  \ Para criar um tipo novo, acrescente uma linha aqui (e use o id dele nos itens).
+*/
+  // roupas de cima
+  { id: 'camiseta', nome: 'Camiseta', guia: 'roupas' },
+  { id: 'camisa',   nome: 'Camisa',   guia: 'roupas' },
+  { id: 'blusa',    nome: 'Blusa',    guia: 'roupas' },
+  { id: 'top',      nome: 'Top',      guia: 'roupas' },
+  // roupas de baixo
+  { id: 'calca',    nome: 'Calça',    guia: 'roupas' },
+  { id: 'bermuda',  nome: 'Bermuda',  guia: 'roupas' },
+  { id: 'short',    nome: 'Short',    guia: 'roupas' },
+  { id: 'saia',     nome: 'Saia',     guia: 'roupas' },
+  // inteiras e por cima
+  { id: 'macacao',  nome: 'Macacão',  guia: 'roupas' },
+  { id: 'casaco',   nome: 'Casaco',   guia: 'roupas' },
+  { id: 'colete',   nome: 'Colete',   guia: 'roupas' },
+  { id: 'capa',     nome: 'Capa',     guia: 'roupas' },
+  // pés
+  { id: 'meia',     nome: 'Meia',     guia: 'roupas' },
+  { id: 'tenis',    nome: 'Tênis',    guia: 'roupas' },
+  { id: 'sapato',   nome: 'Sapato',   guia: 'roupas' },
+  // acessórios
+  { id: 'oculos',   nome: 'Óculos',   guia: 'acessorios' },
+  { id: 'bone',     nome: 'Boné',     guia: 'acessorios' },
+  { id: 'chapeu',   nome: 'Chapéu',   guia: 'acessorios' }
+];
+
 const ITENS = {
 
   // ================================================================ ROUPAS
   camiseta: {
     nome: 'Camiseta',
     guia: 'roupas',
+    tipo: 'camiseta',
     etiquetas: ['camiseta', 'manga curta', 'casual', 'básica'],
     cores: {
       A: { rotulo: 'Camiseta', padrao: '#e8e8e8', opcoes: ['#e8e8e8', '#2b2b2b', '#a8321f', '#2f5fa8', '#4f7a3a', '#e3b23c'] }
@@ -84,6 +122,7 @@ const ITENS = {
   camisaMangaLonga: {
     nome: 'Camisa de manga longa',
     guia: 'roupas',
+    tipo: 'camisa',
     etiquetas: ['camisa', 'manga longa', 'social'],
     cores: {
       A: { rotulo: 'Camisa', padrao: '#5a8fd6', opcoes: ['#5a8fd6', '#e8e8e8', '#2b2b2b', '#a8321f', '#c9b48a'] }
@@ -104,6 +143,7 @@ const ITENS = {
   camisetaPorBaixo: {
     nome: 'Camiseta por baixo',
     guia: 'roupas',
+    tipo: 'camiseta',
     etiquetas: ['camiseta', 'regata', 'por baixo', 'básica'],
     camada: 'interna',
     cores: {
@@ -120,6 +160,7 @@ const ITENS = {
   blusa: {
     nome: 'Blusa',
     guia: 'roupas',
+    tipo: 'blusa',
     etiquetas: ['blusa', 'manga', 'casual'],
     genero: 'feminino',
     cores: {
@@ -140,6 +181,7 @@ const ITENS = {
   top: {
     nome: 'Top',
     guia: 'roupas',
+    tipo: 'top',
     etiquetas: ['top', 'cropped', 'verão'],
     genero: 'feminino',
     cores: {
@@ -152,8 +194,9 @@ const ITENS = {
   },
 
   calcaJeansEdu: {
-    nome: 'Calça jeans do Edu',
+    nome: 'Calça jeans',
     guia: 'roupas',
+    tipo: 'calca',
     etiquetas: ['calça', 'jeans', 'edu', 'casual'],
     cores: {
       A: { rotulo: 'Calça', padrao: '#405684', opcoes: ['#405684', '#2b2b2b', '#6b5440', '#4f7a3a', '#8a8f96'] }
@@ -170,6 +213,7 @@ const ITENS = {
   calcaCinturaAlta: {
     nome: 'Calça de cintura alta',
     guia: 'roupas',
+    tipo: 'calca',
     etiquetas: ['calça', 'cintura alta', 'jeans'],
     cores: {
       A: { rotulo: 'Calça', padrao: '#2f5fa8', opcoes: ['#2f5fa8', '#2b2b2b', '#c9b48a', '#e8e8e8'] }
@@ -186,6 +230,7 @@ const ITENS = {
   bermuda: {
     nome: 'Bermuda',
     guia: 'roupas',
+    tipo: 'bermuda',
     etiquetas: ['bermuda', 'verão', 'casual'],
     cores: {
       A: { rotulo: 'Bermuda', padrao: '#c2a36b', opcoes: ['#c2a36b', '#405684', '#2b2b2b', '#4f7a3a', '#8a8f96'] }
@@ -202,6 +247,7 @@ const ITENS = {
   short: {
     nome: 'Short',
     guia: 'roupas',
+    tipo: 'short',
     etiquetas: ['short', 'verão', 'esporte'],
     cores: {
       A: { rotulo: 'Short', padrao: '#3b6fb0', opcoes: ['#3b6fb0', '#2b2b2b', '#a8321f', '#e8e8e8', '#e3b23c'] }
@@ -218,6 +264,7 @@ const ITENS = {
   saia: {
     nome: 'Saia',
     guia: 'roupas',
+    tipo: 'saia',
     etiquetas: ['saia', 'casual'],
     genero: 'feminino',
     cores: {
@@ -361,6 +408,7 @@ const ITENS = {
   macacao: {
     nome: 'Macacão',
     guia: 'roupas',
+    tipo: 'macacao',
     etiquetas: ['macacão', 'trabalho', 'jardineira'],
     cores: {
       A: { rotulo: 'Macacão', padrao: '#a8321f', opcoes: ['#a8321f', '#405684', '#4f7a3a', '#c2a36b', '#2b2b2b'] }
@@ -377,6 +425,7 @@ const ITENS = {
   casaco: {
     nome: 'Casaco',
     guia: 'roupas',
+    tipo: 'casaco',
     etiquetas: ['casaco', 'jaqueta', 'inverno', 'frio'],
     camada: 'externa',
     cores: {
@@ -397,6 +446,7 @@ const ITENS = {
   colete: {
     nome: 'Colete',
     guia: 'roupas',
+    tipo: 'colete',
     etiquetas: ['colete', 'social'],
     camada: 'externa',
     cores: {
@@ -412,6 +462,7 @@ const ITENS = {
   capa: {
     nome: 'Capa',
     guia: 'roupas',
+    tipo: 'capa',
     etiquetas: ['capa', 'herói', 'fantasia'],
     camada: 'externa',
     cores: {
@@ -579,6 +630,7 @@ const ITENS = {
   meia: {
     nome: 'Meia',
     guia: 'roupas',
+    tipo: 'meia',
     etiquetas: ['meia', 'pés'],
     camada: 'interna',
     cores: {
@@ -593,8 +645,9 @@ const ITENS = {
   },
 
   tenisEdu: {
-    nome: 'Tênis do Edu',
+    nome: 'Tênis casual',
     guia: 'roupas',
+    tipo: 'tenis',
     etiquetas: ['tênis', 'sapato', 'calçado', 'edu', 'casual'],
     cores: {
       A: { rotulo: 'Tênis', padrao: '#181425', opcoes: ['#181425', '#ffffff', '#a8321f', '#2f5fa8', '#6b5440'] }
@@ -608,6 +661,7 @@ const ITENS = {
   sapato: {
     nome: 'Sapato',
     guia: 'roupas',
+    tipo: 'sapato',
     etiquetas: ['sapato', 'calçado', 'social'],
     cores: {
       A: { rotulo: 'Sapato', padrao: '#3b2a1e', opcoes: ['#3b2a1e', '#2b2b2b', '#6b5440', '#8b1e2d'] }
@@ -623,6 +677,7 @@ const ITENS = {
   oculos: {
     nome: 'Óculos',
     guia: 'acessorios',
+    tipo: 'oculos',
     etiquetas: ['óculos', 'rosto', 'nerd'],
     cores: {
       A: { rotulo: 'Armação', padrao: '#2b2b2b', opcoes: ['#2b2b2b', '#6b5440', '#a8321f', '#c9a14a'] },
@@ -649,6 +704,7 @@ const ITENS = {
   bone: {
     nome: 'Boné',
     guia: 'acessorios',
+    tipo: 'bone',
     etiquetas: ['boné', 'cabeça', 'esporte', 'casual'],
     cores: {
       A: { rotulo: 'Boné', padrao: '#a8321f', opcoes: ['#a8321f', '#2b2b2b', '#2f5fa8', '#4f7a3a', '#e8e8e8'] }
@@ -696,6 +752,7 @@ const ITENS = {
   chapeu: {
     nome: 'Chapéu',
     guia: 'acessorios',
+    tipo: 'chapeu',
     etiquetas: ['chapéu', 'cabeça', 'sol'],
     cores: {
       A: { rotulo: 'Chapéu', padrao: '#c2a36b', opcoes: ['#c2a36b', '#2b2b2b', '#6b5440', '#8b1e2d'] }

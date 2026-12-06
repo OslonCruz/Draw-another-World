@@ -724,10 +724,15 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
    \                    então a grade está sempre à vista enquanto você usa as ferramentas.
    \   .editor-blocos : os blocos que abrem e fecham (<details>), um por assunto. Rolam por baixo da parte fixa. */
 .painel-editor {
+  /* \ O editor ocupa a altura da tela e é dividido em duas partes empilhadas (display: flex em coluna):
+     \   em cima, a parte FIXA (sempre inteira à vista); embaixo, os BLOCOS, com rolagem própria.
+     \ Antes a parte fixa "grudava" por cima dos blocos e escondia o bloco aberto; agora cada uma tem o seu espaço. */
   position: sticky;
   top: calc(var(--topo) + 16px);
-  max-height: calc(100vh - var(--topo) - 32px);   /* nunca mais alto que a tela... */
-  overflow: auto;                                  /* ...e se o conteúdo passar disso, ganha rolagem própria */
+  height: calc(100vh - var(--topo) - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;                                /* quem rola é só a parte dos blocos */
   background-color: var(--ed-fundo);
   color: var(--ink);
   border: 3px solid var(--ink);
@@ -735,17 +740,23 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   box-shadow: 6px 6px 0 var(--sombra);
   padding: 0;                         /* o espaço interno fica nas duas partes (a fixa precisa ir de borda a borda) */
 }
-.painel-editor h3 { margin: 0 0 8px; font: 700 18px var(--titulo); }
+.painel-editor h3 { margin: 0 0 6px; font: 700 16px var(--titulo); }
 
 .editor-fixo {
-  position: sticky;                   /* gruda no alto do EDITOR (que tem rolagem própria) */
-  top: 0;
-  z-index: 3;                         /* fica por cima dos blocos que passam por baixo */
-  background-color: var(--ed-fundo);  /* fundo opaco: sem ele, os blocos apareceriam através da parte fixa */
-  padding: 12px 18px 4px;
+  flex: none;                         /* a parte fixa tem a altura do que ela tem dentro (não encolhe) */
+  background-color: var(--ed-fundo);
+  padding: 10px 14px 4px;
   border-bottom: 2px solid var(--ink); /* a linha que separa a parte fixa dos blocos */
 }
-.editor-blocos { padding: 8px 18px 16px; display: flex; flex-direction: column; gap: 6px; }
+.editor-blocos {
+  flex: 1;                            /* os blocos ficam com toda a altura que sobra... */
+  min-height: 150px;
+  overflow: auto;                     /* ...e rolam sozinhos */
+  padding: 8px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 
 /* ---------- Blocos que abrem e fecham ----------
    \ <details> é uma etiqueta do HTML que já sabe abrir e fechar: o <summary> é o título clicável.
@@ -796,10 +807,10 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   background-color: var(--papel);
   color: var(--ink);
   border: 2px solid var(--ink);
-  padding: 4px 9px;
-  border-radius: 7px;
+  padding: 2px 7px;
+  border-radius: 6px;
   font-weight: bold;
-  font-size: 0.82rem;                 /* rem = proporcional ao tamanho de letra da página (0.82 x 16px ≈ 13px) */
+  font-size: 0.75rem;                 /* rem = proporcional ao tamanho de letra da página (0.75 x 16px = 12px) */
 }
 .painel-editor button:hover { background-color: var(--papel2); }
 
@@ -823,7 +834,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .campo-nome { width: 130px; }
 
 /* A grade de pixels: cada célula é uma <div>. As linhas de 1px entre elas são o fundo escuro aparecendo pelo "gap". */
-.editor-caixa { overflow: auto; max-height: min(46vh, 460px); margin: 8px 0 4px; }
+.editor-caixa { overflow: auto; max-height: min(40vh, 400px); margin: 8px 0 4px; }
 /* \ A grade tem altura máxima (46% da tela) para a parte fixa não ocupar o editor inteiro: parte grande rola dentro dela.
    \ Era 38%: com a paleta e as ferramentas ao lado da grade (e não mais em cima), sobrou altura. */
 .editor-grade {
@@ -899,19 +910,19 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .editor-ferramentas hr { width: 100%; margin: 2px 0; border: none; border-top: 2px solid var(--ed-borda); }
 .painel-editor .editor-icone {
   /* \ Botão quadrado só com o ícone em pixel art (o mesmo desenho dos botões do topo). Ligado = azul (.ativo). */
-  width: 34px;
-  height: 34px;
-  padding: 6px;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
   display: grid;
   place-items: center;
 }
 .editor-icone svg { width: 100%; height: 100%; fill: currentColor; }
 .painel-editor .paleta-botao {
-  width: 38px;
-  height: 24px;
+  width: 32px;
+  height: 20px;
   border: 2px solid var(--ed-borda);
   border-radius: 4px;
-  font: 12px monospace;
+  font: 11px monospace;
   color: var(--ink2);
   padding: 0;
 }
@@ -960,10 +971,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   /* Desenvolvedor em tela média: o quadro fica preso à esquerda; editor e painel ficam empilhados à direita. */
   .app.dev { grid-template-columns: 84px minmax(280px, 1fr) minmax(0, 1.25fr); }
   .app.dev .palco { position: sticky; grid-row: 1 / span 2; }
-  .app.dev .painel-editor { grid-column: 3; position: static; max-height: none; overflow: visible; }
-  .app.dev .editor-fixo { top: var(--topo); border-radius: 12px 12px 0 0; }
-  /* \ Aqui o editor não tem rolagem própria (overflow: visible): quem rola é a página. Por isso a parte fixa
-     \ gruda logo abaixo do cabeçalho (--topo), e não no alto do editor. */
+  .app.dev .painel-editor { grid-column: 3; position: static; }
+  .app.dev .editor-fixo { border-radius: 12px 12px 0 0; }
+  /* \ Aqui o editor fica empilhado com o painel, sem grudar; continua com a altura da tela e os blocos rolando dentro dele. */
   .app.dev .painel { grid-column: 3; }
   .app.dev .trilho { grid-row: 1 / span 2; }
 }
@@ -1067,7 +1077,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 /* --- Filtro e busca do editor (modo Desenvolvedor) ---
    \ SERVE PARA: Os botões de guia (reaproveitam .aba) e a caixa de busca acima do seletor 'Parte'. */
 .editor-guias { margin-bottom: 8px; gap: 6px; }
-.painel-editor .editor-guias .aba { padding: 4px 10px; border-width: 2px; }   /* guias compactas: a parte fixa precisa caber na tela */
+.painel-editor .editor-guias .aba { padding: 2px 8px; border-width: 2px; font-size: 12px; }   /* guias compactas: a parte fixa precisa caber na tela */
 .editor-busca { font: inherit; padding: 5px 8px; border: 2px solid var(--ink); border-radius: 8px; min-width: 200px; flex: 1; background-color: var(--papel); color: var(--ink); }
 /* \ A busca tem o mesmo visual da busca de itens do painel e ocupa o espaço que sobra na linha. */
 .editor-contagem { font-size: 13px; color: var(--ink2); }
@@ -1095,3 +1105,13 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
    \ SERVE PARA: Numa peça que cobre uma parte do corpo (cobre: 'A'), a célula vazia (0) mostra a cor da silhueta que vai
    \ por baixo, escurecida por uma camada preta de 55%. É só um guia para desenhar os detalhes: o pixel continua sendo 0. */
 .g-cel.silhueta { background-image: linear-gradient(rgba(0, 0, 0, .55), rgba(0, 0, 0, .55)); }
+
+/* --- A chave "Original / Neutro" do editor ---
+   \ SERVE PARA: Os dois botões colados que escolhem qual desenho o editor abre: os originais (partes.js) ou o neutro
+   \ (partes-neutras.js). O aceso fica azul. Função escolherFonteDoEditor no script. */
+.editor-fonte { display: inline-flex; }
+.painel-editor .editor-fonte button { border-radius: 0; }
+.painel-editor .editor-fonte button:first-child { border-radius: 6px 0 0 6px; border-right-width: 1px; }
+.painel-editor .editor-fonte button:last-child { border-radius: 0 6px 6px 0; border-left-width: 1px; }
+.painel-editor .editor-fonte button.ativo { background-color: var(--azul); border-color: var(--azul); color: #ffffff; }
+.painel-editor .editor-fonte button:disabled { opacity: .45; cursor: default; }
