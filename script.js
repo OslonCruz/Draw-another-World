@@ -1534,7 +1534,7 @@ const CATEGORIAS = [
   { id: 'sexo',       nome: 'Gênero',     desc: 'O corpo-base do personagem: masculino ou feminino.', tipo: 'sexo' },
   { id: 'corpo',      nome: 'Corpo',      desc: 'Altura e proporções: tronco, braços e pernas.', grupos: ['peito', 'ombros', 'bracos', 'abdomen', 'quadril', 'pernas', 'pes'], alturaGeral: true },
   { id: 'cabeca',     nome: 'Cabeça',     desc: 'O formato da cabeça, acima e abaixo dos olhos.', grupos: ['testa', 'orelhas', 'bochecha'] },
-  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele do personagem.', tipo: 'cor' },
+  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele e a opacidade do personagem.', tipo: 'cor' },
   { id: 'rosto',      nome: 'Rosto',      desc: 'Olhos, sobrancelhas, nariz, boca e expressões.', grupos: ['olhos', 'sobrancelhas', 'nariz', 'boca'], expressoes: true },
   { id: 'cabelo',     nome: 'Cabelo',     desc: 'Cortes, volumes e franjas.', bloqueado: true },
   { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
@@ -1650,6 +1650,7 @@ const FALAS = {
   unir:      ['Tudo simétrico de novo.', 'Equilíbrio restaurado.', 'Espelhinho!'],
   breve:     ['Isso ainda está sendo desenhado...', 'Calma, em breve!', 'O lápis ainda tá na mão.', 'Volta aqui daqui a pouco!'],
   padrao:    ['De volta ao começo.', 'Tudo zerado!', 'Começar de novo também é bom.', 'Página em branco outra vez.'],
+  opacidade: ['Tô sumindo!', 'Dá pra ver através de mim?', 'Modo discreto.', 'Uuuuh...'],
   sem:       ['Assim fica mais limpo.', 'Sumiu!', 'Cadê? Cadê?', 'Ué, cadê aquilo que tava aqui?', 'Menos uma coisa pra lavar.'],
   vestir:    ['Que tal?', 'Ficou bom em mim!', 'Visual novo!', 'Pronto pra sair!', 'Combina com o meu jeito.',
               'Tá na moda isso?', 'Serviu certinho!'],
@@ -1714,6 +1715,15 @@ const partesOcultas = new Set(partesOpcionais());
   \ Começa com todas as partes opcionais: o personagem novo nasce sem rosto. A parte continua com a forma e a cor dela guardadas:
   \ escolher um formato de novo faz ela voltar como estava.
 */
+
+const opacidadesEscolhidas = {};
+/*
+  \ SERVE PARA: A opacidade escolhida pelo usuário, por dono da cor e por letra, de 0 a 1 (ex.: opacidadesEscolhidas.oculos = { B: 0.5 }).
+  \ Sem entrada = a do código ('alfa' da área; sem 'alfa' = 1, opaca). Igual à cor: no item vale para todas as peças.
+*/
+
+let opacidadeDoPersonagem = 1;
+/* \ SERVE PARA: A opacidade do personagem inteiro, de 0,1 a 1 (cartão "Opacidade" da guia Cor). Aplicada sobre o personagem já montado (veja carimbarPersonagem). */
 
 const itensPorDentro = new Set();
 /*
@@ -2345,7 +2355,7 @@ function desenharTudo() {
     ctxTela.fillRect(-200, -200, 464, 464);
   }                                                        // 'transparente': não pinta fundo (o CSS mostra o xadrez)
 
-  ctxTela.drawImage(canvasMontagem, 0, 0);
+  carimbarPersonagem(ctxTela, { x: 0, y: 0, lado: 64 }, 64);
   if (forcaRealce > 0) {
     ctxTela.globalAlpha = forcaRealce;
     ctxTela.drawImage(canvasRealce, 0, 0);
@@ -2533,7 +2543,22 @@ function definirSexo(id) {
   realcar(null);
 }
 
-let ultimaCorLivre = 0;
+const ultimoArraste = {};
+/* \ SERVE PARA: A hora (em ms) da última mudança de cada controle de arrastar (cor livre, tom livre, opacidades). Veja mudarArrastando. */
+
+function mudarArrastando(controle, tipo, aplicar, arrastando) {
+/*
+  \ SERVE PARA: Mudar algo que o usuário arrasta (seletor de cor, deslizante), sem encher o histórico.
+  \ COMO FUNCIONA: arrastando, o valor muda dezenas de vezes por segundo. Mudanças com menos de 0,4 s de intervalo
+  \ NÃO entram no histórico (senão o Ctrl+Z teria que voltar passo por passo): só aplicam e redesenham.
+  \ A primeira de cada arrastada entra (com mudar). 'controle' separa os controles (cada um tem o seu relógio).
+  \ É usada pela cor livre das áreas, pelo tom livre da pele, pela opacidade das áreas e pela do personagem inteiro.
+*/
+  if (arrastando && Date.now() - (ultimoArraste[controle] || 0) < 400) { aplicar(); atualizarTela(); desenharTudo(); }
+  else mudar(tipo, 0, aplicar);
+  ultimoArraste[controle] = Date.now();
+}
+
 function guardarCor(nome, letra, cor) {
 /*
   \ SERVE PARA: Gravar a cor de uma área. Escolher a cor padrão do código apaga a escolha (só guarda o que é diferente do código).
@@ -2554,14 +2579,34 @@ function esquecerCor(dono, letra) {
 function definirCor(nomes, letra, cor, veioDoSeletorLivre) {
 /*
   \ SERVE PARA: Escolher a cor de uma área (letra) em uma ou mais partes (o grupo unido ou um lado só). cor = null volta ao padrão do código.
-  \ Arrastando o seletor livre a cor muda dezenas de vezes por segundo: mudanças com menos de 0,4 s de intervalo não entram no histórico.
+  \ Arrastando o seletor livre, quem cuida do histórico é mudarArrastando.
 */
   const igual = nome => (cor || PARTES[nome].cores[letra].padrao).toLowerCase() === corDaArea(nome, letra).toLowerCase();
   if (nomes.every(igual)) return;
-  const aplicar = () => nomes.forEach(nome => guardarCor(nome, letra, cor));
-  if (veioDoSeletorLivre && Date.now() - ultimaCorLivre < 400) { aplicar(); atualizarTela(); desenharTudo(); }
-  else { ultimaCorLivre = Date.now(); mudar('cor', 0, aplicar); }
+  mudarArrastando('cor', 'cor', () => nomes.forEach(nome => guardarCor(nome, letra, cor)), veioDoSeletorLivre);
   if (editorAberto()) renderizarGrade();
+}
+
+function definirOpacidade(nomes, letra, opacidade, arrastando) {
+/*
+  \ SERVE PARA: Escolher a opacidade de uma área (letra): 1 = opaca, 0,5 = metade transparente, 0 = invisível.
+  \ Vale para o dono da cor (o item inteiro, ou a parte), como a cor. A opacidade igual à do código apaga a escolha.
+*/
+  const alvo = Math.max(0, Math.min(1, Math.round(opacidade * 100) / 100));
+  if (nomes.every(nome => alfaDaArea(nome, letra) === alvo)) return;
+  mudarArrastando('opacidade', 'cor', () => nomes.forEach(nome => {
+    const dono = donoDaCor(nome), doCodigo = PARTES[nome].cores[letra].alfa !== undefined ? PARTES[nome].cores[letra].alfa : 1;
+    if (alvo === doCodigo) { if (opacidadesEscolhidas[dono]) { delete opacidadesEscolhidas[dono][letra]; if (!Object.keys(opacidadesEscolhidas[dono]).length) delete opacidadesEscolhidas[dono]; } }
+    else (opacidadesEscolhidas[dono] = opacidadesEscolhidas[dono] || {})[letra] = alvo;
+  }), arrastando);
+  if (editorAberto()) renderizarGrade();
+}
+
+function definirOpacidadeDoPersonagem(opacidade, arrastando) {
+/* \ SERVE PARA: A opacidade do personagem INTEIRO (de 0,1 a 1; 1 = normal). É aplicada uma vez só, sobre o personagem já montado. */
+  const alvo = Math.max(0.1, Math.min(1, Math.round(opacidade * 100) / 100));
+  if (alvo === opacidadeDoPersonagem) return;
+  mudarArrastando('personagem', 'opacidade', () => { opacidadeDoPersonagem = alvo; }, arrastando);
 }
 
 function definirExpressao(expressao) {
@@ -2669,12 +2714,14 @@ function surpreender() {
 function recomecar() {
 /*
   \ SERVE PARA: O botão 'Recomeçar': volta a um personagem novo. Todas as formas e comprimentos em 0, todos os lados unidos,
-  \ SEM as partes opcionais (sem rosto), sem roupas, no molde cinza e com as cores das partes e dos itens no padrão do código.
+  \ SEM as partes opcionais (sem rosto), sem roupas, no molde cinza, com as cores e opacidades no padrão do código e o personagem opaco.
   \ Só o Gênero (Ele/Ela) fica como está: é a base escolhida, não um ajuste. Dá para desfazer (botão Desfazer).
 */
   mudar('padrao', 0, () => {
     itensVestidos.clear();
     itensPorDentro.clear();
+    Object.keys(opacidadesEscolhidas).forEach(dono => { delete opacidadesEscolhidas[dono]; });
+    opacidadeDoPersonagem = 1;
     Object.keys(coresDasPartes).forEach(dono => { delete coresDasPartes[dono]; });
     aplicarTom('cinza');
     partesOcultas.clear();
@@ -2690,7 +2737,7 @@ function recomecar() {
 
 function estadoEmTexto() {
 /* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
-  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] });
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] });
 }
 
 function carregarEstadoDeTexto(texto) {
@@ -2700,7 +2747,8 @@ function carregarEstadoDeTexto(texto) {
   \   1. Lê o texto. Aceita também fotos da versão anterior (com os nomes antigos 'niveis', 'alturaInd' e 'separado').
   \   2. Copia as formas (só de partes que existem, dentro dos níveis desenhados).
   \   3. Troca os comprimentos e os lados separados pelos da foto e copia o comprimento para os seguidores.
-  \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores das partes e dos itens (sem 'cores' = tudo no padrão) e o tom de pele.
+  \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores e as opacidades das partes e dos itens
+  \      (sem elas = tudo no padrão), a opacidade do personagem inteiro (sem ela = 1, normal) e o tom de pele.
   \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
   \   5. Veste os itens da foto (só os que ainda existem em ITENS e servem no gênero; fotos antigas, sem 'itens', ficam sem roupa)
   \      e lembra quais roupas de cima estão por dentro.
@@ -2721,6 +2769,15 @@ function carregarEstadoDeTexto(texto) {
     const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;   // uma parte do corpo ou um item
     Object.keys(areas || {}).forEach(letra => { if (ehCorLivre((foto.cores[dono] || {})[letra])) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = foto.cores[dono][letra]; });
   });
+  Object.keys(opacidadesEscolhidas).forEach(dono => { delete opacidadesEscolhidas[dono]; });
+  Object.keys(foto.opacidades || {}).forEach(dono => {
+    const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;
+    Object.keys(areas || {}).forEach(letra => {
+      const valor = (foto.opacidades[dono] || {})[letra];
+      if (typeof valor === 'number' && valor >= 0 && valor <= 1) (opacidadesEscolhidas[dono] = opacidadesEscolhidas[dono] || {})[letra] = valor;
+    });
+  });
+  opacidadeDoPersonagem = (typeof foto.opacidade === 'number' && foto.opacidade >= 0.1 && foto.opacidade <= 1) ? foto.opacidade : 1;
   aplicarTom(foto.tom || 'cinza');
   itensVestidos.clear();
   (foto.itens || []).forEach(idItem => { if (ITENS[idItem] && generoPermite(idItem)) itensVestidos.add(idItem); });
@@ -2874,15 +2931,24 @@ function paletaDaParte(nome, letra) {
 
 function corDoPixel(nome, pixel) {
 /*
-  \ SERVE PARA: A cor de um pixel como '4' (pele) ou 'A4' (tom 4 da área A) da parte: '#rrggbb' ou, se a área tem 'alfa' menor que 1, 'rgba(...)'.
+  \ SERVE PARA: A cor de um pixel como '4' (pele) ou 'A4' (tom 4 da área A) da parte: '#rrggbb' ou, se a área não é opaca, 'rgba(...)'.
   \ A transparência é da ÁREA (todos os tons da letra): é assim que a lente do óculos fica translúcida e o resto do óculos não.
+  \ A pele (pixel sem letra) é sempre opaca: o personagem inteiro transparente é feito em outro lugar (carimbarPersonagem).
 */
   const letra = pixel.length > 1 ? pixel[0] : '';
   const cor = paletaDaParte(nome, letra)[Number(pixel.slice(-1))];
-  const area = letra && PARTES[nome].cores && PARTES[nome].cores[letra];
-  if (!area || area.alfa === undefined || area.alfa >= 1) return cor;
+  const alfa = letra ? alfaDaArea(nome, letra) : 1;
+  if (alfa >= 1) return cor;
   const n = parseInt(cor.slice(1), 16);
-  return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + Math.max(0, area.alfa) + ')';
+  return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + Math.max(0, alfa) + ')';
+}
+
+function alfaDaArea(nome, letra) {
+/* \ SERVE PARA: A opacidade de uma área (0 a 1): a escolhida pelo usuário (opacidadesEscolhidas) ou a do código ('alfa'; sem ele = 1). */
+  const escolhida = (opacidadesEscolhidas[donoDaCor(nome)] || {})[letra];
+  if (escolhida !== undefined) return escolhida;
+  const area = PARTES[nome].cores && PARTES[nome].cores[letra];
+  return area && area.alfa !== undefined ? area.alfa : 1;
 }
 
 function aplicarTom(id) {
@@ -2901,20 +2967,12 @@ function aplicarTom(id) {
   }
 }
 
-let ultimoTomLivre = 0;
 function escolherTom(id, veioDoTomLivre) {
 /*
-  \ SERVE PARA: Escolher um tom pelo painel.
-  \ COMO FUNCIONA: arrastando o seletor de cor livre, a cor muda dezenas de vezes por segundo; nesse caso as mudanças
-  \ com menos de 0,4 s de intervalo NÃO entram no histórico (senão o Ctrl+Z teria que voltar cor por cor).
+  \ SERVE PARA: Escolher um tom pelo painel. Arrastando o seletor de cor livre, quem cuida do histórico é mudarArrastando.
 */
   if (id === tomAtual) return;
-  if (veioDoTomLivre && Date.now() - ultimoTomLivre < 400) {
-    aplicarTom(id); atualizarTela(); desenharTudo();
-    return;
-  }
-  ultimoTomLivre = Date.now();
-  mudar('cor', 0, () => aplicarTom(id));
+  mudarArrastando('tom', 'cor', () => aplicarTom(id), veioDoTomLivre);
 }
 
 
@@ -3173,6 +3231,7 @@ function criarCartao(config) {
 
   const primeiraFileira = config.montarConteudo(conteudo);
   if (primeiraFileira && primeiraFileira.fileira) primeiraFileira.fileira.miniaturaDoTitulo = miniatura;
+  else miniatura.hidden = true;   // cartão sem fileira de miniaturas (ex.: Opacidade): sem foto no título, para não ficar um quadrado vazio
 
   const mostrarAbertoOuFechado = () => {
     const aberto = cartoesAbertos.has(config.id);
@@ -3221,7 +3280,8 @@ function criarLinhaDeCor(rotulo, nomes, letra) {
   const padrao = criarElemento('button', { type: 'button', className: 'bt bt-pequeno', textContent: 'Padrão', title: 'Volta à cor padrão do código', onclick: () => definirCor(nomes, letra, null) });
   const linha = criarElemento('div', { className: 'cor-linha' }, [
     criarElemento('span', { className: 'seletor-nome', textContent: rotulo }),
-    criarElemento('div', { className: 'amostras' }, amostras.concat([livre, padrao]))
+    criarElemento('div', { className: 'amostras' }, amostras.concat([livre, padrao])),
+    criarControleDeOpacidade(nomes, letra)
   ]);
   atualizadoresDoPainel.push(() => {
     const atual = corDaArea(nomes[0], letra).toLowerCase();
@@ -3230,6 +3290,49 @@ function criarLinhaDeCor(rotulo, nomes, letra) {
     padrao.disabled = nomes.every(nome => !(coresDasPartes[donoDaCor(nome)] && coresDasPartes[donoDaCor(nome)][letra]));
   });
   return linha;
+}
+
+function criarDeslizanteDeOpacidade(rotulo, minimo, lerValor, aoMudar) {
+/*
+  \ SERVE PARA: Um deslizante de opacidade (de 'minimo' a 100%, de 5 em 5), com o número ao lado. É o mesmo para as
+  \ áreas de cor (criarControleDeOpacidade) e para o personagem inteiro (criarCartaoOpacidade).
+  \ RECEBE: o texto da esquerda, o mínimo (%), lerValor() = a opacidade de agora (0 a 1) e aoMudar(valor 0 a 1).
+  \ O deslizante se põe no valor de agora a cada atualização do painel (também depois do Desfazer).
+*/
+  const deslizante = criarElemento('input', { type: 'range', className: 'opacidade-deslizante', min: minimo, max: 100, step: 5, ariaLabel: rotulo });
+  const numero = criarElemento('span', { className: 'opacidade-numero' });
+  deslizante.oninput = () => { numero.textContent = deslizante.value + '%'; aoMudar(Number(deslizante.value) / 100); };
+  atualizadoresDoPainel.push(() => {
+    deslizante.value = Math.round(lerValor() * 100);
+    numero.textContent = deslizante.value + '%';
+  });
+  return criarElemento('div', { className: 'opacidade-linha' }, [criarElemento('span', { className: 'opacidade-rotulo', textContent: rotulo }), deslizante, numero]);
+}
+
+function criarControleDeOpacidade(nomes, letra) {
+/*
+  \ SERVE PARA: A linha "Opacidade" debaixo de cada linha de cor (roupas, acessórios, olhos, sobrancelhas, boca...), de 0 a 100%.
+  \ Vale para o item inteiro (todas as peças), como a cor. A escolha fica salva no personagem e entra no Desfazer.
+*/
+  return criarDeslizanteDeOpacidade('Opacidade', 0, () => alfaDaArea(nomes[0], letra), valor => definirOpacidade(nomes, letra, valor, true));
+}
+
+function criarCartaoOpacidade() {
+/*
+  \ SERVE PARA: O cartão "Opacidade" da guia Cor: deixa o personagem INTEIRO transparente (de 10 a 100%), no quadro e no PNG.
+  \ A transparência é aplicada uma vez só, sobre o personagem já montado (carimbarPersonagem): não aparecem emendas entre as partes.
+*/
+  return criarCartao({
+    id: 'opacidade',
+    titulo: 'Opacidade',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      caixa.append(criarDeslizanteDeOpacidade('Personagem', 10, () => opacidadeDoPersonagem, valor => definirOpacidadeDoPersonagem(valor, true)),
+        criarElemento('p', { className: 'dica', textContent: 'Deixa o personagem inteiro transparente, de uma vez. O PNG exportado sai igual.' }));
+      return null;
+    },
+    resumo: () => Math.round(opacidadeDoPersonagem * 100) + '%'
+  });
 }
 
 function criarCartaoExpressoes() {
@@ -3460,9 +3563,7 @@ function painelSexo() {
 
 const buscasDeItens = {};
 /*
-  \ SERVE PARA: O filtro de cada guia de itens, enquanto a página está aberta: buscasDeItens.roupas = { texto, etiquetas }.
-  \   texto     : o que está escrito na caixa de busca.
-  \   etiquetas : as etiquetas ligadas nos botões de filtro (um Set). O item precisa ter TODAS elas.
+  \ SERVE PARA: O que está escrito na caixa de busca de cada guia de itens, enquanto a página está aberta: buscasDeItens.roupas = 'jeans'.
   \ Fica guardado por guia: trocar de guia e voltar mantém a busca.
 */
 
@@ -3475,17 +3576,15 @@ function textoParaBusca(texto) {
   return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-function itemPassaNoFiltro(idItem, filtro) {
+function itemPassaNaBusca(idItem, busca) {
 /*
-  \ SERVE PARA: Saber se um item aparece com o filtro de agora.
-  \ REGRAS: cada palavra digitada precisa aparecer no nome ou nas etiquetas do item (sem ligar para maiúsculas e acentos),
-  \ e o item precisa ter todas as etiquetas ligadas nos botões de filtro. Busca vazia e nenhum filtro = todos aparecem.
+  \ SERVE PARA: Saber se um item aparece com a busca de agora.
+  \ REGRA: cada palavra digitada precisa aparecer no nome ou nas etiquetas do item (sem ligar para maiúsculas e acentos).
+  \ As etiquetas não aparecem como botões: elas são as palavras extras que a busca conhece. Busca vazia = todos aparecem.
 */
   const item = ITENS[idItem];
-  const etiquetas = item.etiquetas || [];
-  const texto = textoParaBusca([item.nome].concat(etiquetas).join(' '));
-  const palavras = textoParaBusca(filtro.texto).split(/\s+/).filter(Boolean);
-  return palavras.every(palavra => texto.includes(palavra)) && [...filtro.etiquetas].every(etiqueta => etiquetas.includes(etiqueta));
+  const texto = textoParaBusca([item.nome].concat(item.etiquetas || []).join(' '));
+  return textoParaBusca(busca).split(/\s+/).filter(Boolean).every(palavra => texto.includes(palavra));
 }
 
 function criarCartaoItem(idItem) {
@@ -3536,53 +3635,37 @@ function criarCartaoItem(idItem) {
 
 function painelItens(categoria) {
 /*
-  \ SERVE PARA: As guias Roupas e Acessórios: a busca, os filtros por etiqueta e um cartão para cada item da guia.
+  \ SERVE PARA: As guias Roupas e Acessórios: a caixa de busca e um cartão para cada item da guia.
   \ ETAPAS:
   \   1. Pega os itens de ITENS com 'guia' igual a esta categoria e que servem no gênero de agora (generoPermite),
-  \      e o filtro guardado dela (buscasDeItens).
-  \   2. Monta a caixa de busca e um botão para cada etiqueta que aparece nos itens da guia (em ordem alfabética).
-  \   3. Monta TODOS os cartões de uma vez; o filtro só esconde os que não passam (assim a busca não fecha o que você abriu
+  \      e a busca guardada dela (buscasDeItens).
+  \   2. Monta TODOS os cartões de uma vez; a busca só esconde os que não passam (assim ela não fecha o que você abriu
   \      e o cursor não sai da caixa enquanto você digita).
-  \   4. Mostra um aviso quando a guia não tem itens ou quando nada passa no filtro.
+  \   3. Mostra um aviso quando a guia não tem itens ou quando nada passa na busca.
   \ DEVOLVE: os pedaços do painel, prontos para pôr na caixa.
 */
-  const filtro = buscasDeItens[categoria.id] || (buscasDeItens[categoria.id] = { texto: '', etiquetas: new Set() });
   const ids = Object.keys(ITENS).filter(idItem => ITENS[idItem].guia === categoria.id && generoPermite(idItem));   // só o que serve no gênero de agora
-  const todasEtiquetas = [...new Set(ids.flatMap(idItem => ITENS[idItem].etiquetas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-
-  const busca = criarElemento('input', { type: 'search', className: 'busca-itens', value: filtro.texto,
-    placeholder: 'Buscar em ' + categoria.nome.toLowerCase() + '…', ariaLabel: 'Buscar em ' + categoria.nome });
-  const botoesEtiqueta = todasEtiquetas.map(etiqueta => {
-    const botao = criarElemento('button', { type: 'button', className: 'filtro-etiqueta', textContent: etiqueta, title: 'Mostrar só os itens com a etiqueta "' + etiqueta + '"' });
-    botao.onclick = () => {
-      if (filtro.etiquetas.has(etiqueta)) filtro.etiquetas.delete(etiqueta); else filtro.etiquetas.add(etiqueta);
-      aplicarFiltro();
-    };
-    return botao;
-  });
+  const busca = criarElemento('input', { type: 'search', className: 'busca-itens', value: buscasDeItens[categoria.id] || '',
+    placeholder: 'Buscar em ' + categoria.nome.toLowerCase() + '… (ex.: calça, jeans, verão)', ariaLabel: 'Buscar em ' + categoria.nome });
   const cartoes = ids.map(idItem => ({ id: idItem, cartao: criarCartaoItem(idItem) }));
   const aviso = criarElemento('p', { className: 'aviso-itens' });
 
-  const aplicarFiltro = () => {
+  const aplicarBusca = () => {
     let visiveis = 0;
     cartoes.forEach(({ id, cartao }) => {
-      const aparece = itemPassaNoFiltro(id, filtro);
+      const aparece = itemPassaNaBusca(id, busca.value);
       cartao.hidden = !aparece;
       if (aparece) visiveis++;
     });
-    botoesEtiqueta.forEach(botao => botao.setAttribute('aria-pressed', filtro.etiquetas.has(botao.textContent) ? 'true' : 'false'));
     aviso.textContent = !ids.length ? 'Ainda não há itens em ' + categoria.nome.toLowerCase() + '. Eles chegam em breve!'
       : visiveis ? '' : 'Nenhum item com essa busca.';
     aviso.hidden = !aviso.textContent;
   };
-  busca.oninput = () => { filtro.texto = busca.value; aplicarFiltro(); };
-
-  const caixaBusca = criarElemento('div', { className: 'busca-itens-caixa' }, [busca]);
-  if (botoesEtiqueta.length) caixaBusca.append(criarElemento('div', { className: 'filtros-etiquetas', role: 'group', ariaLabel: 'Filtrar por etiqueta' }, botoesEtiqueta));
-  aplicarFiltro();
+  busca.oninput = () => { buscasDeItens[categoria.id] = busca.value; aplicarBusca(); };
+  aplicarBusca();
 
   const pedacos = document.createDocumentFragment();
-  pedacos.append(caixaBusca, ...cartoes.map(c => c.cartao), aviso,
+  pedacos.append(busca, ...cartoes.map(c => c.cartao), aviso,
     criarElemento('p', { className: 'painel-rodape', textContent: 'Dica: vestir um item só tira outro da mesma camada que cobre o mesmo lugar (uma calça tira a outra; a camiseta por baixo fica). A cor muda a peça inteira.' }));
   return pedacos;
 }
@@ -3658,7 +3741,7 @@ function renderizarPainel() {
   fileirasDeMiniaturas = [];
 
   if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
-  else if (categoria.tipo === 'cor') caixa.append(painelCor());
+  else if (categoria.tipo === 'cor') caixa.append(painelCor(), criarCartaoOpacidade());
   else if (categoria.tipo === 'sexo') caixa.append(painelSexo());
   else if (categoria.tipo === 'itens') caixa.append(painelItens(categoria));
   else {
@@ -4034,6 +4117,20 @@ const ENQUADRAMENTOS = [
 */
 let enquadramentoAtual = 'corpo';
 
+function carimbarPersonagem(pincel, janela, tamanho) {
+/*
+  \ SERVE PARA: Copiar o personagem montado (a folha 64x64) para outro desenho: o quadro da tela ou o PNG exportado.
+  \ É AQUI que a opacidade do personagem inteiro entra: ele é copiado, já montado, com essa opacidade, UMA vez só.
+  \ Assim não aparecem as emendas entre as partes (o que aconteceria deixando cada parte transparente).
+  \ RECEBE: o pincel do desenho de destino, a janela da folha que entra ({ x, y, lado }) e o tamanho em que ela é pintada
+  \ (a partir do canto 0,0).
+*/
+  pincel.save();
+  pincel.globalAlpha = opacidadeDoPersonagem;
+  pincel.drawImage(canvasMontagem, janela.x, janela.y, janela.lado, janela.lado, 0, 0, tamanho, tamanho);
+  pincel.restore();
+}
+
 function janelaDoEnquadramento(enquadramento) {
 /*
   \ SERVE PARA: O quadrado do desenho que entra na imagem: { x, y, lado }.
@@ -4056,7 +4153,7 @@ function imagensDoEnquadramento(enquadramento) {
     folha.width = folha.height = tamanho;
     const pincel = folha.getContext('2d');
     pincel.imageSmoothingEnabled = false;
-    pincel.drawImage(canvasMontagem, janela.x, janela.y, janela.lado, janela.lado, 0, 0, tamanho, tamanho);
+    carimbarPersonagem(pincel, janela, tamanho);
     return folha.toDataURL('image/png');
   };
   return { nativa: fazer(janela.lado), grande: fazer(janela.lado * enquadramento.ampliar) };
@@ -4687,6 +4784,7 @@ function editarCorDeOrigem(letra, hex, alfa) {
   else parte.cores[letra].padrao = hex;
   if (alfa !== undefined) { if (alfa >= 1) delete parte.cores[letra].alfa; else parte.cores[letra].alfa = alfa; }   // 100% = opaca = sem o campo
   esquecerCor(donoDaCor(nome), letra);
+  if (alfa !== undefined && opacidadesEscolhidas[donoDaCor(nome)]) delete opacidadesEscolhidas[donoDaCor(nome)][letra];   // senão a opacidade nova não apareceria
   editor.coresDeOrigem[letra].parentElement.classList.remove('sem-area');
   marcarFerramentas();
   renderizarGrade();

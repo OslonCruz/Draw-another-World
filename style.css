@@ -648,10 +648,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .roteiro small { color: var(--ink2); font-size: 13px; }
 .painel-rodape { padding: 12px 0 14px; font-size: 14px; color: var(--ink2); }
 
-/* ---------- Roupas e Acessórios: busca, filtros por etiqueta e etiquetas do item ----------
-   \ SERVE PARA: O alto das guias de itens (função painelItens) e as etiquetas dentro de cada cartão de item.
+/* ---------- Roupas e Acessórios: a busca e as etiquetas do item ----------
+   \ SERVE PARA: A caixa de busca das guias de itens (função painelItens) e as etiquetas dentro de cada cartão de item.
    \ Segue o visual claro do painel (não o escuro da oficina do editor) e troca sozinho no modo noturno (cores em var). */
-.busca-itens-caixa { display: flex; flex-direction: column; gap: 8px; }
 .busca-itens {
   /* \ A caixa de busca ocupa a linha toda. O contorno grosso é o mesmo dos botões e cartões. */
   font: inherit;
@@ -662,22 +661,6 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   border: 2px solid var(--ink);
   border-radius: 10px;
 }
-.filtros-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
-/* \ flex-wrap: wrap = quando os botões não cabem numa linha, descem para a de baixo. */
-.filtro-etiqueta {
-  /* \ Um botão de filtro: desligado é só o contorno; ligado (aria-pressed="true") fica verde, como as abas. */
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  padding: 4px 10px;
-  color: var(--ink);
-  background: var(--papel);
-  border: 2px solid var(--linha);
-  border-radius: 999px;               /* 999px = cantos totalmente redondos (formato de pílula) */
-  cursor: pointer;
-}
-.filtro-etiqueta:hover { border-color: var(--ink); }
-.filtro-etiqueta[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #13240c; }
 .etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 .etiqueta {
   /* \ As etiquetas DENTRO do cartão do item: só para ler (não são botões), por isso mais discretas. */
@@ -688,6 +671,13 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   border-radius: 999px;
 }
 .etiqueta-camada { color: var(--ink); background: var(--verde-fundo); }   /* a camada vem primeiro e em verde claro: não é etiqueta de busca */
+/* ---------- Opacidade (das áreas de cor e do personagem inteiro) ----------
+   \ SERVE PARA: A linha "Opacidade" debaixo de cada linha de cor e no cartão "Opacidade" da guia Cor (criarDeslizanteDeOpacidade). O deslizante ocupa o que sobra da linha; o número fica com largura fixa para não pular. */
+.opacidade-linha { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.opacidade-rotulo { font-size: 14px; color: var(--ink2); min-width: 72px; }
+.opacidade-deslizante { flex: 1; min-width: 120px; accent-color: var(--azul); }   /* accent-color = a cor da bolinha e da trilha */
+.opacidade-numero { font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; font-weight: 700; }
+
 .aviso-itens { margin: 4px 0; font-size: 14px; color: var(--ink2); }
 
 
