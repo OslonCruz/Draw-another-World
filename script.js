@@ -24,6 +24,9 @@
   \   altura geral : põe o mesmo comprimento em todas as partes do CORPO de uma vez.
   \   grupo        : o que vira um cartão no painel (ex.: Braços = bracoEsq + bracoDir).
   \   plano 64x64  : o "papel quadriculado" do personagem: x de 0 a 63 (esquerda para direita), y de 0 a 63 (cima para baixo).
+  \   item         : uma roupa ou um acessório do catálogo ITENS (arquivo itens.js). Vestido ou não.
+  \   peça         : o pedaço do item que veste UMA parte do corpo (a calça tem 3: quadril e as duas pernas).
+  \                  Dentro de PARTES ela se chama 'item.parte' (ex.: 'calcaJeansEdu.quadril') e anda junto com a parte que veste.
 */
 
 
@@ -1453,6 +1456,14 @@ const PARTES = {
   }
 };
 
+Object.keys(ITENS).forEach(registrarPecasDoItem);
+/*
+  \ SERVE PARA: Pôr as PEÇAS dos itens (roupas e acessórios, do arquivo itens.js) dentro de PARTES, com o nome 'item.parte'
+  \ (ex.: 'calcaJeansEdu.quadril'). Assim o motor de desenho, as cores por letra e o editor tratam a peça como
+  \ qualquer outra parte, sem precisar de um segundo mecanismo. O desenho das partes do corpo continua intocado.
+  \ Veja registrarPecasDoItem (ETAPA 4) para saber o que cada peça ganha.
+*/
+
 const PARTES_ORIGINAIS = JSON.parse(JSON.stringify(PARTES));
 /*
   \ SERVE PARA: Uma cópia intacta das PARTES, feita antes de qualquer edição.
@@ -1486,10 +1497,10 @@ const GRUPOS = [
   { id: 'bracos',   rotulo: 'Braços',    partes: ['bracoEsq', 'bracoDir'], rotulosPartes: ['Braço esq.', 'Braço dir.'] },
   { id: 'pernas',   rotulo: 'Pernas',    partes: ['pernaEsq', 'pernaDir'], rotulosPartes: ['Perna esq.', 'Perna dir.'] },
   { id: 'pes',      rotulo: 'Pés',       partes: ['peEsq', 'peDir'],       rotulosPartes: ['Pé esq.', 'Pé dir.'] },
-  { id: 'olhos',    rotulo: 'Olhos',     partes: ['olhoEsq', 'olhoDir'],   rotulosPartes: ['Olho esq.', 'Olho dir.'] },
-  { id: 'sobrancelhas', rotulo: 'Sobrancelhas', partes: ['sobrancelhaEsq', 'sobrancelhaDir'], rotulosPartes: ['Sobrancelha esq.', 'Sobrancelha dir.'] },
-  { id: 'nariz',    rotulo: 'Nariz',     partes: ['nariz'] },
-  { id: 'boca',     rotulo: 'Boca',      partes: ['boca'] }
+  { id: 'olhos',    rotulo: 'Olhos',     partes: ['olhoEsq', 'olhoDir'],   rotulosPartes: ['Olho esq.', 'Olho dir.'], opcional: true },
+  { id: 'sobrancelhas', rotulo: 'Sobrancelhas', partes: ['sobrancelhaEsq', 'sobrancelhaDir'], rotulosPartes: ['Sobrancelha esq.', 'Sobrancelha dir.'], opcional: true },
+  { id: 'nariz',    rotulo: 'Nariz',     partes: ['nariz'], opcional: true },
+  { id: 'boca',     rotulo: 'Boca',      partes: ['boca'],  opcional: true }
 ];
 /*
   \ SERVE PARA: Cada grupo vira UM cartão no painel. Todos os cartões são feitos pela mesma função (criarCartaoGrupo),
@@ -1498,6 +1509,8 @@ const GRUPOS = [
   \   rotulo        : título do cartão.
   \   partes        : nomes das partes (as mesmas chaves de PARTES).
   \   rotulosPartes : (grupos com 2 partes) o nome de cada lado quando o interruptor 'Separar' está ligado.
+  \   opcional      : o grupo pode ficar SEM a parte: as fileiras de formato ganham a opção 'Sem' antes dos níveis.
+  \                   Um personagem novo começa SEM as partes opcionais (o rosto começa vazio). Veja partesOcultas.
   \ O cartão descobre sozinho o que mostrar, olhando as PARTES:
   \   - fileira 'Formato'     : se alguma parte tem mais de um nível desenhado.
   \   - fileira 'Comprimento' : se as partes têm 'elasticas' (e não copiam o comprimento de outra, como os ombros).
@@ -1507,7 +1520,7 @@ const GRUPOS = [
 */
 
 const SEXOS = [
-  { id: 'masculino', rotulo: 'Masculino', curto: 'Ele', icone: ['00011110', '00000110', '00001010', '00110000', '01001000', '01001000', '00110000', '00000000'] },
+  { id: 'masculino', rotulo: 'Masculino', curto: 'Ele', icone: ['00011110', '00000110', '00001010', '00010000', '01111000', '10000100', '10000100', '01111000'] },   // o mesmo círculo 6x4 do feminino
   { id: 'feminino',  rotulo: 'Feminino',  curto: 'Ela', icone: ['00111100', '01000010', '01000010', '00111100', '00011000', '01111110', '00011000', '00011000'] }
 ];
 /*
@@ -1521,12 +1534,12 @@ const CATEGORIAS = [
   { id: 'sexo',       nome: 'Gênero',     desc: 'O corpo-base do personagem: masculino ou feminino.', tipo: 'sexo' },
   { id: 'corpo',      nome: 'Corpo',      desc: 'Altura e proporções: tronco, braços e pernas.', grupos: ['peito', 'ombros', 'bracos', 'abdomen', 'quadril', 'pernas', 'pes'], alturaGeral: true },
   { id: 'cabeca',     nome: 'Cabeça',     desc: 'O formato da cabeça, acima e abaixo dos olhos.', grupos: ['testa', 'orelhas', 'bochecha'] },
-  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele do personagem.', tipo: 'cor', selo: 'prévia' },
+  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele do personagem.', tipo: 'cor' },
   { id: 'rosto',      nome: 'Rosto',      desc: 'Olhos, sobrancelhas, nariz, boca e expressões.', grupos: ['olhos', 'sobrancelhas', 'nariz', 'boca'], expressoes: true },
   { id: 'cabelo',     nome: 'Cabelo',     desc: 'Cortes, volumes e franjas.', bloqueado: true },
   { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
-  { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', bloqueado: true, busca: true },
-  { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', bloqueado: true, busca: true },
+  { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', tipo: 'itens', busca: true },
+  { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', tipo: 'itens', busca: true },
   { id: 'cenario',    nome: 'Cenário',    desc: 'Fundos e ambientes para a cena do personagem.', bloqueado: true },
   { id: 'animacoes',  nome: 'Animações',  desc: 'Andar, acenar e, quem sabe, um Hadouken.', bloqueado: true }
 ];
@@ -1534,16 +1547,18 @@ const CATEGORIAS = [
   \ SERVE PARA: Os botões do trilho da esquerda.
   \   grupos      : quais GRUPOS aparecem na categoria, nesta ordem.
   \   alturaGeral : true = o cartão 'Altura' aparece primeiro (só no Corpo).
-  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino.
+  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino;
+  \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, um cartão por item.
   \   expressoes   : a guia ganha o cartão 'Expressões' (receitas prontas de EXPRESSOES) antes dos grupos.
-  \   busca        : (roupas e acessórios) a guia vai ter uma caixa de busca no painel, por causa da quantidade de itens.
+  \   busca        : (roupas e acessórios) a guia tem a caixa de busca e os filtros por etiqueta, por causa da quantidade de itens.
+  \                  É também a lista de guias que o editor oferece ao criar um item novo.
   \   bloqueado   : ainda não existe (mostra um esboço e o roteiro). Para liberar, tire o 'bloqueado' e dê os grupos.
   \   selo        : etiqueta pequena no botão (ex.: 'prévia').
 */
 
 const ROTEIRO = [
   ['sexo', 'agora'], ['corpo', 'feito'], ['cabeca', 'feito'], ['cor', 'agora'], ['rosto', 'agora'], ['cabelo', 'depois'],
-  ['barba', 'depois'], ['roupas', 'depois'], ['acessorios', 'depois'], ['cenario', 'depois'], ['animacoes', 'depois']
+  ['barba', 'depois'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'depois'], ['animacoes', 'depois']
 ];
 /* \ SERVE PARA: A ordem das etapas do projeto (feito / agora / depois), mostrada nas categorias bloqueadas. */
 
@@ -1578,43 +1593,69 @@ const ICONES_BOTOES = {
   recomecar:['000000000', '100010001', '100110011', '101110111', '111111111', '101110111', '100110011', '100010001', '000000000'],
   aleatorio:['111111111', '100000001', '101000101', '100000001', '100010001', '100000001', '101000101', '100000001', '111111111'],
   exportar: ['000010000', '000010000', '000010000', '001111100', '000111000', '000010000', '100000001', '100000001', '111111111'],
-  dev:      ['000000000', '000000000', '001000100', '010000010', '100000001', '010000010', '001000100', '000000000', '000000000']
+  dev:      ['000000000', '000000000', '001000100', '010000010', '100000001', '010000010', '001000100', '000000000', '000000000'],
+  // as ferramentas do editor (coluna da direita da grade, modo Desenvolvedor)
+  pincel:   ['000000110', '000001111', '000011110', '000111100', '001111000', '011110000', '011100000', '110000000', '100000000'],
+  selecao:  ['111010111', '100000001', '100000001', '000000000', '100000001', '000000000', '100000001', '100000001', '111010111'],
+  ancora:   ['000111000', '000101000', '000111000', '000010000', '011111110', '000010000', '100010001', '010010010', '001111100'],
+  elastica: ['000010000', '000111000', '001111100', '000010000', '111111111', '000010000', '001111100', '000111000', '000010000'],
+  olho:     ['000000000', '000111000', '011000110', '100111001', '101111101', '100111001', '011000110', '000111000', '000000000'],
+  alvo:     ['001111100', '010000010', '100111001', '101000101', '101010101', '101000101', '100111001', '010000010', '001111100']
 };
 ICONES_BOTOES.refazer = ICONES_BOTOES.desfazer.map(linha => linha.split('').reverse().join(''));
 /* \ O refazer é o desfazer espelhado: cada linha de texto é lida de trás para frente. */
 
 const TONS_PELE = [
 /*
-  \ SERVE PARA: Os 5 tons de pele, do mais claro ao mais escuro. Cada tom troca as cores 2 a 6 da PALETA.
+  \ SERVE PARA: Os 7 tons de pele (-3 a +3), do mais claro ao mais escuro. Cada tom troca as cores 2 a 6 da PALETA.
+  \   id    : o nome guardado no personagem salvo. Os ids não seguem a ordem dos números (pele0 é o -3, pele6 é o +3) porque
+  \           pele1 a pele5 já existiam: trocar os ids faria personagens salvos mudarem de cor.
   \   cores : as 5 cores escritas à mão (2 = contorno mais escuro ... 5 = pele ... 6 = luz).
-  \   base  : só a cor da pele (a 5); as outras são calculadas (função rampaDoTom).
+  \           -2 a +2 foram escolhidos pelo dono (05/12); -3 e +3 são uma proposta para ele ajustar.
+  \   base  : (opcional, no lugar de 'cores') só a cor da pele (a 5); as outras são calculadas (função rampaDoTom), como no tom livre.
 */
+  { id: 'pele0', rotulo: '-3', cores: ['#8a7a66', '#c4b5a0', '#dcd0bc', '#f2e8d8', '#fdf7ee'] },   // proposta: mais claro que o Edu
   { id: 'pele1', rotulo: '-2', cores: ['#7d6b52', '#b6a684', '#d0bd97', '#ead4aa', '#f7e9cb'] },   // cores do Edu, tiradas da tirinha
-  { id: 'pele2', rotulo: '-1', base: '#dcb185' },
-  { id: 'pele3', rotulo: '0',  base: '#b47d52' },
-  { id: 'pele4', rotulo: '+1', base: '#82553a' },
-  { id: 'pele5', rotulo: '+2', base: '#583725' }   // café
+  { id: 'pele2', rotulo: '-1', cores: ['#6a5138', '#a08763', '#b89b73', '#d1b084', '#dcc4a2'] },
+  { id: 'pele3', rotulo: '0',  cores: ['#53351e', '#846341', '#9b754f', '#b2875d', '#bc9976'] },
+  { id: 'pele4', rotulo: '+1', cores: ['#391c0b', '#654428', '#795335', '#8e6241', '#997253'] },
+  { id: 'pele5', rotulo: '+2', cores: ['#31180d', '#442815', '#553420', '#67422c', '#724f38'] },   // café
+  { id: 'pele6', rotulo: '+3', cores: ['#1e0e07', '#2c180d', '#3a2216', '#4a2e1f', '#553828'] }    // proposta: mais escuro que o café
 ];
 
 const CORES_MOLDE = ['#2b2b2b', '#555555', '#808080', '#aaaaaa', '#d5d5d5'];
 /* \ SERVE PARA: As cores 2 a 6 originais (o personagem cinza). É o 'Molde cinza' da aba Cor. */
 
 const FALAS = {
-/* \ SERVE PARA: O que o personagem diz quando você mexe nele. Acrescente frases à vontade. */
-  inicio:    ['Oi! Vamos me montar?', 'Pronto para criar alguém novo?'],
-  mais:      ['Opa, gostei!', 'Isso! Mais um pouco?', 'Ficou com mais presença.'],
-  menos:     ['Mais enxuto.', 'Leve e prático.', 'Hmm, discreto.'],
-  alto:      ['Daqui de cima dá pra ver a TV melhor!', 'Cresci!'],
-  baixo:     ['Cabe no sofá com folga.', 'Baixinho, mas estiloso.'],
-  aleatorio: ['Quem é esse?!', 'Surpresa!', 'Gostei desse aí.', 'Visual novo!'],
-  cor:       ['Gostei desse tom.', 'Combinou!'],
-  sexo:      ['Novo corpo, novo estilo!', 'Troca feita.'],
-  expressao: ['Fiz essa cara!', 'Como estou?', 'Hmm, combinou.'],
-  separar:   ['Cada lado com seu estilo.', 'Um pouco de assimetria!'],
-  unir:      ['Tudo simétrico de novo.'],
-  breve:     ['Isso ainda está sendo desenhado...', 'Calma, em breve!'],
-  padrao:    ['De volta ao começo.'],
-  vazio:     ['Nada para desfazer.']
+/*
+  \ SERVE PARA: O que o personagem diz quando você mexe nele. Cada tipo de mudança tem a sua lista, e a frase é sorteada
+  \ (sem repetir a última, veja reagir). Acrescente frases à vontade: curtas (o balão tem 2 linhas) e na voz do personagem, que é humano.
+*/
+  inicio:    ['Oi! Vamos me montar?', 'Pronto para criar alguém novo?', 'Começa por onde?', 'Me deixa com a sua cara.',
+              'Ainda não tenho rosto... socorro!', 'Uma folha em branco, que emoção!'],
+  mais:      ['Opa, gostei!', 'Isso! Mais um pouco?', 'Ficou com mais presença.', 'Agora sim, encorpado!',
+              'Tô me sentindo poderoso.', 'Mais é mais!', 'Cabe mais um pouquinho?'],
+  menos:     ['Mais enxuto.', 'Leve e prático.', 'Hmm, discreto.', 'Menos é mais, né?', 'Sequinho!', 'Elegância é tudo.'],
+  alto:      ['Daqui de cima dá pra ver a TV melhor!', 'Cresci!', 'Cuidado com o batente da porta!', 'O ar aqui em cima é outro.',
+              'Agora alcanço a prateleira de cima.'],
+  baixo:     ['Cabe no sofá com folga.', 'Baixinho, mas estiloso.', 'Tamanho não é documento!', 'Perto do chão, longe dos problemas.',
+              'Agora ninguém me acha no esconde-esconde.'],
+  aleatorio: ['Quem é esse?!', 'Surpresa!', 'Gostei desse aí.', 'Visual novo!', 'Eu nem me reconheço!', 'Sorteio do dia!',
+              'Esse eu não esperava.', 'Roda a roleta de novo?'],
+  cor:       ['Gostei desse tom.', 'Combinou!', 'Pegou um solzinho?', 'Essa cor me caiu bem.', 'Uma cor nova, uma vida nova.'],
+  sexo:      ['Novo corpo, novo estilo!', 'Troca feita.', 'Me sinto outra pessoa!', 'Bora ver como fica.'],
+  expressao: ['Fiz essa cara!', 'Como estou?', 'Hmm, combinou.', 'Treinei no espelho.', 'Essa cara diz tudo.',
+              'Melhor ângulo, né?'],
+  separar:   ['Cada lado com seu estilo.', 'Um pouco de assimetria!', 'Lado A, lado B.', 'Ninguém é perfeitamente simétrico.'],
+  unir:      ['Tudo simétrico de novo.', 'Equilíbrio restaurado.', 'Espelhinho!'],
+  breve:     ['Isso ainda está sendo desenhado...', 'Calma, em breve!', 'O lápis ainda tá na mão.', 'Volta aqui daqui a pouco!'],
+  padrao:    ['De volta ao começo.', 'Tudo zerado!', 'Começar de novo também é bom.', 'Página em branco outra vez.'],
+  sem:       ['Assim fica mais limpo.', 'Sumiu!', 'Cadê? Cadê?', 'Ué, cadê aquilo que tava aqui?', 'Menos uma coisa pra lavar.'],
+  vestir:    ['Que tal?', 'Ficou bom em mim!', 'Visual novo!', 'Pronto pra sair!', 'Combina com o meu jeito.',
+              'Tá na moda isso?', 'Serviu certinho!'],
+  dentro:    ['Arrumadinho!', 'Pronto pra entrevista.', 'Camisa no lugar.', 'Do jeito que a vó gosta.'],
+  tirar:     ['Mais à vontade.', 'Tirei.', 'Ufa, que alívio.', 'Hora de lavar isso.', 'Ei, tá ventando aqui!'],
+  vazio:     ['Nada para desfazer.', 'Não tem mais volta, foi tudo.', 'Já tô no começo!']
 };
 
 const EXPRESSOES = [
@@ -1656,13 +1697,32 @@ const formas = {};
 const comprimentos = {};
 /* \ SERVE PARA: O COMPRIMENTO de cada parte com linhas elásticas: quantas linhas ela ganha (+) ou perde (-). Ex.: comprimentos.peito = 2. */
 
-Object.keys(PARTES).forEach(nome => { formas[nome] = 0; });
+partesDoCorpo().forEach(nome => { formas[nome] = 0; });   // as peças não têm forma própria: usam a da parte que vestem
 
 const ladosSeparados = {};
 /* \ SERVE PARA: Quais grupos estão com o interruptor 'Separar' ligado. Ex.: ladosSeparados.bracos === true. */
 
 const coresDasPartes = {};
-/* \ SERVE PARA: As cores escolhidas pelo usuário, por parte e por letra (ex.: coresDasPartes.olhoEsq = { A: '#3f6f3a' }). Sem entrada = o 'padrao' do código. */
+/*
+  \ SERVE PARA: As cores escolhidas pelo usuário, por parte e por letra (ex.: coresDasPartes.olhoEsq = { A: '#3f6f3a' }). Sem entrada = o 'padrao' do código.
+  \ Nos itens a cor é do ITEM inteiro, não de cada peça: coresDasPartes.calcaJeansEdu = { A: '#2b2b2b' } (veja donoDaCor).
+*/
+
+const partesOcultas = new Set(partesOpcionais());
+/*
+  \ SERVE PARA: As partes que o personagem está SEM agora (a opção 'Sem' dos grupos com 'opcional'). Ex.: Set { 'olhoEsq', 'olhoDir' }.
+  \ Começa com todas as partes opcionais: o personagem novo nasce sem rosto. A parte continua com a forma e a cor dela guardadas:
+  \ escolher um formato de novo faz ela voltar como estava.
+*/
+
+const itensPorDentro = new Set();
+/*
+  \ SERVE PARA: As roupas de cima que estão POR DENTRO da roupa de baixo (a chave "Por dentro da calça" do cartão).
+  \ Ex.: Set { 'camisaMangaLonga' }. Com a camisa aqui, o cós da calça é pintado por cima da barra da camisa (veja zDaParte).
+*/
+
+const itensVestidos = new Set();
+/* \ SERVE PARA: Os ids dos itens (de ITENS) que o personagem está vestindo agora. Ex.: Set { 'calcaJeansEdu', 'tenisEdu' }. */
 
 let sexoAtual = 'masculino';
 /* \ SERVE PARA: O corpo-base escolhido na guia Gênero: o id de um item de SEXOS. Muda qual desenho cada parte usa (veja desenhoDoNivel). */
@@ -1703,7 +1763,7 @@ const editor = { painel: null, destaque: null };
 /*
   \ SERVE PARA: O estado do editor de partes (modo Desenvolvedor). O resto dos campos é criado em criarEditor.
   \   painel   : a caixa do editor no HTML (ou null se a página não tiver uma).
-  \   destaque : o retângulo amarelo que marca a parte em edição sobre o desenho (ou null).
+  \   destaque : o retângulo azul que marca a parte em edição sobre o desenho (ou null).
   \ Fica aqui em cima porque o desenho (desenharTudo) também consulta o editor.
 */
 
@@ -1748,6 +1808,182 @@ const { folha: canvasMascara, pincel: ctxMascara } = criarFolha64();
 // ETAPA 4: O MOTOR DE DESENHO
 // =============================================================================
 
+// ---------- Itens: as peças de roupa e acessório dentro de PARTES ----------
+
+function idDaPeca(idItem, nomeParte) {
+/* \ SERVE PARA: O nome da peça dentro de PARTES: o id do item + ponto + a parte que ela veste. Ex.: ('tenisEdu', 'peEsq') -> 'tenisEdu.peEsq'. */
+  return idItem + '.' + nomeParte;
+}
+
+function registrarPecasDoItem(idItem) {
+/*
+  \ SERVE PARA: Pôr as peças de UM item de ITENS dentro de PARTES (roda ao abrir a página e quando o editor cria um item novo).
+  \ COMO FUNCIONA: a peça que entra em PARTES é o MESMO objeto que está em ITENS (não é uma cópia). Por isso o que o
+  \ editor pinta numa peça já fica no item, e o código do item sai sempre atualizado (veja codigoDoItem).
+  \ ETAPAS:
+  \   1. Garante que o item tem 'cores' (mesmo vazio) e cada peça tem 'niveis' (mesmo vazio).
+  \   2. Para cada peça, anota três coisas que o script usa (elas NÃO vão para o código do item):
+  \        item  : o id do item (para achar o nome, a guia e as cores);
+  \        veste : a parte do corpo que a peça veste (é ela que dita nível, posição e comprimento);
+  \        cores : as cores do item (a peça pinta 'A4' com a mesma cor A que o item inteiro).
+  \   3. Peça de uma parte que não existe é ignorada (um erro de digitação em itens.js não quebra a página).
+*/
+  const item = ITENS[idItem];
+  item.cores = item.cores || {};
+  Object.keys(item.pecas).forEach(nomeParte => {
+    if (!PARTES[nomeParte]) return;
+    const peca = item.pecas[nomeParte];
+    peca.niveis = peca.niveis || {};
+    Object.defineProperties(peca, {   // 'enumerable: false' = o campo existe, mas não aparece ao copiar ou escrever o objeto
+      item:  { value: idItem, configurable: true },
+      veste: { value: nomeParte, configurable: true },
+      cores: { value: item.cores, configurable: true }
+    });
+    PARTES[idDaPeca(idItem, nomeParte)] = peca;
+  });
+}
+
+const CAMADAS = [
+/*
+  \ SERVE PARA: As camadas de roupa, de dentro para fora. Cada item diz a sua em 'camada' (sem 'camada' = 'principal').
+  \ DUAS REGRAS usam a camada:
+  \   1. Quem se tira: vestir um item só tira os itens da MESMA camada que cobrem o MESMO lugar (mesma parte e mesmas linhas).
+  \      Ex.: o macacão (principal) tira a calça (principal); a camiseta por baixo (interna) fica, embaixo do macacão.
+  \   2. Quem fica por cima: na mesma parte do corpo, a camada de fora é pintada por cima da de dentro.
+  \ Para criar mais uma camada, acrescente aqui na posição certa (a ordem da lista é a ordem de dentro para fora).
+*/
+  { id: 'interna',   nome: 'Por baixo', exemplo: 'camiseta por baixo, meia' },
+  { id: 'principal', nome: 'Principal', exemplo: 'calça, camiseta, macacão, tênis' },
+  { id: 'externa',   nome: 'Por cima',  exemplo: 'casaco, colete, capa' }
+];
+
+function camadaDoItem(idItem) {
+/* \ SERVE PARA: A posição da camada do item na lista CAMADAS (0 = a de dentro). Item sem 'camada' (ou com uma que não existe) fica na 'principal'. */
+  const posicao = CAMADAS.findIndex(camada => camada.id === ITENS[idItem].camada);
+  return posicao >= 0 ? posicao : CAMADAS.findIndex(camada => camada.id === 'principal');
+}
+
+function linhasCobertas(nomePeca) {
+/*
+  \ SERVE PARA: Quais linhas do desenho da parte do corpo (no nível em uso) a peça cobre: uma lista de posições (0 = a de cima).
+  \ COMO FUNCIONA: sem 'faixa', todas. Com faixa: { de: 'cima' | 'baixo', linhas: N }, só as N primeiras (cima) ou as N
+  \ últimas (baixo). Ex.: a calça que sobe 2 linhas no abdômen cobre as 2 de BAIXO dele: abdomen: { cobre: 'A', faixa: { de: 'baixo', linhas: 2 } }.
+  \ As linhas contam no DESENHO (antes de esticar): se o comprimento repete uma linha coberta, a cópia também fica coberta.
+*/
+  const peca = PARTES[nomePeca];
+  const total = figurinhaDoNivel(PARTES[peca.veste], nivelEmUso(nomePeca)).linhas.length;
+  const todas = Array.from({ length: total }, (_, i) => i);
+  if (!peca.faixa) return todas;
+  const quantas = Math.max(0, Math.min(total, peca.faixa.linhas));
+  return peca.faixa.de === 'baixo' ? todas.slice(total - quantas) : todas.slice(0, quantas);
+}
+
+const GENEROS_DE_ITEM = { unissex: 'Unissex', masculino: 'Masculina', feminino: 'Feminina' };
+/* \ SERVE PARA: Os valores de 'genero' de um item e o nome que aparece no cartão. Sem 'genero' = unissex. */
+
+function generoPermite(idItem) {
+/* \ SERVE PARA: Saber se o item serve no corpo-base de agora: unissex serve sempre; masculino e feminino, só no seu. */
+  const genero = ITENS[idItem].genero || 'unissex';
+  return genero === 'unissex' || genero === sexoAtual;
+}
+
+function ehRoupaDeCima(idItem) {
+/*
+  \ SERVE PARA: Saber se o item pode ir "por dentro" de uma roupa de baixo: ele veste o abdômen (desce até a cintura)
+  \ até embaixo e não veste o quadril (não é calça, saia nem macacão). Ex.: camiseta, camisa, blusa.
+*/
+  const pecas = ITENS[idItem].pecas;
+  const barra = pecas.abdomen;
+  return !!barra && !pecas.quadril && !barra.cos && !(barra.faixa && barra.faixa.de === 'cima');   // o top, que cobre só o alto do abdômen, não desce até a calça
+}
+
+function temCosVestido(camada) {
+/* \ SERVE PARA: Saber se há uma roupa de baixo vestida com cós, na camada dada (é aí que a chave "Por dentro" faz sentido). */
+  return [...itensVestidos].some(idItem => camadaDoItem(idItem) === camada && Object.values(ITENS[idItem].pecas).some(peca => peca.cos));
+}
+
+function itensSeCobrem(idItem, outro) {
+/*
+  \ SERVE PARA: Saber se dois itens disputam o mesmo lugar: mesma camada E alguma parte do corpo em comum com linhas em comum.
+  \ Peça sem 'cobre' (formato próprio, como um chapéu) conta como cobrindo a parte inteira.
+  \ O CÓS não conta: é a faixa da cintura da roupa de baixo, que divide o lugar com a barra da camisa (por dentro ou por fora).
+*/
+  if (camadaDoItem(idItem) !== camadaDoItem(outro)) return false;
+  return Object.keys(ITENS[idItem].pecas).some(parte => {
+    if (!ITENS[outro].pecas[parte] || !PARTES[parte]) return false;
+    if (ITENS[idItem].pecas[parte].cos || ITENS[outro].pecas[parte].cos) return false;
+    const minhas = linhasCobertas(idDaPeca(idItem, parte));
+    const dele = linhasCobertas(idDaPeca(outro, parte));
+    return minhas.some(linha => dele.includes(linha));
+  });
+}
+
+function ehPeca(nome) {
+/* \ SERVE PARA: Saber se um nome de PARTES é uma peça de item (true) ou uma parte do corpo (false). */
+  return !!(PARTES[nome] && PARTES[nome].veste);
+}
+
+function parteGuia(nome) {
+/* \ SERVE PARA: A parte do corpo que manda na posição e no nível: para uma peça, a parte que ela veste; para uma parte do corpo, ela mesma. */
+  return ehPeca(nome) ? PARTES[nome].veste : nome;
+}
+
+function nivelEmUso(nome) {
+/* \ SERVE PARA: O nível de forma que a parte (ou a peça) mostra agora. A peça sempre usa o nível da parte que veste. */
+  return formas[parteGuia(nome)] || 0;
+}
+
+function donoDaCor(nome) {
+/* \ SERVE PARA: Onde a cor escolhida fica guardada em coresDasPartes: no ITEM, para as peças (a calça muda inteira); na própria parte, para o corpo. */
+  return ehPeca(nome) ? PARTES[nome].item : nome;
+}
+
+function partesDoCorpo() {
+/* \ SERVE PARA: Os nomes de PARTES que são do corpo (sem as peças dos itens). */
+  return Object.keys(PARTES).filter(nome => !ehPeca(nome));
+}
+
+function pecasDoItem(idItem) {
+/* \ SERVE PARA: Os nomes (em PARTES) das peças de um item. Ex.: 'tenisEdu' -> ['tenisEdu.peEsq', 'tenisEdu.peDir']. */
+  return Object.keys(ITENS[idItem].pecas).map(nomeParte => idDaPeca(idItem, nomeParte)).filter(nome => PARTES[nome]);
+}
+
+function partesNaTela() {
+/*
+  \ SERVE PARA: Tudo o que aparece no personagem agora: as partes do corpo e as peças dos itens vestidos,
+  \ menos as partes que estão SEM (partesOcultas) e as peças que vestem uma delas.
+*/
+  return partesDoCorpo().concat(...[...itensVestidos].map(pecasDoItem)).filter(nome => !partesOcultas.has(parteGuia(nome)));
+}
+
+function partesOpcionais() {
+/* \ SERVE PARA: As partes dos grupos com 'opcional' (as do rosto): são as que podem ficar SEM, e as que um personagem novo não tem. */
+  return GRUPOS.filter(grupo => grupo.opcional).flatMap(grupo => grupo.partes);
+}
+
+function zDaParte(nome) {
+/*
+  \ SERVE PARA: A ordem de empilhamento. A peça sem 'z' próprio fica logo acima da parte que veste:
+  \ o z da parte + 0,05, mais 0,01 por camada (a camada de fora fica por cima da de dentro, na mesma parte).
+  \ O CÓS (a faixa da cintura da calça) fica um pouquinho abaixo ou acima das outras peças da camada: veja o fim da função.
+  \ Limite: entre partes DIFERENTES manda o z do corpo (a roupa do peito fica por cima da roupa do abdômen, como a pele).
+  \ Se uma peça precisar furar essa ordem, ela pode ter 'z' próprio em itens.js.
+*/
+  const parte = PARTES[nome];
+  if (parte.z !== undefined) return parte.z;
+  if (!ehPeca(nome)) return 0;
+  const z = PARTES[parte.veste].z + 0.05 + 0.01 * camadaDoItem(parte.item);
+  if (!parte.cos) return z;
+  // O cós fica logo ABAIXO das outras peças da mesma camada (a camisa por fora cobre a cintura da calça)
+  // ou logo ACIMA delas, quando alguma roupa de cima vestida está por dentro.
+  const camada = camadaDoItem(parte.item);
+  const temCamisaPorDentro = [...itensPorDentro].some(idItem => itensVestidos.has(idItem) && camadaDoItem(idItem) === camada);
+  return z + (temCamisaPorDentro ? 0.004 : -0.004);
+}
+
+
+// ---------- Os desenhos de cada nível ----------
+
 function niveisDoSexo(parte, criar) {
 /*
   \ SERVE PARA: A caixa onde ficam os desenhos PRÓPRIOS da parte no corpo-base de agora (sexoAtual).
@@ -1777,11 +2013,34 @@ function desenhoDoNivel(parte, nivel) {
   \ SERVE PARA: O desenho bruto de uma parte num nível, no corpo-base de agora. A ordem de busca:
   \   1. o desenho próprio deste corpo-base;  2. o nível emprestado do masculino (regra 'usa');
   \   3. o nível pedido no masculino;  4. o nível '0' do masculino (todo nível que falta "herda" o padrão).
+  \ As peças dos itens têm a busca delas (desenhoDaPeca).
 */
+  if (parte.veste) return desenhoDaPeca(parte, nivel);
   const proprios = niveisDoSexo(parte, false);
   if (proprios && proprios[nivel] !== undefined) return proprios[nivel];
   const emprestado = parte.niveis[nivelDeEmprestimo(parte, nivel)];
   return emprestado !== undefined ? emprestado : parte.niveis['0'];
+}
+
+function desenhoDaPeca(peca, nivel) {
+/*
+  \ SERVE PARA: Os DETALHES de uma peça num nível (o que ela desenha por cima da silhueta). A ordem de busca:
+  \   1. os detalhes próprios do corpo-base de agora (no masculino, o 'niveis' da peça; no feminino, 'sexos.feminino.niveis');
+  \   2. se o corpo, neste nível, está mostrando um desenho do MASCULINO (o feminino ainda não tem o próprio, ou o nível falta),
+  \      os detalhes masculinos desse mesmo desenho: eles encaixam, porque o corpo por baixo é o mesmo;
+  \   3. senão, nenhum detalhe: um desenho vazio (só '0') do tamanho da parte do corpo naquele nível.
+  \      Ele serve de ponto de partida no editor: a grade já abre do tamanho e no lugar certo.
+  \ Não existe "herdar o nível 0" aqui: um detalhe do nível 0 não encaixaria num corpo de outro formato.
+*/
+  const proprios = niveisDoSexo(peca, false);
+  if (proprios && proprios[nivel] !== undefined) return proprios[nivel];
+  const corpo = PARTES[peca.veste];
+  const nivelDoMasculino = nivelDeEmprestimo(corpo, nivel);
+  const desenhoMostrado = corpo.niveis[nivelDoMasculino] !== undefined ? nivelDoMasculino : 0;   // o corpo também cai no 0 quando o nível falta
+  const corpoMostraOMasculino = sexoAtual === SEXOS[0].id || !temDesenhoProprio(corpo, nivel);
+  if (corpoMostraOMasculino && peca.niveis[desenhoMostrado] !== undefined) return peca.niveis[desenhoMostrado];
+  const molde = desenhoDoNivel(corpo, nivel);
+  return { x: molde.x, y: molde.y, linhas: molde.linhas.map(linha => '0'.repeat(celulasDaLinha(linha).length)) };
 }
 
 function temDesenhoProprio(parte, nivel) {
@@ -1897,8 +2156,10 @@ function mapaDaParte(nome, profundidade) {
   \   A 'base' vem do PAI (regra 'prende'): a âncora 'meu' desta parte vai para onde a âncora 'ponto' do pai aparece
   \   (o pai já com o seu próprio mapa). Sem pai (ou com âncora faltando) a parte não anda (dx = 0, base = 0).
   \   'profundidade' conta quantos pais já foram visitados: para em 8, por segurança contra ligações em círculo.
+  \   Uma PEÇA de item usa o mapa da parte que veste: anda, estica e encolhe exatamente como ela.
 */
   const parte = PARTES[nome];
+  if (parte && parte.veste) return mapaDaParte(parte.veste, profundidade);
   const extras = linhasExtrasDaParte(nome);
   const somaDaquiParaBaixo = y => {
     let total = 0;
@@ -1926,7 +2187,7 @@ function deslocamentoDaParte(nome) {
   const parte = PARTES[nome];
   if (!parte) return [0, 0];
   const mapa = mapaDaParte(nome);
-  const desenho = figurinhaDoNivel(parte, formas[nome] || 0);
+  const desenho = figurinhaDoNivel(parte, nivelEmUso(nome));
   return [mapa.dx, mapa.mapY(desenho.y) - desenho.y];
 }
 
@@ -1942,12 +2203,12 @@ function retanguloDaParte(nome, x, y, largura, altura) {
 
 function caixaDasPartes(nomes) {
 /*
-  \ SERVE PARA: O menor retângulo que contém as partes agora: [x1, y1, x2, y2]. Sem lista = o corpo todo.
+  \ SERVE PARA: O menor retângulo que contém as partes agora: [x1, y1, x2, y2]. Sem lista = tudo o que está na tela.
   \ As miniaturas usam isso para recortar só a região que interessa.
 */
   let x1 = 64, y1 = 64, x2 = 0, y2 = 0;
-  (nomes || Object.keys(PARTES)).forEach(nome => {
-    const desenho = figurinhaDoNivel(PARTES[nome], formas[nome] || 0);
+  (nomes || partesNaTela()).forEach(nome => {
+    const desenho = figurinhaDoNivel(PARTES[nome], nivelEmUso(nome));
     const r = retanguloDaParte(nome, desenho.x, desenho.y, larguraDoDesenho(desenho.linhas), desenho.linhas.length);
     x1 = Math.min(x1, r[0]); y1 = Math.min(y1, r[1]);
     x2 = Math.max(x2, r[0] + r[2]); y2 = Math.max(y2, r[1] + r[3]);
@@ -1955,24 +2216,27 @@ function caixaDasPartes(nomes) {
   return [x1, y1, x2, y2];
 }
 
-function desenharParte(nome) {
+function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
 /*
-  \ SERVE PARA: Pintar UMA parte na folha de montagem.
+  \ SERVE PARA: Pintar UM desenho ({ x, y, linhas }) na folha de montagem, no lugar que o mapa manda.
+  \ RECEBE:
+  \   nome            : de quem são as cores (a parte, ou a peça: aí as cores são as do item).
+  \   desenho, mapa   : o desenho do nível e o mapa da parte (onde ela fica e quais linhas repetem/somem).
+  \   letraDaSilhueta : (só para as peças com 'cobre') a letra que entra na frente de cada pixel: o '4' do corpo vira 'A4'.
+  \                     Vazio ('') = pinta o desenho como ele é.
   \ ETAPAS:
-  \   1. Pega o desenho do nível atual e o mapa da parte (onde ela fica e quais linhas repetem/somem).
-  \   2. Para cada linha do desenho, calcula quantas cópias pintar (0 = some, 1 = normal, 2 = repetida...).
+  \   1. Para cada linha do desenho, calcula quantas cópias pintar (0 = some, 1 = normal, 2 = repetida...).
+  \   2. Troca a letra dos pixels, se for uma silhueta (o tom continua o mesmo: a sombra do corpo vira a sombra da roupa).
   \   3. Pinta cada cópia na linha de destino. Pixels vizinhos iguais (mesma letra e mesmo tom) viram UM retângulo só
-  \      (menos chamadas de pintura = mais rápido). O tom 0 é pulado (transparente). A cor de cada pixel vem de corDoPixel (letra + tom).
+  \      (menos chamadas de pintura = mais rápido). O tom 0 é pulado (transparente). A cor de cada pixel vem de corDoPixel.
 */
-  const parte = PARTES[nome];
-  const desenho = figurinhaDoNivel(parte, formas[nome] || 0);
-  const mapa = mapaDaParte(nome);
-
   desenho.linhas.forEach((linha, i) => {
     const y = desenho.y + i;
     const copias = 1 + (mapa.extras[y] || 0);
     const destino = mapa.mapY(y);
-    const celulas = celulasDaLinha(linha);
+    const celulas = letraDaSilhueta
+      ? celulasDaLinha(linha).map(pixel => (pixel === '0' ? pixel : letraDaSilhueta + pixel.slice(-1)))
+      : celulasDaLinha(linha);
     for (let copia = 0; copia < copias; copia++) {
       let inicio = 0;
       while (inicio < celulas.length) {
@@ -1989,11 +2253,33 @@ function desenharParte(nome) {
   });
 }
 
+function desenharParte(nome) {
+/*
+  \ SERVE PARA: Pintar UMA parte (ou UMA peça de item) na folha de montagem.
+  \ ETAPAS:
+  \   1. Pega o nível em uso e o mapa (a peça usa os da parte que veste).
+  \   2. Peça com 'cobre': primeiro pinta a SILHUETA, que é o desenho da parte do corpo com a letra da área na frente.
+  \      Com 'faixa', só as linhas cobertas (linhasCobertas); as outras viram 0 e a pele aparece.
+  \   3. Pinta o desenho do nível: numa parte do corpo é o próprio desenho; numa peça são os detalhes por cima da silhueta.
+*/
+  const parte = PARTES[nome];
+  const nivel = nivelEmUso(nome);
+  const mapa = mapaDaParte(nome);
+  if (parte.cobre) {
+    const corpo = figurinhaDoNivel(PARTES[parte.veste], nivel);
+    const cobertas = linhasCobertas(nome);
+    const silhueta = cobertas.length === corpo.linhas.length ? corpo
+      : { x: corpo.x, y: corpo.y, linhas: corpo.linhas.map((linha, i) => (cobertas.includes(i) ? linha : '0'.repeat(celulasDaLinha(linha).length))) };
+    pintarDesenho(nome, silhueta, mapa, parte.cobre);
+  }
+  pintarDesenho(nome, figurinhaDoNivel(parte, nivel), mapa, '');
+}
+
 function desenharPartes(nomes) {
-/* \ SERVE PARA: Pintar as partes (todas, se não vier lista) em ordem de z: as de z maior ficam por cima. */
-  (nomes || Object.keys(PARTES))
+/* \ SERVE PARA: Pintar as partes (sem lista: tudo o que está na tela, com as peças vestidas) em ordem de z: as de z maior ficam por cima. */
+  (nomes || partesNaTela())
     .filter(nome => PARTES[nome])
-    .sort((a, b) => PARTES[a].z - PARTES[b].z)
+    .sort((a, b) => zDaParte(a) - zDaParte(b))
     .forEach(desenharParte);
 }
 
@@ -2001,7 +2287,7 @@ function desenharAncoras(nome) {
 /* \ SERVE PARA: (modo Desenvolvedor) Pintar um pixel colorido em cada âncora da parte, onde ela aparece de fato. */
   const mapa = mapaDaParte(nome);
   for (let numero = 1; numero <= 9; numero++) {
-    const ancora = ancoraDaParte(nome, numero, formas[nome] || 0);
+    const ancora = ancoraDaParte(nome, numero, nivelEmUso(nome));
     if (!ancora) continue;
     ctxMontagem.fillStyle = CORES_ANCORA[numero - 1];
     ctxMontagem.fillRect(ancora[0] + mapa.dx, mapa.mapY(ancora[1]), 1, 1);
@@ -2025,7 +2311,7 @@ function desenharTudo() {
   \ ETAPAS (a ordem de montagem):
   \   1. Prepara o realce (ele usa a folha de montagem como rascunho, por isso vem antes).
   \   2. Monta o personagem na folha 64x64.
-  \   3. Modo Desenvolvedor: pinta o retângulo amarelo da parte em edição e as âncoras dela.
+  \   3. Modo Desenvolvedor: pinta o retângulo azul da parte em edição e as âncoras dela.
   \   4. A câmera: leva o ponto (0,0) ao centro, aplica o zoom e recua até o foco.
   \      Conta da câmera: posição na tela = (ponto - foco) x zoom + 32.
   \   5. Pinta o fundo (parede e chão da tirinha, ou verde), carimba o personagem e, se houver, o realce por cima.
@@ -2039,10 +2325,10 @@ function desenharTudo() {
   if (editor.destaque) {
     const d = editor.destaque;
     const r = retanguloDaParte(d.nome, d.x, d.y, d.largura, d.altura);
-    ctxMontagem.fillStyle = 'rgba(255, 230, 0, 0.30)';
+    ctxMontagem.fillStyle = 'rgba(47, 111, 219, 0.30)';   // azul (a cor --azul do CSS) meio transparente
     ctxMontagem.fillRect(r[0], r[1], r[2], r[3]);
   }
-  if (editorAberto() && editor.caixaVerAncoras.checked) desenharAncoras(editor.seletorParte.value);
+  if (editorAberto() && editor.verAncoras) desenharAncoras(editor.seletorParte.value);
 
   ctxTela.save();                                          // guarda o pincel "limpo" (sem zoom)
   ctxTela.translate(32, 32);
@@ -2080,9 +2366,11 @@ function niveisDaParte(nome) {
   \ SERVE PARA: A lista dos níveis que a parte TEM desenhados, em ordem. Ex.: testa -> [-2, -1, 0, 1, 2].
   \ COMO FUNCIONA: lê as chaves de 'niveis' e os níveis próprios do corpo-base de agora (respeitando 'min' e 'max', se a parte tiver) e garante o 0.
   \ Se você desenhar um nível '3', ele aparece sozinho no menu (a fileira de miniaturas passa a deslizar).
+  \ Uma peça de item tem os níveis da parte que veste.
 */
   const parte = PARTES[nome];
   if (!parte) return [0];
+  if (parte.veste) return niveisDaParte(parte.veste);   // a peça tem os mesmos níveis da parte que veste
   const proprios = niveisDoSexo(parte, false) || {};
   const lista = [...new Set(Object.keys(parte.niveis).concat(Object.keys(proprios)))].map(Number).filter(n => !isNaN(n)
     && (parte.min === undefined || n >= parte.min) && (parte.max === undefined || n <= parte.max));
@@ -2109,9 +2397,9 @@ function temFormas(nome) {
 }
 
 function temComprimentoProprio(nome) {
-/* \ SERVE PARA: Saber se a parte ganha seletor 'Comprimento': tem linhas elásticas e não copia o comprimento de outra. */
+/* \ SERVE PARA: Saber se a parte ganha seletor 'Comprimento': tem linhas elásticas e não copia o comprimento de outra. Peça de item nunca: ela usa o da parte que veste. */
   const parte = PARTES[nome];
-  return !!(parte && parte.elasticas && !parte.comprimentoDe);
+  return !!(parte && parte.elasticas && !parte.comprimentoDe && !parte.veste);
 }
 
 function seguidoresDe(nome) {
@@ -2190,14 +2478,28 @@ function definirForma(nomes, nivel) {
 /*
   \ SERVE PARA: Escolher o nível de FORMA de uma ou mais partes (o grupo inteiro ou um lado só).
   \ ETAPAS:
-  \   1. Se todas já estão nesse nível, não faz nada (não enche o histórico à toa).
-  \   2. Muda (cada parte fica dentro dos níveis que tem desenhados).
+  \   1. Se todas já estão nesse nível (e aparecendo), não faz nada (não enche o histórico à toa).
+  \   2. Muda (cada parte fica dentro dos níveis que tem desenhados). Uma parte que estava SEM volta a aparecer.
   \   3. Faz as partes piscarem no desenho.
 */
-  if (nomes.every(nome => formas[nome] === limitarNivel(nivel, nome))) return;
+  if (nomes.every(nome => formas[nome] === limitarNivel(nivel, nome) && !partesOcultas.has(nome))) return;
   const antes = formas[nomes[0]];
-  mudar('forma', nivel - antes, () => nomes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); }));
+  mudar('forma', nivel - antes, () => nomes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); partesOcultas.delete(nome); }));
   realcar(nomes);
+}
+
+function definirSem(nomes) {
+/*
+  \ SERVE PARA: A opção 'Sem' das fileiras de formato (grupos com 'opcional'): o personagem fica sem essas partes.
+  \ A forma e a cor de cada parte ficam guardadas para quando ela voltar. Não pisca: não há mais nada para mostrar ali.
+*/
+  if (nomes.every(nome => partesOcultas.has(nome))) return;
+  mudar('sem', -1, () => nomes.forEach(nome => partesOcultas.add(nome)));
+}
+
+function valorDaFileira(nomes) {
+/* \ SERVE PARA: O que uma fileira de formato mostra como escolhido: 'sem' se as partes estão todas SEM; senão o nível da primeira. */
+  return nomes.every(nome => partesOcultas.has(nome)) ? 'sem' : formas[nomes[0]];
 }
 
 function definirComprimento(nomes, nivel) {
@@ -2219,21 +2521,34 @@ function definirSexo(id) {
 /*
   \ SERVE PARA: Escolher o corpo-base (cartão da guia Gênero).
   \ ETAPAS: muda o corpo-base, mantém cada forma dentro dos níveis que a parte tem nele e faz o corpo todo piscar.
-  \ As alturas, a cor e as formas escolhidas ficam como estavam.
+  \ As alturas, a cor e as formas escolhidas ficam como estavam. As roupas que não servem no gênero novo saem
+  \ (ex.: a saia, ao passar para o masculino); dá para desfazer.
 */
   if (id === sexoAtual) return;
   mudar('sexo', 0, () => {
     sexoAtual = id;
     Object.keys(formas).forEach(nome => { formas[nome] = limitarNivel(formas[nome], nome); });
+    [...itensVestidos].forEach(idItem => { if (!generoPermite(idItem)) itensVestidos.delete(idItem); });
   });
   realcar(null);
 }
 
 let ultimaCorLivre = 0;
 function guardarCor(nome, letra, cor) {
-/* \ SERVE PARA: Gravar a cor de uma área. Escolher a cor padrão do código apaga a escolha (só guarda o que é diferente do código). */
-  if (cor && cor.toLowerCase() !== PARTES[nome].cores[letra].padrao.toLowerCase()) (coresDasPartes[nome] = coresDasPartes[nome] || {})[letra] = cor;
-  else if (coresDasPartes[nome]) { delete coresDasPartes[nome][letra]; if (!Object.keys(coresDasPartes[nome]).length) delete coresDasPartes[nome]; }
+/*
+  \ SERVE PARA: Gravar a cor de uma área. Escolher a cor padrão do código apaga a escolha (só guarda o que é diferente do código).
+  \ A cor fica no 'dono' (donoDaCor): na parte do corpo, ou no item inteiro quando 'nome' é uma peça.
+*/
+  const dono = donoDaCor(nome);
+  if (cor && cor.toLowerCase() !== PARTES[nome].cores[letra].padrao.toLowerCase()) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = cor;
+  else esquecerCor(dono, letra);
+}
+
+function esquecerCor(dono, letra) {
+/* \ SERVE PARA: Apagar a cor escolhida pelo usuário numa área (volta a valer o 'padrao' do código). Dono sem nenhuma cor escolhida sai da lista. */
+  if (!coresDasPartes[dono]) return;
+  delete coresDasPartes[dono][letra];
+  if (!Object.keys(coresDasPartes[dono]).length) delete coresDasPartes[dono];
 }
 
 function definirCor(nomes, letra, cor, veioDoSeletorLivre) {
@@ -2250,21 +2565,50 @@ function definirCor(nomes, letra, cor, veioDoSeletorLivre) {
 }
 
 function definirExpressao(expressao) {
-/* \ SERVE PARA: Aplicar uma receita de EXPRESSOES: cada grupo citado vai para o nível dela (os dois lados), e as partes piscam. */
+/* \ SERVE PARA: Aplicar uma receita de EXPRESSOES: cada grupo citado vai para o nível dela (os dois lados) e aparece (sai do 'Sem'), e as partes piscam. */
   const partes = [];
   mudar('expressao', 0, () => {
     Object.keys(expressao.formas).forEach(idGrupo => {
       const grupo = GRUPOS.find(g => g.id === idGrupo);
-      grupo.partes.forEach(nome => { formas[nome] = limitarNivel(expressao.formas[idGrupo], nome); partes.push(nome); });
+      grupo.partes.forEach(nome => { formas[nome] = limitarNivel(expressao.formas[idGrupo], nome); partesOcultas.delete(nome); partes.push(nome); });
     });
   });
   realcar(partes);
 }
 
+function aplicarItem(idItem, vestir) {
+/*
+  \ SERVE PARA: Vestir ou tirar um item no estado (sem histórico e sem redesenhar: quem chama cuida disso).
+  \ REGRA: vestir um item tira antes os itens da MESMA camada que cobrem o mesmo lugar (itensSeCobrem). Uma calça nova
+  \ tira a calça velha; o tênis (pés) continua; a camiseta por baixo (camada interna) continua debaixo do macacão.
+  \ Quem chama: definirItem (o clique) e as miniaturas (para a foto).
+*/
+  if (!vestir) { itensVestidos.delete(idItem); return; }
+  [...itensVestidos].forEach(outro => { if (outro !== idItem && itensSeCobrem(idItem, outro)) itensVestidos.delete(outro); });
+  itensVestidos.add(idItem);
+}
+
+function definirPorDentro(idItem, dentro) {
+/* \ SERVE PARA: A chave "Por dentro da calça" do cartão de uma roupa de cima: põe ou tira a roupa da lista itensPorDentro (com histórico). */
+  if (itensPorDentro.has(idItem) === dentro) return;
+  mudar('dentro', 0, () => { if (dentro) itensPorDentro.add(idItem); else itensPorDentro.delete(idItem); });
+  realcar(pecasDoItem(idItem));
+}
+
+function definirItem(idItem, vestir) {
+/*
+  \ SERVE PARA: Vestir (vestir = true) ou tirar (false) um item pelo painel.
+  \ ETAPAS: se já está assim, não faz nada; senão muda (com histórico) e faz piscar as partes do corpo que o item veste.
+*/
+  if (itensVestidos.has(idItem) === vestir) return;
+  mudar(vestir ? 'vestir' : 'tirar', 0, () => aplicarItem(idItem, vestir));
+  realcar(vestir ? pecasDoItem(idItem) : Object.keys(ITENS[idItem].pecas).filter(nome => PARTES[nome]));
+}
+
 function expressaoAtual() {
 /* \ SERVE PARA: O id da expressão em que o rosto está agora (todas as partes da receita no nível dela) ou null. */
   const achada = EXPRESSOES.find(e => Object.keys(e.formas).every(idGrupo =>
-    GRUPOS.find(g => g.id === idGrupo).partes.every(nome => formas[nome] === limitarNivel(e.formas[idGrupo], nome))));
+    GRUPOS.find(g => g.id === idGrupo).partes.every(nome => formas[nome] === limitarNivel(e.formas[idGrupo], nome) && !partesOcultas.has(nome))));
   return achada ? achada.id : null;
 }
 
@@ -2279,13 +2623,14 @@ function definirAlturaGeral(nivel) {
 function alternarSeparacao(grupo, separar) {
 /*
   \ SERVE PARA: O interruptor 'Separar esquerda e direita' de um grupo.
-  \ COMO FUNCIONA: ao SEPARAR, cada lado ganha a sua fileira. Ao UNIR, todos os lados copiam o nível do primeiro (a esquerda).
+  \ COMO FUNCIONA: ao SEPARAR, cada lado ganha a sua fileira. Ao UNIR, todos os lados copiam o nível do primeiro (a esquerda), a cor e o 'Sem'.
 */
   mudar(separar ? 'separar' : 'unir', 0, () => {
     ladosSeparados[grupo.id] = separar;
     if (!separar) {
       const nivel = formas[grupo.partes[0]];
-      grupo.partes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); });
+      const semOPrimeiro = partesOcultas.has(grupo.partes[0]);
+      grupo.partes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); if (semOPrimeiro) partesOcultas.add(nome); else partesOcultas.delete(nome); });
       areasDaParte(grupo.partes[0]).forEach(letra => {   // as cores também copiam as do primeiro lado
         const cor = corDaArea(grupo.partes[0], letra);
         grupo.partes.forEach(nome => guardarCor(nome, letra, cor));
@@ -2300,9 +2645,11 @@ function surpreender() {
   \ ETAPAS:
   \   1. Sorteia a altura geral (o corpo todo).
   \   2. Para cada grupo: une os lados, sorteia uma forma, uma cor (se o grupo tem cor) e, nas partes fora da altura geral (a testa), também o comprimento.
+  \   3. O sorteado sempre tem rosto: as partes que estavam SEM voltam a aparecer.
 */
   mudar('aleatorio', 0, () => {
     aplicarAlturaGeral(sortear(NIVEIS));
+    partesOcultas.clear();
     GRUPOS.forEach(grupo => {
       ladosSeparados[grupo.id] = false;
       const nivel = sortear(niveisDoGrupo(grupo.partes));
@@ -2320,8 +2667,18 @@ function surpreender() {
 }
 
 function recomecar() {
-/* \ SERVE PARA: O botão 'Recomeçar': todas as formas e comprimentos em 0 e todos os lados unidos (o tom de pele e as cores das partes ficam). */
+/*
+  \ SERVE PARA: O botão 'Recomeçar': volta a um personagem novo. Todas as formas e comprimentos em 0, todos os lados unidos,
+  \ SEM as partes opcionais (sem rosto), sem roupas, no molde cinza e com as cores das partes e dos itens no padrão do código.
+  \ Só o Gênero (Ele/Ela) fica como está: é a base escolhida, não um ajuste. Dá para desfazer (botão Desfazer).
+*/
   mudar('padrao', 0, () => {
+    itensVestidos.clear();
+    itensPorDentro.clear();
+    Object.keys(coresDasPartes).forEach(dono => { delete coresDasPartes[dono]; });
+    aplicarTom('cinza');
+    partesOcultas.clear();
+    partesOpcionais().forEach(nome => partesOcultas.add(nome));
     Object.keys(formas).forEach(nome => { formas[nome] = 0; });
     Object.keys(comprimentos).forEach(nome => { comprimentos[nome] = 0; });
     Object.keys(ladosSeparados).forEach(id => { ladosSeparados[id] = false; });
@@ -2333,7 +2690,7 @@ function recomecar() {
 
 function estadoEmTexto() {
 /* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
-  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes });
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] });
 }
 
 function carregarEstadoDeTexto(texto) {
@@ -2343,8 +2700,11 @@ function carregarEstadoDeTexto(texto) {
   \   1. Lê o texto. Aceita também fotos da versão anterior (com os nomes antigos 'niveis', 'alturaInd' e 'separado').
   \   2. Copia as formas (só de partes que existem, dentro dos níveis desenhados).
   \   3. Troca os comprimentos e os lados separados pelos da foto e copia o comprimento para os seguidores.
-  \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores das partes (sem 'cores' = tudo no padrão) e o tom de pele.
+  \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores das partes e dos itens (sem 'cores' = tudo no padrão) e o tom de pele.
   \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
+  \   5. Veste os itens da foto (só os que ainda existem em ITENS e servem no gênero; fotos antigas, sem 'itens', ficam sem roupa)
+  \      e lembra quais roupas de cima estão por dentro.
+  \   6. As partes SEM (opção 'Sem'). Foto antiga, sem essa lista, começa como um personagem novo: sem rosto.
 */
   const foto = JSON.parse(texto);
   sexoAtual = SEXOS.some(sexo => sexo.id === foto.sexo) ? foto.sexo : SEXOS[0].id;
@@ -2357,11 +2717,17 @@ function carregarEstadoDeTexto(texto) {
   Object.keys(ladosSeparados).forEach(id => delete ladosSeparados[id]);
   Object.assign(ladosSeparados, foto.ladosSeparados || foto.separado || {});
   Object.keys(coresDasPartes).forEach(nome => delete coresDasPartes[nome]);
-  Object.keys(foto.cores || {}).forEach(nome => {
-    if (!PARTES[nome]) return;
-    areasDaParte(nome).forEach(letra => { if (ehCorLivre((foto.cores[nome] || {})[letra])) (coresDasPartes[nome] = coresDasPartes[nome] || {})[letra] = foto.cores[nome][letra]; });
+  Object.keys(foto.cores || {}).forEach(dono => {
+    const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;   // uma parte do corpo ou um item
+    Object.keys(areas || {}).forEach(letra => { if (ehCorLivre((foto.cores[dono] || {})[letra])) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = foto.cores[dono][letra]; });
   });
   aplicarTom(foto.tom || 'cinza');
+  itensVestidos.clear();
+  (foto.itens || []).forEach(idItem => { if (ITENS[idItem] && generoPermite(idItem)) itensVestidos.add(idItem); });
+  itensPorDentro.clear();
+  (foto.porDentro || []).forEach(idItem => { if (ITENS[idItem]) itensPorDentro.add(idItem); });
+  partesOcultas.clear();
+  (foto.sem || partesOpcionais()).forEach(nome => { if (PARTES[nome]) partesOcultas.add(nome); });
 }
 
 function registrarHistorico() {
@@ -2379,7 +2745,7 @@ function andarHistorico(origem, destino) {
   \   2. Guarda a foto de agora na pilha de destino e volta para a última foto da origem.
   \   3. Atualiza o painel, o desenho e o editor; pulinho e bip.
 */
-  if (!origem.length) { falar(sortear(FALAS.vazio), true); return; }
+  if (!origem.length) { falar(sortearFala(FALAS.vazio), true); return; }
   destino.push(estadoEmTexto());
   carregarEstadoDeTexto(origem.pop());
   atualizarTela();
@@ -2489,8 +2855,9 @@ function areasDaParte(nome) {
 }
 
 function corDaArea(nome, letra) {
-/* \ SERVE PARA: A cor de uma área de uma parte: a escolhida pelo usuário ou, sem escolha, o 'padrao' do código. */
-  return (coresDasPartes[nome] && coresDasPartes[nome][letra]) || PARTES[nome].cores[letra].padrao;
+/* \ SERVE PARA: A cor de uma área de uma parte (ou peça): a escolhida pelo usuário ou, sem escolha, o 'padrao' do código. */
+  const dono = donoDaCor(nome);
+  return (coresDasPartes[dono] && coresDasPartes[dono][letra]) || PARTES[nome].cores[letra].padrao;
 }
 
 function paletaDaParte(nome, letra) {
@@ -2613,8 +2980,8 @@ function iconeSvg(linhas) {
 // ---------- Miniaturas: o personagem fotografado em cada opção ----------
 
 function guardarEstadoRapido() {
-/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, corpo-base e cores), para desfazer depois de fotografar. */
-  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), sexo: sexoAtual, paleta: PALETA.slice() };
+/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, corpo-base, cores, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
 }
 
 function voltarEstadoRapido(copia) {
@@ -2624,6 +2991,12 @@ function voltarEstadoRapido(copia) {
   Object.assign(comprimentos, copia.comprimentos);
   sexoAtual = copia.sexo;
   copia.paleta.forEach((cor, i) => { PALETA[i] = cor; });
+  itensVestidos.clear();
+  copia.itens.forEach(idItem => itensVestidos.add(idItem));
+  itensPorDentro.clear();
+  copia.porDentro.forEach(idItem => itensPorDentro.add(idItem));
+  partesOcultas.clear();
+  copia.sem.forEach(nome => partesOcultas.add(nome));
 }
 
 function renderizarFileira(fileira) {
@@ -2695,6 +3068,7 @@ function criarFileira(config) {
   \   escolher   : função que muda de verdade (com histórico), ao clicar.
   \   simular    : função que muda só para a foto da miniatura (sem histórico).
   \   partesFoco : as partes que a miniatura recorta (null = o corpo todo).
+  \ A opção de valor 'sem' (partes que podem faltar, como os olhos) ganha a classe .mini-sem: um visual próprio, para ser notada.
   \ ETAPAS:
   \   1. Monta o cabeçalho (nome + valor atual) e um botão com <canvas> para cada opção.
   \   2. Liga as setas do teclado (trocam a opção, como num grupo de rádio).
@@ -2707,12 +3081,13 @@ function criarFileira(config) {
   const cabecalho = criarElemento('div', { className: 'seletor-cab' }, [criarElemento('span', { className: 'seletor-nome', textContent: config.rotulo }), textoValor]);
   const fila = criarElemento('div', { className: 'miniaturas' });
   fila.setAttribute('role', 'radiogroup');
+  fila.style.setProperty('--vistas', Math.max(5, Math.min(7, valores.length)));   // até 7 opções, todas ficam à vista (veja .miniaturas no CSS)
   fila.setAttribute('aria-label', config.rotulo);
 
   const miniaturas = [], botoes = [];
   valores.forEach((valor, i) => {
     const miniatura = criarElemento('canvas', { width: 16, height: 16 });
-    const botao = criarElemento('button', { type: 'button', className: 'mini', onclick: () => config.escolher(valor) },
+    const botao = criarElemento('button', { type: 'button', className: valor === 'sem' ? 'mini mini-sem' : 'mini', onclick: () => config.escolher(valor) },
       [miniatura, criarElemento('span', { className: 'mini-num', textContent: rotulos[i] })]);
     botao.setAttribute('role', 'radio');
     botao.setAttribute('aria-label', config.rotulo + ': ' + rotulos[i]);
@@ -2748,10 +3123,12 @@ function criarFileira(config) {
       botao.tabIndex = (ligado || (escolhida < 0 && i === Math.floor(valores.length / 2))) ? 0 : -1;
     });
     if (escolhida >= 0 && fila.scrollWidth > fila.clientWidth) {
-      // Fileira com mais de 5 opções: rola de lado até a escolhida ficar à vista (sem mexer na página).
+      // Fileira com mais de 7 opções: rola de lado até a escolhida ficar à vista (sem mexer na página).
+      // A posição do botão é medida em relação à própria fileira (getBoundingClientRect), não à página.
       const botao = botoes[escolhida];
-      if (botao.offsetLeft < fila.scrollLeft) fila.scrollLeft = botao.offsetLeft - 4;
-      else if (botao.offsetLeft + botao.offsetWidth > fila.scrollLeft + fila.clientWidth) fila.scrollLeft = botao.offsetLeft + botao.offsetWidth - fila.clientWidth + 8;
+      const esquerda = botao.getBoundingClientRect().left - fila.getBoundingClientRect().left + fila.scrollLeft;
+      if (esquerda < fila.scrollLeft) fila.scrollLeft = esquerda - 4;
+      else if (esquerda + botao.offsetWidth > fila.scrollLeft + fila.clientWidth) fila.scrollLeft = esquerda + botao.offsetWidth - fila.clientWidth + 8;
     }
   });
   return caixa;
@@ -2850,7 +3227,7 @@ function criarLinhaDeCor(rotulo, nomes, letra) {
     const atual = corDaArea(nomes[0], letra).toLowerCase();
     amostras.forEach((botao, i) => botao.classList.toggle('ativa', opcoes[i].toLowerCase() === atual));
     livre.value = atual;
-    padrao.disabled = nomes.every(nome => !(coresDasPartes[nome] && coresDasPartes[nome][letra]));
+    padrao.disabled = nomes.every(nome => !(coresDasPartes[donoDaCor(nome)] && coresDasPartes[donoDaCor(nome)][letra]));
   });
   return linha;
 }
@@ -2870,13 +3247,34 @@ function criarCartaoExpressoes() {
         lerValor: expressaoAtual,
         escolher: id => definirExpressao(EXPRESSOES.find(e => e.id === id)),
         simular: id => Object.keys(EXPRESSOES.find(e => e.id === id).formas).forEach(idGrupo =>
-          GRUPOS.find(g => g.id === idGrupo).partes.forEach(nome => { formas[nome] = limitarNivel(EXPRESSOES.find(e => e.id === id).formas[idGrupo], nome); }))
+          GRUPOS.find(g => g.id === idGrupo).partes.forEach(nome => { formas[nome] = limitarNivel(EXPRESSOES.find(e => e.id === id).formas[idGrupo], nome); partesOcultas.delete(nome); }))
       });
       caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Muda olhos, sobrancelhas e boca de uma vez. Depois dá para ajustar cada um no cartão dele.' }));
       return fileira;
     },
     resumo: () => { const id = expressaoAtual(); return id ? EXPRESSOES.find(e => e.id === id).rotulo : 'Personalizada'; }
   });
+}
+
+function fileiraDeFormato(rotulo, nomes, niveis) {
+/*
+  \ SERVE PARA: A configuração de uma fileira 'Formato' (a do grupo unido ou a de um lado), para criarFileira.
+  \ É uma função só para as duas, de propósito. Num grupo com 'opcional', a fileira começa com a opção 'Sem'
+  \ (o personagem fica sem a parte); escolher um nível traz a parte de volta.
+*/
+  const grupo = GRUPOS.find(g => g.partes.includes(nomes[0]));
+  const opcional = !!(grupo && grupo.opcional);
+  const valores = (opcional ? ['sem'] : []).concat(niveis);
+  return {
+    rotulo: rotulo, valores: valores, rotulos: valores.map(valor => (valor === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : comSinal(valor))), partesFoco: nomes,
+    lerValor: () => valorDaFileira(nomes),
+    escolher: valor => (valor === 'sem' ? definirSem(nomes) : definirForma(nomes, valor)),
+    simular: valor => nomes.forEach(nome => {
+      if (valor === 'sem') { partesOcultas.add(nome); return; }
+      partesOcultas.delete(nome);
+      formas[nome] = limitarNivel(valor, nome);
+    })
+  };
 }
 
 function criarCartaoGrupo(grupo) {
@@ -2909,22 +3307,12 @@ function criarCartaoGrupo(grupo) {
         caixa.append(chave.rotulo);
       }
       if (temForma) {
-        fileiraUnida = criarFileira({
-          rotulo: 'Formato', valores: niveisDoGrupo(partes), partesFoco: partes,
-          lerValor: () => formas[partes[0]],
-          escolher: nivel => definirForma(partes, nivel),
-          simular: nivel => partes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); })
-        });
+        fileiraUnida = criarFileira(fileiraDeFormato('Formato', partes, niveisDoGrupo(partes)));
         caixa.append(fileiraUnida);
         primeira = fileiraUnida;
       }
       if (podeSeparar) {
-        fileirasLados = partes.map((nome, i) => criarFileira({
-          rotulo: grupo.rotulosPartes[i], valores: niveisDaParte(nome), partesFoco: [nome],
-          lerValor: () => formas[nome],
-          escolher: nivel => definirForma([nome], nivel),
-          simular: nivel => { formas[nome] = limitarNivel(nivel, nome); }
-        }));
+        fileirasLados = partes.map((nome, i) => criarFileira(fileiraDeFormato(grupo.rotulosPartes[i], [nome], niveisDaParte(nome))));
         fileirasLados.forEach(fileira => caixa.append(fileira));
       }
       letras.forEach(letra => {   // a cor segue o interruptor 'Separar', como as formas (uma linha por área)
@@ -2967,9 +3355,10 @@ function criarCartaoGrupo(grupo) {
     resumo: () => {
       const textos = [];
       if (temForma) {
+        const textoDoNivel = nomes => (valorDaFileira(nomes) === 'sem' ? 'sem' : comSinal(formas[nomes[0]]));
         textos.push(podeSeparar && ladosSeparados[grupo.id]
-          ? partes.map((nome, i) => grupo.rotulosPartes[i].replace(/ .*/, '').slice(0, 3) + '. ' + comSinal(formas[nome])).join(' · ')
-          : 'Formato ' + comSinal(formas[partes[0]]));
+          ? partes.map((nome, i) => grupo.rotulosPartes[i].replace(/ .*/, '').slice(0, 3) + '. ' + textoDoNivel([nome])).join(' · ')
+          : valorDaFileira(partes) === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : 'Formato ' + textoDoNivel(partes));
       }
       if (temComprimento) textos.push((temForma ? 'comprimento ' : 'Comprimento ') + comSinal(comprimentos[partes[0]] || 0));
       return textos.join(' · ');
@@ -3010,7 +3399,7 @@ function criarCartaoAltura() {
 
 function painelCor() {
 /*
-  \ SERVE PARA: A aba Cor: os 5 tons de pele (com fotos, como as partes), o botão do molde cinza e o tom livre.
+  \ SERVE PARA: A aba Cor: os 7 tons de pele (com fotos, como as partes), o botão do molde cinza e o tom livre.
   \ O tom livre é um <input type="color">: você escolhe a pele e as sombras são calculadas (rampaDoTom).
 */
   return criarCartao({
@@ -3067,6 +3456,137 @@ function painelSexo() {
   });
 }
 
+// ---------- Roupas e Acessórios: o catálogo de itens no painel ----------
+
+const buscasDeItens = {};
+/*
+  \ SERVE PARA: O filtro de cada guia de itens, enquanto a página está aberta: buscasDeItens.roupas = { texto, etiquetas }.
+  \   texto     : o que está escrito na caixa de busca.
+  \   etiquetas : as etiquetas ligadas nos botões de filtro (um Set). O item precisa ter TODAS elas.
+  \ Fica guardado por guia: trocar de guia e voltar mantém a busca.
+*/
+
+function textoParaBusca(texto) {
+/*
+  \ SERVE PARA: Deixar um texto pronto para comparar numa busca: tudo minúsculo e sem acentos ('Calça' -> 'calca').
+  \ COMO FUNCIONA: normalize('NFD') separa a letra do acento ('ç' vira 'c' + o sinal), e o replace apaga os sinais.
+  \ É usada pelas DUAS buscas: a do painel (itens) e a do editor (partes e peças).
+*/
+  return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function itemPassaNoFiltro(idItem, filtro) {
+/*
+  \ SERVE PARA: Saber se um item aparece com o filtro de agora.
+  \ REGRAS: cada palavra digitada precisa aparecer no nome ou nas etiquetas do item (sem ligar para maiúsculas e acentos),
+  \ e o item precisa ter todas as etiquetas ligadas nos botões de filtro. Busca vazia e nenhum filtro = todos aparecem.
+*/
+  const item = ITENS[idItem];
+  const etiquetas = item.etiquetas || [];
+  const texto = textoParaBusca([item.nome].concat(etiquetas).join(' '));
+  const palavras = textoParaBusca(filtro.texto).split(/\s+/).filter(Boolean);
+  return palavras.every(palavra => texto.includes(palavra)) && [...filtro.etiquetas].every(etiqueta => etiquetas.includes(etiqueta));
+}
+
+function criarCartaoItem(idItem) {
+/*
+  \ SERVE PARA: O cartão de UM item (roupa ou acessório). É o mesmo cartão das partes do corpo (criarCartao), com:
+  \   - a fileira 'Vestir', com duas miniaturas: o personagem Sem e Com o item (o clique veste ou tira);
+  \   - uma linha de cor para cada área do item (a cor vale para todas as peças dele);
+  \   - a chave "Por dentro da calça", nas roupas de cima (ehRoupaDeCima), quando há um cós vestido;
+  \   - a camada (por baixo, principal, por cima), o gênero (unissex, masculina, feminina) e as etiquetas do item, para lembrar por quais palavras ele é achado.
+  \ A foto recorta só as partes que o item veste (as peças dele).
+*/
+  const item = ITENS[idItem];
+  const pecas = pecasDoItem(idItem);
+  return criarCartao({
+    id: 'item-' + idItem,
+    titulo: item.nome,
+    partesFoco: pecas,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Vestir', partesFoco: pecas,
+        valores: [false, true], rotulos: ['Sem', 'Com'],
+        lerValor: () => itensVestidos.has(idItem),
+        escolher: vestir => definirItem(idItem, vestir),
+        simular: vestir => aplicarItem(idItem, vestir)
+      });
+      caixa.append(fileira);
+      if (ehRoupaDeCima(idItem)) {
+        // A chave "Por dentro": só aparece quando há uma roupa de baixo com cós vestida, na mesma camada.
+        const chave = criarChave('Por dentro da calça (ou saia)', dentro => definirPorDentro(idItem, dentro));
+        caixa.append(chave.rotulo);
+        atualizadoresDoPainel.push(() => {
+          chave.rotulo.hidden = !(itensVestidos.has(idItem) && temCosVestido(camadaDoItem(idItem)));
+          chave.caixa.checked = itensPorDentro.has(idItem);
+        });
+      }
+      if (pecas.length) Object.keys(item.cores).forEach(letra => caixa.append(criarLinhaDeCor('Cor · ' + item.cores[letra].rotulo, [pecas[0]], letra)));
+      const camada = CAMADAS[camadaDoItem(idItem)];
+      caixa.append(criarElemento('div', { className: 'etiquetas' }, [
+        criarElemento('span', { className: 'etiqueta etiqueta-camada', textContent: 'Camada: ' + camada.nome, title: 'Ex.: ' + camada.exemplo }),
+        criarElemento('span', { className: 'etiqueta etiqueta-camada', textContent: GENEROS_DE_ITEM[item.genero || 'unissex'] }),
+        ...(item.etiquetas || []).map(etiqueta => criarElemento('span', { className: 'etiqueta', textContent: etiqueta }))
+      ]));
+      return fileira;
+    },
+    resumo: () => (itensVestidos.has(idItem) ? 'Vestido' : 'Não vestido')
+  });
+}
+
+function painelItens(categoria) {
+/*
+  \ SERVE PARA: As guias Roupas e Acessórios: a busca, os filtros por etiqueta e um cartão para cada item da guia.
+  \ ETAPAS:
+  \   1. Pega os itens de ITENS com 'guia' igual a esta categoria e que servem no gênero de agora (generoPermite),
+  \      e o filtro guardado dela (buscasDeItens).
+  \   2. Monta a caixa de busca e um botão para cada etiqueta que aparece nos itens da guia (em ordem alfabética).
+  \   3. Monta TODOS os cartões de uma vez; o filtro só esconde os que não passam (assim a busca não fecha o que você abriu
+  \      e o cursor não sai da caixa enquanto você digita).
+  \   4. Mostra um aviso quando a guia não tem itens ou quando nada passa no filtro.
+  \ DEVOLVE: os pedaços do painel, prontos para pôr na caixa.
+*/
+  const filtro = buscasDeItens[categoria.id] || (buscasDeItens[categoria.id] = { texto: '', etiquetas: new Set() });
+  const ids = Object.keys(ITENS).filter(idItem => ITENS[idItem].guia === categoria.id && generoPermite(idItem));   // só o que serve no gênero de agora
+  const todasEtiquetas = [...new Set(ids.flatMap(idItem => ITENS[idItem].etiquetas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  const busca = criarElemento('input', { type: 'search', className: 'busca-itens', value: filtro.texto,
+    placeholder: 'Buscar em ' + categoria.nome.toLowerCase() + '…', ariaLabel: 'Buscar em ' + categoria.nome });
+  const botoesEtiqueta = todasEtiquetas.map(etiqueta => {
+    const botao = criarElemento('button', { type: 'button', className: 'filtro-etiqueta', textContent: etiqueta, title: 'Mostrar só os itens com a etiqueta "' + etiqueta + '"' });
+    botao.onclick = () => {
+      if (filtro.etiquetas.has(etiqueta)) filtro.etiquetas.delete(etiqueta); else filtro.etiquetas.add(etiqueta);
+      aplicarFiltro();
+    };
+    return botao;
+  });
+  const cartoes = ids.map(idItem => ({ id: idItem, cartao: criarCartaoItem(idItem) }));
+  const aviso = criarElemento('p', { className: 'aviso-itens' });
+
+  const aplicarFiltro = () => {
+    let visiveis = 0;
+    cartoes.forEach(({ id, cartao }) => {
+      const aparece = itemPassaNoFiltro(id, filtro);
+      cartao.hidden = !aparece;
+      if (aparece) visiveis++;
+    });
+    botoesEtiqueta.forEach(botao => botao.setAttribute('aria-pressed', filtro.etiquetas.has(botao.textContent) ? 'true' : 'false'));
+    aviso.textContent = !ids.length ? 'Ainda não há itens em ' + categoria.nome.toLowerCase() + '. Eles chegam em breve!'
+      : visiveis ? '' : 'Nenhum item com essa busca.';
+    aviso.hidden = !aviso.textContent;
+  };
+  busca.oninput = () => { filtro.texto = busca.value; aplicarFiltro(); };
+
+  const caixaBusca = criarElemento('div', { className: 'busca-itens-caixa' }, [busca]);
+  if (botoesEtiqueta.length) caixaBusca.append(criarElemento('div', { className: 'filtros-etiquetas', role: 'group', ariaLabel: 'Filtrar por etiqueta' }, botoesEtiqueta));
+  aplicarFiltro();
+
+  const pedacos = document.createDocumentFragment();
+  pedacos.append(caixaBusca, ...cartoes.map(c => c.cartao), aviso,
+    criarElemento('p', { className: 'painel-rodape', textContent: 'Dica: vestir um item só tira outro da mesma camada que cobre o mesmo lugar (uma calça tira a outra; a camiseta por baixo fica). A cor muda a peça inteira.' }));
+  return pedacos;
+}
+
 function painelEmBreve(categoria) {
 /* \ SERVE PARA: Categoria que ainda não existe: um esboço de como vai ficar e o roteiro do projeto (ROTEIRO). */
   const vagas = criarElemento('div', { className: 'vagas' });
@@ -3077,7 +3597,6 @@ function painelEmBreve(categoria) {
     vagas
   ]);
 
-  if (categoria.busca) esboco.insertBefore(criarElemento('input', { type: 'search', className: 'editor-busca busca-itens', placeholder: 'Buscar ' + categoria.nome.toLowerCase() + '… (em breve)', disabled: true, ariaLabel: 'Buscar em ' + categoria.nome }), vagas);
 
   const estados = { feito: 'pronto', agora: 'em andamento', depois: 'depois' };
   const lista = criarElemento('ol', { className: 'roteiro' });
@@ -3120,8 +3639,8 @@ function abrirCategoria(id, peloClique) {
   $('tituloCategoria').textContent = categoria.nome;
   $('descCategoria').textContent = categoria.desc;
   renderizarPainel();
-  $('btTodas').hidden = !!(categoria.bloqueado || categoria.tipo);   // painéis especiais só têm um cartão
-  if (peloClique && categoria.bloqueado) falar(sortear(FALAS.breve), true);
+  $('btTodas').hidden = !!(categoria.bloqueado || (categoria.tipo && categoria.tipo !== 'itens'));   // cor e gênero só têm um cartão; itens têm vários
+  if (peloClique && categoria.bloqueado) falar(sortearFala(FALAS.breve), true);
 }
 
 function renderizarPainel() {
@@ -3129,7 +3648,7 @@ function renderizarPainel() {
   \ SERVE PARA: Montar os cartões da categoria escolhida.
   \ ETAPAS:
   \   1. Esvazia o painel e as listas de atualizadores e fileiras (os cartões antigos vão embora).
-  \   2. Monta o painel certo: em breve, cor, gênero, ou o cartão Altura (se houver) + um cartão por grupo.
+  \   2. Monta o painel certo: em breve, cor, gênero, itens (roupas e acessórios), ou o cartão Altura (se houver) + um cartão por grupo.
   \   3. Atualiza tudo (valores, botões ativos, miniaturas).
 */
   const categoria = CATEGORIAS.find(c => c.id === categoriaAtual);
@@ -3141,6 +3660,7 @@ function renderizarPainel() {
   if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
   else if (categoria.tipo === 'cor') caixa.append(painelCor());
   else if (categoria.tipo === 'sexo') caixa.append(painelSexo());
+  else if (categoria.tipo === 'itens') caixa.append(painelItens(categoria));
   else {
     if (categoria.alturaGeral) caixa.append(criarCartaoAltura());
     if (categoria.expressoes) caixa.append(criarCartaoExpressoes());
@@ -3206,14 +3726,14 @@ let animandoRealce = false;   // se a animação já está rodando
 
 function realcar(partes, duasVezes) {
 /*
-  \ SERVE PARA: Fazer partes piscarem (contorno verde + brilho). Sem lista = o corpo todo.
+  \ SERVE PARA: Fazer partes piscarem (contorno verde + brilho). Sem lista = tudo o que está na tela (corpo e peças vestidas).
   \ COMO FUNCIONA:
   \   - Pisca DUAS vezes quando são partes diferentes das últimas (ou ao abrir o cartão delas: duasVezes = true);
   \     pisca UMA vez quando você continua trocando as variações das mesmas partes.
   \   - A animação redesenha o quadro a cada quadro do navegador (requestAnimationFrame) até o realce acabar.
   \     Se ela já está rodando, só troca o realce: não cria uma segunda animação.
 */
-  const lista = partes || Object.keys(PARTES);
+  const lista = partes || partesNaTela();
   const chave = lista.slice().sort().join(',');
   const vezes = (duasVezes || chave !== ultimoRealce) ? 2 : 1;
   ultimoRealce = chave;
@@ -3468,6 +3988,16 @@ function pular() {
   canvasTela.classList.add('pulo');
 }
 
+let ultimaFraseSorteada = '';
+/* \ SERVE PARA: A última frase sorteada, para o sorteio não repetir a mesma duas vezes seguidas. */
+
+function sortearFala(lista) {
+/* \ SERVE PARA: Sortear uma frase da lista, diferente da última dita (se a lista tiver mais de uma). */
+  const opcoes = lista.length > 1 ? lista.filter(frase => frase !== ultimaFraseSorteada) : lista;
+  ultimaFraseSorteada = sortear(opcoes);
+  return ultimaFraseSorteada;
+}
+
 function reagir(tipo, sentido) {
 /*
   \ SERVE PARA: A resposta do personagem a cada mudança: pulinho, bip (mais agudo quando cresce) e às vezes uma fala.
@@ -3482,7 +4012,7 @@ function reagir(tipo, sentido) {
   else lista = FALAS[tipo];
   if (!lista) return;
   const sempre = tipo === 'aleatorio' || tipo === 'padrao';
-  if (sempre || Math.random() < 0.55) falar(sortear(lista), sempre);
+  if (sempre || Math.random() < 0.55) falar(sortearFala(lista), sempre);
 }
 
 
@@ -3710,13 +4240,13 @@ function entradasDoEditor() {
   \ SERVE PARA: A lista de tudo o que o editor pode abrir: [{ id, rotulo, guia, etiquetas }].
   \   id       : a chave em PARTES (é o valor do seletor 'Parte').
   \   rotulo   : o nome amigável (o do cartão da interface; 'Braço esq.' quando o grupo tem dois lados).
-  \   guia     : a guia da interface a que pertence (Corpo, Cabeça, Rosto, Acessórios...), descoberta pelos GRUPOS.
+  \   guia     : a guia da interface a que pertence (Corpo, Cabeça, Rosto, Roupas...), descoberta pelos GRUPOS.
   \              Parte fora de qualquer grupo (a faixaOlhos) fica na guia das partes que se encaixam nela por âncora; sem filhas (as mãos), em 'corpo'.
   \   etiquetas: palavras extras para a busca (opcional: 'etiquetas' dentro da parte). A busca olha o nome, o rótulo, a guia e elas.
-  \ ACESSÓRIOS (futuro): quando os itens existirem, é só acrescentar aqui uma entrada por item (com guia: 'acessorios' e etiquetas
-  \ como 'óculos', 'chapéu'). O filtro de guias e a busca já funcionam para qualquer quantidade.
+  \ As PEÇAS dos itens entram também: rótulo 'Nome do item · Parte que veste' (ex.: 'Calça jeans do Edu · Quadril'),
+  \ na guia do item (Roupas ou Acessórios) e com as etiquetas do item.
 */
-  return Object.keys(PARTES).map(nome => {
+  const entradaDoCorpo = nome => {
     const grupo = GRUPOS.find(g => g.partes.includes(nome));
     const categoria = grupo && CATEGORIAS.find(c => c.grupos && c.grupos.includes(grupo.id));
     const lado = grupo && grupo.rotulosPartes ? grupo.rotulosPartes[grupo.partes.indexOf(nome)] : null;
@@ -3727,6 +4257,11 @@ function entradasDoEditor() {
       guia: categoria ? categoria.id : (categoriaDeFilha || 'corpo'),
       etiquetas: PARTES[nome].etiquetas || []
     };
+  };
+  return Object.keys(PARTES).map(nome => {
+    if (!ehPeca(nome)) return entradaDoCorpo(nome);
+    const item = ITENS[PARTES[nome].item];
+    return { id: nome, rotulo: item.nome + ' · ' + entradaDoCorpo(PARTES[nome].veste).rotulo, guia: item.guia, etiquetas: item.etiquetas || [] };
   });
 }
 
@@ -3769,12 +4304,11 @@ function atualizarListaDoEditor() {
   \ A busca ignora maiúsculas e acentos e exige que todas as palavras digitadas apareçam. Se a parte aberta continua na lista,
   \ ela continua aberta; se saiu, o editor abre a primeira da lista (se a lista ficou vazia, não muda nada).
 */
-  const limpar = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const palavras = limpar(editor.campoBusca.value).split(/\s+/).filter(Boolean);
+  const palavras = textoParaBusca(editor.campoBusca.value).split(/\s+/).filter(Boolean);
   const guiaPor = Object.fromEntries(CATEGORIAS.map(c => [c.id, c.nome]));
   const lista = entradasDoEditor().filter(e => {
     if (editor.filtroGuia !== 'todas' && e.guia !== editor.filtroGuia) return false;
-    const texto = limpar([e.id, e.rotulo, guiaPor[e.guia]].concat(e.etiquetas).join(' '));
+    const texto = textoParaBusca([e.id, e.rotulo, guiaPor[e.guia]].concat(e.etiquetas).join(' '));
     return palavras.every(p => texto.includes(p));
   });
   const aberta = editor.seletorParte.value;
@@ -3784,17 +4318,17 @@ function atualizarListaDoEditor() {
   if (!lista.length) return;
   const manter = lista.some(e => e.id === aberta);
   editor.seletorParte.value = manter ? aberta : lista[0].id;
-  if (!manter && editor.seletorNivel && editor.seletorNivel.options.length) { editor.seletorNivel.value = String(formas[editor.seletorParte.value] || 0); carregarMatriz(); }
+  if (!manter && editor.seletorNivel && editor.seletorNivel.options.length) { editor.seletorNivel.value = String(nivelEmUso(editor.seletorParte.value)); carregarMatriz(); }
 }
 
 function criarEditor() {
 /*
   \ SERVE PARA: Montar o painel do editor (começa escondido; o botão Desenvolvedor mostra).
   \ ETAPAS:
-  \   1. Cria os campos (parte, nível, x, y, largura, altura), a paleta de dígitos e os botões de ferramenta.
+  \   1. Cria os campos (parte, nível, x, y, largura, altura), a paleta de dígitos e os botões de ferramenta (só ícones).
   \   2. Monta o painel em duas partes:
-  \      - a parte FIXA (fica grudada no alto do editor ao rolar): guias, busca, parte, nível, ferramentas, paleta,
-  \        a grade e os avisos;
+  \      - a parte FIXA (fica grudada no alto do editor ao rolar): guias, busca, parte, nível, a "mesa de desenho"
+  \        (paleta em pé | grade | ferramentas em pé) e os avisos;
   \      - os BLOCOS que abrem e fecham, um por assunto: Criar item novo, Posição e tamanho, Cores A–D, Âncoras, Linhas elásticas,
   \        Seleção e ações, Código (função blocoDoEditor).
   \   3. Liga os eventos: trocar parte/nível, mudar x/y/tamanho, mouse na grade e teclado.
@@ -3833,9 +4367,9 @@ function criarEditor() {
   editor.campoY = campoNumero(0);
   editor.campoLargura = campoNumero(1, { min: 1, max: 64 });
   editor.campoAltura = campoNumero(1, { min: 1, max: 64 });
-  editor.caixaDestacar = criarElemento('input', { type: 'checkbox', checked: true });
   editor.caixaColarSemZero = criarElemento('input', { type: 'checkbox', checked: false });
-  editor.caixaVerAncoras = criarElemento('input', { type: 'checkbox', checked: true });
+  editor.destacar = true;     // pinta o retângulo azul da parte em edição no quadro (botão com o olho)
+  editor.verAncoras = true;   // mostra as âncoras da parte em edição no quadro (botão com o alvo)
 
   editor.paleta = criarElemento('div', { className: 'editor-paleta' });
   editor.botoesPaleta = [];
@@ -3869,11 +4403,21 @@ function criarEditor() {
   });
 
   const botao = (texto, acao, dica) => criarElemento('button', { type: 'button', textContent: texto, title: dica || '', onclick: acao });
+  const botaoIcone = (icone, dica, acao) => {
+    // Um botão só com ícone (coluna da direita da grade). O nome aparece ao passar o mouse (title) e é lido pelo leitor de tela (aria-label).
+    const botaoNovo = criarElemento('button', { type: 'button', className: 'editor-icone', title: dica, innerHTML: iconeSvg(ICONES_BOTOES[icone]), onclick: acao });
+    botaoNovo.setAttribute('aria-label', dica.replace(/[.:].*/, ''));
+    return botaoNovo;
+  };
   editor.botoesFerramenta = {
-    pintar: botao('Pintar', () => escolherFerramenta('pintar')),
-    selecionar: botao('Selecionar', () => escolherFerramenta('selecionar')),
-    ancora: botao('Âncora', () => escolherFerramenta('ancora'), 'Clique numa célula para pôr a âncora escolhida'),
-    elastica: botao('Elástica', () => escolherFerramenta('elastica'), 'Clique numa linha para marcar/desmarcar como elástica (repete ou some ao mudar o comprimento)')
+    pintar: botaoIcone('pincel', 'Pintar: clique ou arraste na grade. Atalhos: 0 a 7 escolhem o tom', () => escolherFerramenta('pintar')),
+    selecionar: botaoIcone('selecao', 'Selecionar: arraste para marcar um retângulo (as ações ficam em "Seleção e ações")', () => escolherFerramenta('selecionar')),
+    ancora: botaoIcone('ancora', 'Âncora: clique numa célula para pôr a âncora escolhida no bloco "Âncoras"', () => escolherFerramenta('ancora')),
+    elastica: botaoIcone('elastica', 'Elástica: clique numa linha para marcar ou desmarcar (repete ou some ao mudar o comprimento)', () => escolherFerramenta('elastica'))
+  };
+  editor.botoesVisao = {
+    destacar: botaoIcone('olho', 'Destacar no quadro: o retângulo azul mostra onde fica a parte em edição', () => alternarVisao('destacar')),
+    verAncoras: botaoIcone('alvo', 'Ver âncoras no quadro: os pontos coloridos de encaixe da parte', () => alternarVisao('verAncoras'))
   };
 
   editor.seletorListaElastica = criarElemento('select', { title: 'Em qual lista a linha entra', onchange: marcarElasticas });
@@ -3892,21 +4436,33 @@ function criarEditor() {
   editor.campoCodigo = criarElemento('textarea', { className: 'editor-codigo', readOnly: true, rows: 6, spellcheck: false });
   editor.campoCodigo.setAttribute('wrap', 'off');
 
-  // O lugar para CRIAR um item novo (roupa ou acessório). Por enquanto são só os campos: o botão 'Criar item' fica
-  // desligado até a frente de Desenvolvimento ligar estes campos ao catálogo de itens. Os campos ficam em editor.criar
-  // para essa ligação achar tudo num lugar só.
+  // O lugar para CRIAR um item novo (roupa ou acessório). Os campos ficam em editor.criar; o botão chama criarItemNovo.
   editor.criar = {
     nome: criarElemento('input', { type: 'text', placeholder: 'ex.: Calça jeans', className: 'editor-campo-largo', maxLength: 40 }),
     guia: criarElemento('select', {}, CATEGORIAS.filter(categoria => categoria.busca).map(categoria => criarElemento('option', { value: categoria.id, textContent: categoria.nome }))),
     etiquetas: criarElemento('input', { type: 'text', placeholder: 'separe por vírgula: jeans, casual', className: 'editor-campo-largo' }),
-    prendeEm: criarElemento('select', {}, opcoesPorGuia(entradasDoEditor())),
+    veste: criarElemento('select', { multiple: true, size: 6, title: 'Ctrl+clique (ou Cmd+clique) para escolher mais de uma parte' }),
+    cobre: criarElemento('input', { type: 'checkbox', checked: true }),
+    genero: criarElemento('select', {}, Object.keys(GENEROS_DE_ITEM).map(id => criarElemento('option', { value: id, textContent: GENEROS_DE_ITEM[id] }))),
+    camada: criarElemento('select', {}, CAMADAS.map(camada => criarElemento('option', { value: camada.id, textContent: camada.nome + ' (' + camada.exemplo + ')', selected: camada.id === 'principal' }))),
+    faixaDe: criarElemento('select', {}, [['', 'a parte toda'], ['cima', 'só as linhas de cima'], ['baixo', 'só as linhas de baixo']]
+      .map(([valor, texto]) => criarElemento('option', { value: valor, textContent: texto }))),
+    faixaLinhas: campoNumero(2, { min: 1, max: 64 }),
     largura: campoNumero(16, { min: 1, max: 64 }),
     altura: campoNumero(16, { min: 1, max: 64 }),
-    botao: criarElemento('button', { type: 'button', className: 'editor-botao-criar', textContent: 'Criar item', disabled: true,
-      title: 'Em breve: este botão será ligado ao catálogo de itens (frente de Desenvolvimento)' })
+    botao: criarElemento('button', { type: 'button', className: 'editor-botao-criar', textContent: 'Criar item', onclick: criarItemNovo,
+      title: 'Cria o item, veste no personagem e abre a primeira peça no editor' }),
+    aviso: criarElemento('span', { className: 'editor-dica' })
   };
-  /* \ guia: só as guias de itens (as que têm 'busca' em CATEGORIAS: Roupas e Acessórios).
-     \ prendeEm: a parte do corpo onde o item se encaixa por âncora (a mesma lista do seletor 'Parte', dividida por guia). */
+  atualizarListaVeste();
+  /* \ guia     : só as guias de itens (as que têm 'busca' em CATEGORIAS: Roupas e Acessórios).
+     \ veste    : as partes do CORPO que o item veste (uma peça para cada uma). Dá para escolher várias (a calça veste 3).
+     \ camada   : de dentro para fora (CAMADAS). Decide quem tira quem e quem fica por cima na mesma parte.
+     \ faixaDe e faixaLinhas: a peça cobre a parte toda, ou só as N linhas de cima ou de baixo (vale para todas as peças do item;
+     \            no código dá para mudar peça por peça).
+     \ cobre    : ligado = cada peça já nasce com a silhueta da parte na cor A (a skin); depois você desenha os detalhes.
+     \            Desligado = a peça nasce vazia, com Largura x Altura, para desenhar um formato próprio (chapéu, saia...).
+     \ aviso    : a resposta do botão (o que foi criado, ou o que falta preencher). */
 
   // 2. a montagem do painel: a parte FIXA (sempre à vista) e os BLOCOS que abrem e fecham
   const rotulo = (texto, campo) => criarElemento('label', { className: 'editor-rotulo' }, [document.createTextNode(texto + ' '), campo]);
@@ -3919,10 +4475,18 @@ function criarEditor() {
     linha([editor.campoBusca, editor.textoContagem]),
     criarElemento('div', { className: 'editor-linha editor-linha-parte' }, [rotulo('Parte', editor.seletorParte), editor.seletorNivel,
       botao('+ Novo', () => abrirBlocoDoEditor('criar'), 'Criar uma roupa ou um acessório novo')]),
-    linha([editor.botoesFerramenta.pintar, editor.botoesFerramenta.selecionar, editor.botoesFerramenta.ancora, editor.botoesFerramenta.elastica,
-      botao('Desfazer', desfazerEditor, 'Desfaz a última mudança no desenho. Atalho: Ctrl+Z')]),
-    editor.paleta,
-    criarElemento('div', { className: 'editor-caixa' }, [editor.grade]),
+    // A "mesa de desenho": a paleta em pé à esquerda, a grade no meio e as ferramentas (só ícones) à direita.
+    criarElemento('div', { className: 'editor-mesa' }, [
+      editor.paleta,
+      criarElemento('div', { className: 'editor-caixa' }, [editor.grade]),
+      criarElemento('div', { className: 'editor-ferramentas', role: 'toolbar', ariaLabel: 'Ferramentas do editor' }, [
+        editor.botoesFerramenta.pintar, editor.botoesFerramenta.selecionar, editor.botoesFerramenta.ancora, editor.botoesFerramenta.elastica,
+        criarElemento('hr'),
+        botaoIcone('desfazer', 'Desfazer: volta a última mudança no desenho. Atalho: Ctrl+Z', desfazerEditor),
+        criarElemento('hr'),
+        editor.botoesVisao.destacar, editor.botoesVisao.verAncoras
+      ])
+    ]),
     editor.textoSelecao,
     editor.textoStatus
   ]);
@@ -3931,17 +4495,23 @@ function criarEditor() {
     blocoDoEditor('criar', 'Criar item novo', [
       criarElemento('div', { className: 'editor-formulario' }, [
         campoTamanho('Nome', editor.criar.nome), campoTamanho('Guia', editor.criar.guia),
-        campoTamanho('Etiquetas (para a busca)', editor.criar.etiquetas), campoTamanho('Prende em', editor.criar.prendeEm),
-        campoTamanho('Largura', editor.criar.largura), campoTamanho('Altura', editor.criar.altura)
+        campoTamanho('Etiquetas (para a busca)', editor.criar.etiquetas), campoTamanho('Veste (Ctrl+clique: várias)', editor.criar.veste),
+        campoTamanho('Largura (sem cobrir)', editor.criar.largura), campoTamanho('Altura (sem cobrir)', editor.criar.altura)
       ]),
-      linha([editor.criar.botao, criarElemento('span', { className: 'editor-dica', textContent: 'Em breve: o catálogo de itens está sendo preparado.' })])
+      criarElemento('div', { className: 'editor-formulario' }, [
+        campoTamanho('Camada', editor.criar.camada), campoTamanho('Gênero da roupa', editor.criar.genero),
+        criarElemento('div', { className: 'editor-campo' }, [criarElemento('span', { textContent: 'Cobrir' }),
+          criarElemento('div', { className: 'editor-linha' }, [editor.criar.faixaDe, editor.criar.faixaLinhas, criarElemento('span', { className: 'editor-dica', textContent: 'linhas' })])])
+      ]),
+      linha([rotulo('Cobrir a parte com a cor A (skin)', editor.criar.cobre)]),
+      linha([editor.criar.botao, editor.criar.aviso])
     ]),
     blocoDoEditor('posicao', 'Posição e tamanho', [
       criarElemento('div', { className: 'editor-campos' }, [
         campoTamanho('x', editor.campoX), campoTamanho('y', editor.campoY),
         campoTamanho('Largura', editor.campoLargura), campoTamanho('Altura', editor.campoAltura)
       ]),
-      linha([botao('Cortar vazio', cortarVazio, 'Tira as linhas e colunas vazias (0) das bordas'), rotulo('Destacar no quadro', editor.caixaDestacar)])
+      linha([botao('Cortar vazio', cortarVazio, 'Tira as linhas e colunas vazias (0) das bordas')])
     ]),
     blocoDoEditor('cores', 'Cores de origem A–D', [
       criarElemento('p', { className: 'editor-dica', textContent: 'A cor e a opacidade (%) que cada letra tem nesta parte, quando o usuário ainda não escolheu outra.' }),
@@ -3949,7 +4519,7 @@ function criarEditor() {
     ]),
     blocoDoEditor('ancoras', 'Âncoras', [
       linha([rotulo('Âncora', editor.seletorAncora), editor.campoNomeAncora]),
-      linha([botao('Remover âncora', removerAncora, 'Tira a âncora escolhida deste nível (o nível passa a usar a do nível 0)'), rotulo('Ver âncoras no quadro', editor.caixaVerAncoras)]),
+      linha([botao('Remover âncora', removerAncora, 'Tira a âncora escolhida deste nível (o nível passa a usar a do nível 0)')]),
       editor.textoAncora
     ]),
     blocoDoEditor('elasticas', 'Linhas elásticas', [
@@ -3987,8 +4557,6 @@ function criarEditor() {
   editor.seletorNivel.onchange = carregarMatriz;
   editor.campoX.oninput = () => { renderizarGrade(); aplicarMatriz(true); };
   editor.campoY.oninput = () => { renderizarGrade(); aplicarMatriz(true); };
-  editor.caixaDestacar.onchange = () => aplicarMatriz(false);
-  editor.caixaVerAncoras.onchange = () => aplicarMatriz(false);
   editor.campoLargura.onchange = redimensionar;
   editor.campoAltura.onchange = redimensionar;
 
@@ -4003,7 +4571,7 @@ function criarEditor() {
 
   // 4. começa no nível atual da parte
   NIVEIS.forEach(nivel => editor.seletorNivel.append(criarElemento('option', { value: String(nivel) })));
-  editor.seletorNivel.value = String(formas[editor.seletorParte.value] || 0);
+  editor.seletorNivel.value = String(nivelEmUso(editor.seletorParte.value));
   carregarMatriz();
 }
 
@@ -4065,11 +4633,28 @@ function escolherFerramenta(nome) {
 }
 
 function marcarFerramentas() {
-/* \ SERVE PARA: Acender o dígito escolhido na paleta e o botão da ferramenta ativa. */
+/* \ SERVE PARA: Acender o dígito escolhido na paleta, o botão da ferramenta ativa e os botões de "ver" que estão ligados. */
   editor.botoesPaleta.forEach((botao, digito) => botao.classList.toggle('ativo', digito === editor.digito));
   editor.botoesLetra.forEach((botao, i) => botao.classList.toggle('ativo', ['', 'A', 'B', 'C', 'D'][i] === editor.letra));
   pintarPaletaDoEditor();
-  Object.keys(editor.botoesFerramenta).forEach(nome => editor.botoesFerramenta[nome].classList.toggle('ativo', nome === editor.ferramenta));
+  Object.keys(editor.botoesFerramenta).forEach(nome => {
+    editor.botoesFerramenta[nome].classList.toggle('ativo', nome === editor.ferramenta);
+    editor.botoesFerramenta[nome].setAttribute('aria-pressed', nome === editor.ferramenta ? 'true' : 'false');
+  });
+  Object.keys(editor.botoesVisao).forEach(nome => {
+    editor.botoesVisao[nome].classList.toggle('ativo', editor[nome]);
+    editor.botoesVisao[nome].setAttribute('aria-pressed', editor[nome] ? 'true' : 'false');
+  });
+}
+
+function alternarVisao(nome) {
+/*
+  \ SERVE PARA: Os dois botões de "ver" da coluna de ferramentas: 'destacar' (retângulo azul da parte no quadro)
+  \ e 'verAncoras' (os pontos de encaixe no quadro). Cada clique liga ou desliga, acende o botão e redesenha.
+*/
+  editor[nome] = !editor[nome];
+  marcarFerramentas();
+  aplicarMatriz(false);
 }
 
 
@@ -4101,7 +4686,7 @@ function editarCorDeOrigem(letra, hex, alfa) {
   if (nova) parte.cores[letra] = { rotulo: 'Cor ' + letra, padrao: hex, opcoes: [hex] };
   else parte.cores[letra].padrao = hex;
   if (alfa !== undefined) { if (alfa >= 1) delete parte.cores[letra].alfa; else parte.cores[letra].alfa = alfa; }   // 100% = opaca = sem o campo
-  if (coresDasPartes[nome]) { delete coresDasPartes[nome][letra]; if (!Object.keys(coresDasPartes[nome]).length) delete coresDasPartes[nome]; }
+  esquecerCor(donoDaCor(nome), letra);
   editor.coresDeOrigem[letra].parentElement.classList.remove('sem-area');
   marcarFerramentas();
   renderizarGrade();
@@ -4123,12 +4708,33 @@ function pintarPaletaDoEditor() {
 }
 
 function pintarCelula(celula, pixel) {
-/* \ SERVE PARA: Dar a uma célula da grade a cor e o texto do pixel ('4' ou 'A4'; texto claro em cores escuras e vice-versa). */
+/*
+  \ SERVE PARA: Dar a uma célula da grade a cor e o texto do pixel ('4' ou 'A4'; texto claro em cores escuras e vice-versa).
+  \ Numa peça com 'cobre', a célula vazia (0) mostra, escurecida, a SILHUETA que vai por baixo (veja pixelDaSilhueta):
+  \ assim dá para desenhar os detalhes vendo onde a roupa está. O 0 continua sendo 0 (a silhueta não entra no código).
+*/
   const digito = Number(pixel.slice(-1));
+  const silhueta = digito === 0 ? pixelDaSilhueta(Number(celula.dataset.linha), Number(celula.dataset.coluna)) : null;
   celula.textContent = pixel;
-  celula.classList.toggle('vazio', digito === 0);
-  celula.style.backgroundColor = digito === 0 ? '' : corDoPixel(editor.seletorParte.value, pixel);
+  celula.classList.toggle('vazio', digito === 0 && !silhueta);
+  celula.classList.toggle('silhueta', !!silhueta);
+  celula.style.backgroundColor = silhueta ? corDoPixel(editor.seletorParte.value, silhueta) : digito === 0 ? '' : corDoPixel(editor.seletorParte.value, pixel);
   celula.style.color = digito === 0 ? '#777777' : (digito <= 3 ? '#ffffff' : '#000000');
+}
+
+function pixelDaSilhueta(linha, coluna) {
+/*
+  \ SERVE PARA: O pixel da silhueta que fica por baixo de uma célula da grade, quando a peça aberta tem 'cobre'. Ex.: 'A4'.
+  \ COMO FUNCIONA: acha o desenho da parte do corpo (no nível do editor) e lê o pixel que cai no mesmo ponto do plano 64x64.
+  \ DEVOLVE: o pixel com a letra da área, ou null (a parte não é uma peça com 'cobre', ou ali o corpo está vazio).
+*/
+  const parte = PARTES[editor.seletorParte.value];
+  if (!parte || !parte.cobre) return null;
+  const corpo = figurinhaDoNivel(PARTES[parte.veste], Number(editor.seletorNivel.value));
+  if (!linhasCobertas(editor.seletorParte.value).includes(posicaoY() + linha - corpo.y)) return null;   // fora da faixa coberta
+  const linhaDoCorpo = corpo.linhas[posicaoY() + linha - corpo.y];
+  const pixel = linhaDoCorpo !== undefined ? celulasDaLinha(linhaDoCorpo)[posicaoX() + coluna - corpo.x] : undefined;
+  return (pixel && pixel !== '0') ? parte.cobre + pixel.slice(-1) : null;
 }
 
 function renderizarGrade() {
@@ -4274,6 +4880,7 @@ function alternarElastica(linha) {
   \ SERVE PARA: Ferramenta 'Elástica': põe ou tira a linha clicada da lista escolhida (linhas, mais ou menos).
   \ COMO FUNCIONA: o número guardado é o y do plano (y da matriz + linha). Lista vazia é apagada; 'elasticas' vazio também.
 */
+  if (avisarPecaSemElastica()) return;
   const parte = PARTES[editor.seletorParte.value], lista = editor.seletorListaElastica.value;
   const y = posicaoY() + linha;
   if (!parte.elasticas) parte.elasticas = {};
@@ -4288,6 +4895,7 @@ function alternarElastica(linha) {
 
 function limparElasticas() {
 /* \ SERVE PARA: Esvaziar a lista de linhas elásticas escolhida da parte em edição. */
+  if (avisarPecaSemElastica()) return;
   const parte = PARTES[editor.seletorParte.value];
   if (parte.elasticas) {
     delete parte.elasticas[editor.seletorListaElastica.value];
@@ -4297,9 +4905,23 @@ function limparElasticas() {
   aplicarMatriz(false);
 }
 
+function avisarPecaSemElastica() {
+/*
+  \ SERVE PARA: Impedir que uma peça de item ganhe linhas elásticas próprias: ela estica com as da parte que veste.
+  \ DEVOLVE: true (e escreve o aviso) se a parte aberta é uma peça; false se é uma parte do corpo.
+*/
+  const nome = editor.seletorParte.value;
+  if (!ehPeca(nome)) return false;
+  editor.textoStatus.textContent = 'Peças não têm linhas elásticas próprias: esticam com as da parte que vestem ("' + PARTES[nome].veste + '"). Mude lá.';
+  return true;
+}
+
 function marcarElasticas() {
-/* \ SERVE PARA: Pintar de azul o número das linhas elásticas da lista escolhida, com a posição delas na lista (↕1,2...). */
-  const parte = PARTES[editor.seletorParte.value];
+/*
+  \ SERVE PARA: Pintar de azul o número das linhas elásticas da lista escolhida, com a posição delas na lista (↕1,2...).
+  \ Numa peça de item mostra as da parte que ela veste (são essas que esticam a peça).
+*/
+  const parte = PARTES[parteGuia(editor.seletorParte.value)];
   const lista = (parte.elasticas && parte.elasticas[editor.seletorListaElastica.value]) || [];
   const y0 = posicaoY();
   editor.cabecalhosLinhas.forEach((cabecalho, linha) => {
@@ -4576,6 +5198,8 @@ function carregarMatriz() {
   \   1. Ajusta as opções de nível e lê o desenho (nível sem desenho mostra o do 0, para servir de ponto de partida).
   \   2. Copia o desenho para a matriz (texto -> pixels) e as âncoras (só se o nível existe de verdade, próprio ou emprestado do masculino).
   \   3. Zera a seleção e o desfazer, refaz a grade e põe o personagem nesse nível (sem entrar no histórico).
+  \      Numa peça de item, quem muda de nível é a parte que ela veste, e o item é vestido (para aparecer no quadro).
+  \      Uma parte que estava SEM (opção 'Sem' do painel) volta a aparecer.
 */
   atualizarOpcoesNivel();
   const nome = editor.seletorParte.value, nivel = Number(editor.seletorNivel.value);
@@ -4593,7 +5217,9 @@ function carregarMatriz() {
   atualizarCoresDeOrigem();
   renderizarGrade();
 
-  formas[nome] = nivel;
+  if (ehPeca(nome) && !itensVestidos.has(PARTES[nome].item)) aplicarItem(PARTES[nome].item, true);
+  partesOcultas.delete(parteGuia(nome));   // a parte que está SEM volta a aparecer, para dar para ver o que se desenha
+  formas[parteGuia(nome)] = nivel;
   atualizarTela();
   aplicarMatriz(false);
 }
@@ -4601,7 +5227,7 @@ function carregarMatriz() {
 function restaurarNivel() {
 /* \ SERVE PARA: Voltar o nível em edição ao desenho original do script (PARTES_ORIGINAIS), no corpo-base de agora. Nível que não existia é apagado. */
   const nome = editor.seletorParte.value, nivel = editor.seletorNivel.value;
-  const originais = niveisDoSexo(PARTES_ORIGINAIS[nome], false);
+  const originais = PARTES_ORIGINAIS[nome] ? niveisDoSexo(PARTES_ORIGINAIS[nome], false) : null;   // um item criado agora no editor não tem original
   const original = originais && originais[nivel];
   if (original) niveisDoSexo(PARTES[nome], true)[nivel] = JSON.parse(JSON.stringify(original));
   else if (niveisDoSexo(PARTES[nome], false)) delete niveisDoSexo(PARTES[nome], false)[nivel];
@@ -4641,48 +5267,198 @@ function aplicarMatriz(gravar) {
   \   2. Se for para gravar, troca o desenho do nível em PARTES (com as âncoras, se houver), no corpo-base de agora.
   \   3. Escreve o código pronto: as regras da parte (em comentário) e o nível, linha por linha, com o y de cada linha.
   \   4. Escreve o status: tamanho, área ocupada e, se a parte está presa a outra, quanto ela está deslocada no desenho.
-  \   5. Atualiza o retângulo amarelo, redesenha e, se gravou, refaz as miniaturas do painel.
+  \   5. Atualiza o retângulo azul, redesenha e, se gravou, refaz as miniaturas do painel.
 */
   const nome = editor.seletorParte.value, nivel = editor.seletorNivel.value, parte = PARTES[nome];
   const x = posicaoX(), y = posicaoY();
   const linhas = editor.matriz.map(linha => linha.join('')), largura = editor.matriz[0].length;
   const temAncoras = Object.keys(editor.ancoras).length > 0;
 
+  const desenhoNovo = { x: x, y: y, linhas: linhas };
+  if (temAncoras) desenhoNovo.ancoras = JSON.parse(JSON.stringify(editor.ancoras));
   if (gravar) {
-    const desenhoNovo = { x: x, y: y, linhas: linhas };
-    if (temAncoras) desenhoNovo.ancoras = JSON.parse(JSON.stringify(editor.ancoras));
-    niveisDoSexo(parte, true)[nivel] = desenhoNovo;
+    const vazio = linhas.every(linha => /^0*$/.test(linha)) && !temAncoras;
+    if (parte.veste && vazio) delete niveisDoSexo(parte, true)[nivel];   // peça sem nenhum detalhe neste nível: não guarda um desenho só de 0
+    else niveisDoSexo(parte, true)[nivel] = desenhoNovo;
   }
 
-  let codigo = codigoDasRegras(parte);
-  if (sexoAtual !== SEXOS[0].id) codigo += '// versão ' + sexoAtual + ': cole este nível dentro de  sexos: { ' + sexoAtual + ': { niveis: { ... } } }  da parte\n';
-  codigo += "'" + nivel + "': {\n  x: " + x + ', y: ' + y + ',\n';
-  if (temAncoras) codigo += '  ancoras: { ' + Object.keys(editor.ancoras).map(n => n + ': [' + editor.ancoras[n][0] + ', ' + editor.ancoras[n][1] + ']').join(', ') + ' },\n';
-  codigo += '  linhas: [\n';
-  linhas.forEach((linha, i) => { codigo += "    '" + linha + "'" + (i < linhas.length - 1 ? ',' : ' ') + '   // linha ' + (y + i) + '\n'; });
-  codigo += '  ]\n}';
+  let codigo;
+  if (parte.veste) codigo = '// O ITEM INTEIRO: cole dentro de ITENS, no arquivo itens.js (no lugar do item antigo, se ele já estiver lá)\n' + codigoDoItem(parte.item);
+  else {
+    codigo = codigoDasRegras(parte);
+    if (sexoAtual !== SEXOS[0].id) codigo += '// versão ' + sexoAtual + ': cole este nível dentro de  sexos: { ' + sexoAtual + ': { niveis: { ... } } }  da parte\n';
+    codigo += codigoDoNivel(nivel, desenhoNovo, '');
+  }
   editor.campoCodigo.value = codigo;
   editor.campoCodigo.rows = codigo.split('\n').length + 1;
 
   const deslocamento = deslocamentoDaParte(nome);
-  const presa = parte.prende
+  const presa = parte.veste
+    ? ' Peça do item "' + ITENS[parte.item].nome + '": veste "' + parte.veste + '" e segue o nível, o comprimento, o gênero e a posição dela.'
+      + (parte.cobre ? ' A silhueta (cor ' + parte.cobre + ') aparece escurecida nas células 0; pinte por cima os detalhes.' : '')
+    : parte.prende
     ? ' Prende em "' + parte.prende.em + '" (ponto ' + parte.prende.ponto + ') pelo ponto ' + parte.prende.meu
       + ((deslocamento[0] || deslocamento[1]) ? '; no desenho está deslocada (' + deslocamento[0] + ', ' + deslocamento[1] + ').' : '.')
     : '';
   editor.textoStatus.textContent = nome + (sexoAtual !== SEXOS[0].id ? ' (' + sexoAtual + (temDesenhoProprio(parte, nivel) ? '' : ', ainda rascunho') + ')' : '') + ', nível ' + nivel + ': ' + largura + ' colunas x ' + linhas.length + ' linhas, '
     + 'ocupa x ' + x + ' a ' + (x + largura - 1) + ' e y ' + y + ' a ' + (y + linhas.length - 1) + '.' + presa;
 
-  editor.destaque = (editor.caixaDestacar.checked && editorAberto()) ? { nome: nome, x: x, y: y, largura: largura, altura: linhas.length } : null;
+  editor.destaque = (editor.destacar && editorAberto()) ? { nome: nome, x: x, y: y, largura: largura, altura: linhas.length } : null;
   desenharTudo();
   if (gravar) agendarMiniaturas();
 }
 
+function textoEntreAspas(texto) {
+/* \ SERVE PARA: Escrever um texto como no código: entre aspas simples, com uma barra antes das aspas que estiverem dentro (ex.: Edu's -> 'Edu\'s'). */
+  return "'" + String(texto).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+}
+
+function codigoDoNivel(nivel, desenho, recuo) {
+/*
+  \ SERVE PARA: O texto de UM nível, pronto para o script: a chave, x e y, as âncoras (se houver) e as linhas, cada uma com o y dela.
+  \ É usado nas partes do corpo (bloco Código) e em cada nível das peças (codigoDoItem). 'recuo' são os espaços na frente de cada linha.
+*/
+  const ancoras = desenho.ancoras || {};
+  let codigo = recuo + "'" + nivel + "': {\n" + recuo + '  x: ' + desenho.x + ', y: ' + desenho.y + ',\n';
+  if (Object.keys(ancoras).length) codigo += recuo + '  ancoras: { ' + Object.keys(ancoras).map(n => n + ': [' + ancoras[n][0] + ', ' + ancoras[n][1] + ']').join(', ') + ' },\n';
+  codigo += recuo + '  linhas: [\n';
+  desenho.linhas.forEach((linha, i) => { codigo += recuo + "    '" + linha + "'" + (i < desenho.linhas.length - 1 ? ',' : ' ') + '   // linha ' + (desenho.y + i) + '\n'; });
+  return codigo + recuo + '  ]\n' + recuo + '}';
+}
+
+function codigoDoItem(idItem) {
+/*
+  \ SERVE PARA: O código de um item INTEIRO, no formato de itens.js (o editor mostra isso no bloco 'Código' quando a parte aberta é uma peça).
+  \ ETAPAS:
+  \   1. Escreve nome, guia, etiquetas, a camada (só se não for a 'principal'), o gênero (só se não for unissex) e as cores (com 'alfa' só quando a área é transparente).
+  \   2. Para cada peça: 'cobre', 'cos', 'faixa' e 'z' (se tiver), os níveis de detalhes em ordem (-2 a +2) e os detalhes próprios de cada corpo-base em 'sexos'.
+  \      Peça só com a silhueta vira uma linha só: quadril: { cobre: 'A' }.
+  \ Só entram os campos do item: o que o script anota sozinho (item, veste) fica de fora.
+*/
+  const item = ITENS[idItem];
+  const lista = valores => '[' + valores.map(textoEntreAspas).join(', ') + ']';
+  const niveisEmOrdem = niveis => Object.keys(niveis).sort((a, b) => Number(a) - Number(b));
+  const blocoDeNiveis = (niveis, recuo) => recuo + 'niveis: {\n'
+    + niveisEmOrdem(niveis).map(nivel => codigoDoNivel(nivel, niveis[nivel], recuo + '  ')).join(',\n') + '\n' + recuo + '}';
+
+  const cores = Object.keys(item.cores).map(letra => {
+    const area = item.cores[letra];
+    return letra + ': { rotulo: ' + textoEntreAspas(area.rotulo) + ', padrao: ' + textoEntreAspas(area.padrao)
+      + (area.alfa !== undefined ? ', alfa: ' + area.alfa : '') + ', opcoes: ' + lista(area.opcoes) + ' }';
+  });
+
+  const pecas = Object.keys(item.pecas).map(nomeParte => {
+    const peca = item.pecas[nomeParte];
+    const campos = [];
+    if (peca.cobre) campos.push('cobre: ' + textoEntreAspas(peca.cobre));
+    if (peca.cos) campos.push('cos: true');
+    if (peca.faixa) campos.push('faixa: { de: ' + textoEntreAspas(peca.faixa.de) + ', linhas: ' + peca.faixa.linhas + ' }');
+    if (peca.z !== undefined) campos.push('z: ' + peca.z);
+    const temNiveis = Object.keys(peca.niveis || {}).length > 0;
+    const sexos = Object.keys(peca.sexos || {}).filter(id => peca.sexos[id].niveis && Object.keys(peca.sexos[id].niveis).length);
+    if (!temNiveis && !sexos.length) return '      ' + nomeParte + ': { ' + campos.join(', ') + ' }';
+    const linhas = campos.map(campo => '        ' + campo);
+    if (temNiveis) linhas.push(blocoDeNiveis(peca.niveis, '        '));
+    if (sexos.length) linhas.push('        sexos: {\n' + sexos.map(id => '          ' + id + ': {\n' + blocoDeNiveis(peca.sexos[id].niveis, '            ') + '\n          }').join(',\n') + '\n        }');
+    return '      ' + nomeParte + ': {\n' + linhas.join(',\n') + '\n      }';
+  });
+
+  return '  ' + idItem + ': {\n'
+    + '    nome: ' + textoEntreAspas(item.nome) + ',\n'
+    + '    guia: ' + textoEntreAspas(item.guia) + ',\n'
+    + '    etiquetas: ' + lista(item.etiquetas || []) + ',\n'
+    + (item.camada && item.camada !== 'principal' ? '    camada: ' + textoEntreAspas(item.camada) + ',\n' : '')
+    + (item.genero && item.genero !== 'unissex' ? '    genero: ' + textoEntreAspas(item.genero) + ',\n' : '')
+    + '    cores: { ' + cores.join(', ') + ' },\n'
+    + '    pecas: {\n' + pecas.join(',\n') + '\n    }\n'
+    + '  },';
+}
+
+function atualizarListaVeste() {
+/*
+  \ SERVE PARA: Montar a lista 'Veste' do bloco Criar item novo: só as partes do CORPO (uma peça não veste outra peça),
+  \ divididas por guia como o seletor 'Parte' (função opcoesPorGuia).
+*/
+  editor.criar.veste.replaceChildren(...opcoesPorGuia(entradasDoEditor().filter(entrada => !ehPeca(entrada.id))));
+}
+
+function idLivreParaItem(nome) {
+/*
+  \ SERVE PARA: Criar o id (a chave em ITENS) a partir do nome do item: 'Calça jeans' -> 'calcaJeans'.
+  \ COMO FUNCIONA: tira os acentos, junta as palavras com a primeira letra maiúscula (menos a primeira palavra) e, se o id
+  \ já existe, acrescenta um número (calcaJeans2, calcaJeans3...). Id que começaria com número ganha 'item' na frente.
+*/
+  const palavras = textoParaBusca(nome).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  let base = palavras.map((palavra, i) => (i ? palavra[0].toUpperCase() + palavra.slice(1) : palavra)).join('') || 'item';
+  if (/^[0-9]/.test(base)) base = 'item' + base;
+  let id = base, numero = 2;
+  while (ITENS[id]) id = base + numero++;
+  return id;
+}
+
+function criarItemNovo() {
+/*
+  \ SERVE PARA: O botão 'Criar item' do bloco Criar item novo.
+  \ ETAPAS:
+  \   1. Confere os campos: precisa de um nome e de pelo menos uma parte em 'Veste'.
+  \   2. Monta o item: id tirado do nome, a guia, as etiquetas (separadas por vírgula, em minúsculas) e uma área de cor A.
+  \      Cada parte escolhida vira uma peça: com 'cobre' ligado, a peça já tem a silhueta na cor A; desligado, ganha um
+  \      nível 0 vazio de Largura x Altura, no canto da parte (para desenhar um formato próprio).
+  \   3. Põe o item em ITENS e as peças em PARTES (registrarPecasDoItem), e veste no personagem (com histórico).
+  \   4. Refaz as listas do editor e do painel e abre a primeira peça no editor, pronta para desenhar.
+  \ O item vale nesta aba. Para ficar para sempre, copie o código do bloco 'Código' para itens.js.
+*/
+  const campos = editor.criar;
+  const nome = campos.nome.value.trim();
+  const partes = [...campos.veste.selectedOptions].map(opcao => opcao.value);
+  if (!nome) { campos.aviso.textContent = 'Dê um nome ao item.'; campos.nome.focus(); return; }
+  if (!partes.length) { campos.aviso.textContent = 'Escolha pelo menos uma parte em "Veste".'; campos.veste.focus(); return; }
+
+  const idItem = idLivreParaItem(nome);
+  const largura = Math.max(1, Math.min(64, Number(campos.largura.value) || 16));
+  const altura = Math.max(1, Math.min(64, Number(campos.altura.value) || 16));
+  const pecas = {};
+  partes.forEach(nomeParte => {
+    if (campos.cobre.checked) {
+      pecas[nomeParte] = { cobre: 'A' };
+      if (campos.faixaDe.value) pecas[nomeParte].faixa = { de: campos.faixaDe.value, linhas: Math.max(1, Number(campos.faixaLinhas.value) || 1) };
+      return;
+    }
+    const canto = PARTES[nomeParte].niveis['0'];
+    pecas[nomeParte] = { niveis: { '0': { x: canto.x, y: canto.y, linhas: Array.from({ length: altura }, () => '0'.repeat(largura)) } } };
+  });
+  ITENS[idItem] = {
+    nome: nome,
+    guia: campos.guia.value,
+    etiquetas: campos.etiquetas.value.split(',').map(etiqueta => etiqueta.trim().toLowerCase()).filter(Boolean),
+    camada: campos.camada.value,
+    genero: campos.genero.value,
+    cores: { A: { rotulo: 'Cor principal', padrao: '#5a6fb0', opcoes: ['#5a6fb0'] } },
+    pecas: pecas
+  };
+  registrarPecasDoItem(idItem);
+  mudar('vestir', 0, () => aplicarItem(idItem, true));
+  if (CATEGORIAS.find(c => c.id === categoriaAtual).tipo === 'itens') renderizarPainel();   // o cartão novo aparece na hora
+
+  editor.filtroGuia = 'todas';
+  editor.campoBusca.value = '';
+  montarFiltroDoEditor();
+  editor.seletorParte.value = pecasDoItem(idItem)[0];
+  editor.seletorNivel.value = String(nivelEmUso(editor.seletorParte.value));
+  carregarMatriz();
+  campos.nome.value = '';
+  campos.aviso.textContent = 'Criado: ' + idItem + '. Desenhe as peças e copie o código (bloco Código) para itens.js.';
+}
+
 function sincronizarEditor() {
-/* \ SERVE PARA: Se a parte aberta no editor mudou de nível ou de corpo-base pelo painel (ou pelo desfazer), o editor passa a mostrar o desenho novo. */
+/*
+  \ SERVE PARA: Se a parte aberta no editor mudou de nível ou de corpo-base pelo painel (ou pelo desfazer), o editor passa a mostrar o desenho novo.
+  \ Uma peça de item muda junto com a parte que veste (nivelEmUso).
+*/
   if (!editorAberto()) return;
   const nome = editor.seletorParte.value;
-  if (String(formas[nome]) !== editor.seletorNivel.value || editor.sexoCarregado !== sexoAtual) {
-    editor.seletorNivel.value = String(formas[nome]);
+  if (String(nivelEmUso(nome)) !== editor.seletorNivel.value || editor.sexoCarregado !== sexoAtual) {
+    editor.seletorNivel.value = String(nivelEmUso(nome));
     carregarMatriz();
   }
 }
@@ -4697,8 +5473,8 @@ function alternarDesenvolvedor() {
   editor.painel.hidden = !ligar;
   $('app').classList.toggle('dev', ligar);
   $('botaoDev').setAttribute('aria-pressed', ligar ? 'true' : 'false');
-  if (ligar) { editor.seletorNivel.value = String(formas[editor.seletorParte.value] || 0); carregarMatriz(); }
-  aplicarMatriz(false);   // liga ou desliga o retângulo amarelo e redesenha
+  if (ligar) { editor.seletorNivel.value = String(nivelEmUso(editor.seletorParte.value)); carregarMatriz(); }
+  aplicarMatriz(false);   // liga ou desliga o retângulo azul e redesenha
 }
 
 
@@ -4729,5 +5505,5 @@ definirFundo(fundoAtual); // 5. aplica o fundo salvo
 abrirCategoria('corpo');  // 6. monta os cartões do Corpo
 desenharTudo();           // 7. primeiro desenho (não precisa esperar imagem: as partes estão neste arquivo)
 
-setTimeout(() => falar(sortear(FALAS.inicio), true), 500);
+setTimeout(() => falar(sortearFala(FALAS.inicio), true), 500);
 /* \ O personagem dá oi meio segundo depois de abrir. */

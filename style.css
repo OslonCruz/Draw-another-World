@@ -43,6 +43,13 @@
   --verde-fundo: light-dark(#e8f6df, #22361d);
   --verde-texto: light-dark(#2f6d1f, #9be07a);
   --amarelo: #f7e94a;                      /* o brilho amarelo (foco do teclado, losango da miniatura ativa) */
+  --azul: #2f6fdb;                         /* azul de "ferramenta ligada" e do destaque da parte em edição no quadro */
+  /* \ Cores do editor (modo Desenvolvedor). O fundo é o cinza do chão da tirinha (#dedede), para o editor ficar
+     \ destacado do painel branco mas na mesma família de cores do site. No tema escuro vira um cinza-azulado. */
+  --ed-fundo: light-dark(#dedede, #262433);
+  --ed-bloco: light-dark(#eaeaea, #2f2d3f);  /* blocos que abrem e fecham e cabeçalhos da grade */
+  --ed-borda: light-dark(#c2c2c2, #44425a);  /* linhas finas dentro do editor */
+  --ed-grade: light-dark(#a9a9a9, #111111);  /* as linhas entre as células da grade */
   --titulo: 'Fredoka', 'Nunito', system-ui, sans-serif;
   /* \ A lista de fontes funciona como "plano B": se a Fredoka não carregar, usa a Nunito; se não, a do sistema. */
   --pixel: 'Tiny5', 'Pixelify Sans', monospace;
@@ -492,9 +499,11 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .miniaturas {
   display: grid;
   grid-auto-flow: column;             /* as miniaturas vão sempre para o lado (nunca descem para outra linha) */
-  grid-auto-columns: calc((100% - 32px) / 5);
-  /* \ Cada miniatura tem 1/5 da largura (menos os 4 espaços de 8px). Assim cabem 5 à vista:
-     \ com 3 níveis, sobram 2 espaços vazios à direita; com 7, as 2 últimas ficam escondidas e a fileira desliza. */
+  grid-auto-columns: calc((100% - (var(--vistas, 5) - 1) * 8px) / var(--vistas, 5));
+  /* \ --vistas = quantas miniaturas cabem à vista (o script põe em cada fileira: 5, 6 ou 7, conforme as opções).
+     \ Cada miniatura tem 1/--vistas da largura (menos os espaços de 8px entre elas). Com 3 níveis sobram espaços vazios
+     \ à direita; com 6 ou 7 opções (o "Sem" + 5 níveis, os 7 tons de pele) todas aparecem, um pouco menores.
+     \ Só com mais de 7 a fileira desliza para o lado (antes passava de 5 e o "Sem" ficava escondido). */
   gap: 8px;
   overflow-x: auto;                   /* se passar de 5, aparece a rolagem para o lado */
   scroll-snap-type: x mandatory;      /* ao soltar a rolagem, ela "encaixa" numa miniatura (não para no meio) */
@@ -545,6 +554,32 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   transform: rotate(45deg);
 }
 .mini:disabled { opacity: .35; cursor: default; }
+
+/* ---------- A opção "Sem" (partes do rosto) ----------
+   \ SERVE PARA: Deixar a opção "Sem olhos", "Sem boca"... fácil de ver: nos testes, ninguém percebeu que ela existia.
+   \ Contorno tracejado, um selo vermelho com o sinal de "proibido" (⊘) no canto de cima e o texto mais forte.
+   \ O script põe a classe .mini-sem só nessa miniatura (função criarFileira, valor 'sem'). */
+.mini.mini-sem { border-style: dashed; border-color: var(--ink2); }
+.mini.mini-sem .mini-num { font-weight: 700; font-size: 12px; line-height: 1.15; text-align: center; color: var(--ink); }
+/* \ Letra menor e centralizada: "Sem sobrancelhas" é comprido e quebra em duas linhas dentro da miniatura. */
+.mini.mini-sem.ativo { border-style: solid; }
+.mini.mini-sem::before {
+  /* \ O selo: um círculo vermelho com ⊘, para fora do canto de cima à esquerda (o de cima à direita é do losango). */
+  content: '⊘';
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;               /* centraliza o ⊘ dentro do círculo */
+  font: 700 14px/1 system-ui, sans-serif;
+  color: #ffffff;
+  background: #d9463b;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  z-index: 1;
+}
 
 /* ---------- Interruptor "Separar esquerda e direita" ----------
    \ Por baixo é um checkbox comum, mas escondido. O que aparece é o .chave-trilho, desenhado com CSS.
@@ -613,6 +648,48 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .roteiro small { color: var(--ink2); font-size: 13px; }
 .painel-rodape { padding: 12px 0 14px; font-size: 14px; color: var(--ink2); }
 
+/* ---------- Roupas e Acessórios: busca, filtros por etiqueta e etiquetas do item ----------
+   \ SERVE PARA: O alto das guias de itens (função painelItens) e as etiquetas dentro de cada cartão de item.
+   \ Segue o visual claro do painel (não o escuro da oficina do editor) e troca sozinho no modo noturno (cores em var). */
+.busca-itens-caixa { display: flex; flex-direction: column; gap: 8px; }
+.busca-itens {
+  /* \ A caixa de busca ocupa a linha toda. O contorno grosso é o mesmo dos botões e cartões. */
+  font: inherit;
+  width: 100%;
+  padding: 9px 12px;
+  color: var(--ink);
+  background: var(--papel);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+.filtros-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+/* \ flex-wrap: wrap = quando os botões não cabem numa linha, descem para a de baixo. */
+.filtro-etiqueta {
+  /* \ Um botão de filtro: desligado é só o contorno; ligado (aria-pressed="true") fica verde, como as abas. */
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 10px;
+  color: var(--ink);
+  background: var(--papel);
+  border: 2px solid var(--linha);
+  border-radius: 999px;               /* 999px = cantos totalmente redondos (formato de pílula) */
+  cursor: pointer;
+}
+.filtro-etiqueta:hover { border-color: var(--ink); }
+.filtro-etiqueta[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #13240c; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.etiqueta {
+  /* \ As etiquetas DENTRO do cartão do item: só para ler (não são botões), por isso mais discretas. */
+  font-size: 12px;
+  padding: 2px 8px;
+  color: var(--ink2);
+  background: var(--papel2);
+  border-radius: 999px;
+}
+.etiqueta-camada { color: var(--ink); background: var(--verde-fundo); }   /* a camada vem primeiro e em verde claro: não é etiqueta de busca */
+.aviso-itens { margin: 4px 0; font-size: 14px; color: var(--ink2); }
+
 
 /* =============================================================================
    9. JANELA DE EXPORTAÇÃO (MODAL)
@@ -650,7 +727,8 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 /* =============================================================================
    10. EDITOR DE PARTES (MODO DESENVOLVEDOR)
    =============================================================================
-   \ O editor tem um visual escuro de propósito: é a "oficina", separada da parte bonita para o usuário.
+   \ O editor usa as cores do site, com o fundo no cinza do chão da tirinha (--ed-fundo): fica destacado do painel
+   \ branco, mas na mesma família (decisão do dono em 05/12; antes era um visual escuro de "oficina").
    \ Ele tem duas partes (montadas pela função criarEditor):
    \   .editor-fixo   : guias, busca, parte, nível, ferramentas, paleta, a GRADE e os avisos. Fica grudada no alto ao rolar,
    \                    então a grade está sempre à vista enquanto você usa as ferramentas.
@@ -660,8 +738,8 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   top: calc(var(--topo) + 16px);
   max-height: calc(100vh - var(--topo) - 32px);   /* nunca mais alto que a tela... */
   overflow: auto;                                  /* ...e se o conteúdo passar disso, ganha rolagem própria */
-  background-color: #24222f;
-  color: #ffffff;
+  background-color: var(--ed-fundo);
+  color: var(--ink);
   border: 3px solid var(--ink);
   border-radius: 14px;
   box-shadow: 6px 6px 0 var(--sombra);
@@ -673,9 +751,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   position: sticky;                   /* gruda no alto do EDITOR (que tem rolagem própria) */
   top: 0;
   z-index: 3;                         /* fica por cima dos blocos que passam por baixo */
-  background-color: #24222f;          /* fundo opaco: sem ele, os blocos apareceriam através da parte fixa */
+  background-color: var(--ed-fundo);  /* fundo opaco: sem ele, os blocos apareceriam através da parte fixa */
   padding: 12px 18px 4px;
-  border-bottom: 2px solid #3a3850;   /* a linha que separa a parte fixa dos blocos */
+  border-bottom: 2px solid var(--ink); /* a linha que separa a parte fixa dos blocos */
 }
 .editor-blocos { padding: 8px 18px 16px; display: flex; flex-direction: column; gap: 6px; }
 
@@ -683,8 +761,8 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
    \ <details> é uma etiqueta do HTML que já sabe abrir e fechar: o <summary> é o título clicável.
    \ Aqui só mudamos o visual: o título vira uma faixa com uma setinha que gira quando o bloco abre. */
 .editor-bloco {
-  background-color: #2c2a3a;
-  border: 1px solid #3a3850;
+  background-color: var(--ed-bloco);
+  border: 2px solid var(--ed-borda);
   border-radius: 8px;
 }
 .editor-bloco > summary {
@@ -702,37 +780,38 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   content: '';
   width: 7px;
   height: 7px;
-  border-right: 2px solid #ffd84d;
-  border-bottom: 2px solid #ffd84d;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
   transform: rotate(-45deg);
   transition: transform .15s;
 }
 .editor-bloco[open] > summary::before { transform: rotate(45deg); }
-.editor-bloco > summary:hover { background-color: #34324a; border-radius: 8px; }
-.editor-bloco[open] > summary { border-bottom: 1px solid #3a3850; }
+.editor-bloco > summary:hover { background-color: var(--papel); border-radius: 8px; }
+.editor-bloco[open] > summary { border-bottom: 2px solid var(--ed-borda); }
 .editor-bloco > :not(summary) { margin: 8px 12px; }   /* o conteúdo do bloco aberto ganha margem dos lados */
-.editor-dica { font-size: 0.8rem; color: #b9b6cc; margin: 0; }
+.editor-dica { font-size: 0.8rem; color: var(--ink2); margin: 0; }
 
 /* Campos x, y, Largura e Altura: uma grade de 4 colunas iguais (assim nenhum campo quebra a linha sozinho). */
 .editor-campos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.editor-campo { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: #b9b6cc; }
+.editor-campo { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--ink2); }
 .editor-campo input, .editor-campo select { width: 100%; }
 
 /* Bloco "Criar item novo": um formulário em 2 colunas (Nome | Guia, Etiquetas | Prende em, Largura | Altura). */
 .editor-formulario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-.painel-editor .editor-botao-criar { background-color: #3f8a2b; }   /* verde: a ação principal do bloco */
+.painel-editor .editor-botao-criar { background-color: var(--verde); color: #13240c; }   /* verde: a ação principal do bloco */
 .painel-editor .editor-botao-criar:disabled { opacity: .45; cursor: not-allowed; }
 /* \ Desligado (ainda sem catálogo de itens): fica apagado e o cursor mostra que não dá para clicar. */
 .painel-editor button {
-  background-color: #4a4860;
-  color: #ffffff;
-  border: none;
-  padding: 6px 10px;
-  border-radius: 6px;
+  /* \ Os botões do editor seguem os do site (papel branco com contorno de tinta), só que menores. */
+  background-color: var(--papel);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 4px 9px;
+  border-radius: 7px;
   font-weight: bold;
   font-size: 0.82rem;                 /* rem = proporcional ao tamanho de letra da página (0.82 x 16px ≈ 13px) */
 }
-.painel-editor button:hover { background-color: #5e5c78; }
+.painel-editor button:hover { background-color: var(--papel2); }
 
 .editor-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .editor-linha-parte { flex-wrap: nowrap; }
@@ -744,30 +823,31 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .painel-editor input[type="number"],
 .painel-editor input[type="text"] {
   /* \ Vários seletores separados por vírgula recebem o MESMO estilo. */
-  background-color: #1a1a1a;
-  color: #ffffff;
-  border: 1px solid #555555;
-  border-radius: 4px;
+  background-color: var(--papel);
+  color: var(--ink);
+  border: 2px solid var(--ed-borda);
+  border-radius: 6px;
   padding: 4px 6px;
 }
 .campo-curto { width: 52px; }
 .campo-nome { width: 130px; }
 
 /* A grade de pixels: cada célula é uma <div>. As linhas de 1px entre elas são o fundo escuro aparecendo pelo "gap". */
-.editor-caixa { overflow: auto; max-height: min(38vh, 400px); margin: 8px 0 4px; }
-/* \ A grade tem altura máxima (38% da tela) para a parte fixa não ocupar o editor inteiro: parte grande rola dentro dela. */
+.editor-caixa { overflow: auto; max-height: min(46vh, 460px); margin: 8px 0 4px; }
+/* \ A grade tem altura máxima (46% da tela) para a parte fixa não ocupar o editor inteiro: parte grande rola dentro dela.
+   \ Era 38%: com a paleta e as ferramentas ao lado da grade (e não mais em cima), sobrou altura. */
 .editor-grade {
   display: grid;
   gap: 1px;
-  background-color: #111111;
+  background-color: var(--ed-grade);
   padding: 1px;
   width: max-content;                 /* a grade tem a largura que precisar (a caixa de fora rola) */
   user-select: none;                  /* arrastar o mouse não seleciona o texto das células */
   -webkit-user-select: none;
 }
 .g-cab {                              /* números das colunas e linhas */
-  background-color: #3a3a3a;
-  color: #ffd84d;
+  background-color: var(--ed-bloco);
+  color: var(--ink2);
   font: 9px monospace;
   display: flex;
   align-items: center;
@@ -776,8 +856,8 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 }
 .g-canto, .g-col { height: 16px; }
 .g-lin { height: var(--cel); }        /* --cel: tamanho da célula, calculado pelo script conforme a largura da parte */
-.g-cab.sel { background-color: #8a6d00; color: #ffffff; }
-.g-cab.elastica { background-color: #1e6fd9; color: #ffffff; font-weight: bold; font-size: 10px; overflow: hidden; white-space: nowrap; }
+.g-cab.sel { background-color: var(--amarelo); color: #1d1b2e; }
+.g-cab.elastica { background-color: var(--azul); color: #ffffff; font-weight: bold; font-size: 10px; overflow: hidden; white-space: nowrap; }
 .g-cel {
   position: relative;
   height: var(--cel);
@@ -787,9 +867,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   font: 10px monospace;
   cursor: crosshair;                  /* cursor em cruz: "aqui se pinta" */
 }
-.g-cel.vazio, .paleta-botao.vazio {   /* o dígito 0 (transparente) mostra um xadrez escuro */
-  background-color: #333333;
-  background-image: conic-gradient(#3d3d3d 25%, #2b2b2b 0 50%, #3d3d3d 0 75%, #2b2b2b 0);
+.g-cel.vazio, .paleta-botao.vazio {   /* o dígito 0 (transparente) mostra um xadrez claro, como o fundo Transparente do quadro */
+  background-color: #f2f2f2;
+  background-image: conic-gradient(#ffffff 25%, #e6e6e6 0 50%, #ffffff 0 75%, #e6e6e6 0);
   background-size: 8px 8px;
 }
 .g-cel.sel::after {                   /* a seleção amarela por cima da célula */
@@ -816,26 +896,55 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .g-cel.ancora { box-shadow: inset 0 0 0 2px var(--ac, #ff00ff); }
 .g-cel.herdada { outline: 2px dashed var(--ac, #ff00ff); outline-offset: -2px; }
 
-.editor-paleta { display: flex; gap: 3px; }
+/* ---------- A mesa de desenho: paleta | grade | ferramentas ----------
+   \ SERVE PARA: Juntar o que se usa ao pintar ao redor da grade, em 3 colunas (pedido do dono, 06/12):
+   \   esquerda : a paleta em pé (tons 0 a 7 e, embaixo, "pele" e as letras A a D);
+   \   meio     : a grade (estica para ocupar o que sobra);
+   \   direita  : as ferramentas, só com ícones (o nome aparece ao passar o mouse).
+   \ "auto minmax(0, 1fr) auto" = as colunas dos lados têm a largura dos botões; a do meio fica com o resto. */
+.editor-mesa { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; margin: 4px 0; }
+.editor-mesa .editor-caixa { margin: 0; }
+.editor-paleta { display: flex; flex-direction: column; gap: 3px; }
+.editor-ferramentas { display: flex; flex-direction: column; gap: 4px; }
+.editor-ferramentas hr { width: 100%; margin: 2px 0; border: none; border-top: 2px solid var(--ed-borda); }
+.painel-editor .editor-icone {
+  /* \ Botão quadrado só com o ícone em pixel art (o mesmo desenho dos botões do topo). Ligado = azul (.ativo). */
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+}
+.editor-icone svg { width: 100%; height: 100%; fill: currentColor; }
 .painel-editor .paleta-botao {
-  width: 30px;
-  height: 26px;
-  border: 2px solid #555555;
+  width: 38px;
+  height: 24px;
+  border: 2px solid var(--ed-borda);
   border-radius: 4px;
   font: 12px monospace;
-  color: #999999;
+  color: var(--ink2);
   padding: 0;
 }
-.paleta-botao.ativo { border-color: #ffffff !important; box-shadow: 0 0 0 1px #ffd84d; }
-.painel-editor .editor-linha > button.ativo { background-color: #2f6fdb; }
+.paleta-botao.ativo { border-color: var(--ink) !important; box-shadow: 0 0 0 2px var(--amarelo); }
+.painel-editor .editor-linha > button.ativo, .painel-editor .editor-icone.ativo { background-color: var(--azul); border-color: var(--azul); color: #ffffff; }
 .painel-editor:focus { outline: none; }
-.editor-status { font-size: 0.8rem; color: #ffd84d; margin: 4px 0; min-height: 1.2em; }
+.editor-status {
+  /* \ Os avisos debaixo da grade: texto de tinta numa faixa de papel com um traço azul do lado (antes eram letras amarelas). */
+  font-size: 0.8rem;
+  color: var(--ink);
+  background: var(--papel);
+  border-left: 4px solid var(--azul);
+  border-radius: 4px;
+  padding: 4px 8px;
+  margin: 4px 0;
+  min-height: 1.2em;
+}
 .editor-status:empty { display: none; }   /* aviso vazio não ocupa espaço */
 .editor-codigo {
   width: 100%;
-  background-color: #1a1a1a;
-  color: #cccccc;
-  border: 1px solid #555555;
+  background-color: var(--papel);
+  color: var(--ink);
+  border: 2px solid var(--ed-borda);
   border-radius: 4px;
   font-family: monospace;
   font-size: 0.8rem;
@@ -969,9 +1078,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
    \ SERVE PARA: Os botões de guia (reaproveitam .aba) e a caixa de busca acima do seletor 'Parte'. */
 .editor-guias { margin-bottom: 8px; gap: 6px; }
 .painel-editor .editor-guias .aba { padding: 4px 10px; border-width: 2px; }   /* guias compactas: a parte fixa precisa caber na tela */
-.editor-busca { font: inherit; padding: 5px 8px; border: 1px solid #555555; border-radius: 6px; min-width: 200px; flex: 1; background-color: #1a1a1a; color: #ffffff; }
-/* \ A busca segue o visual escuro da oficina (como os outros campos do editor) e ocupa o espaço que sobra na linha. */
-.editor-contagem { font-size: 13px; color: #b9b6cc; }
+.editor-busca { font: inherit; padding: 5px 8px; border: 2px solid var(--ink); border-radius: 8px; min-width: 200px; flex: 1; background-color: var(--papel); color: var(--ink); }
+/* \ A busca tem o mesmo visual da busca de itens do painel e ocupa o espaço que sobra na linha. */
+.editor-contagem { font-size: 13px; color: var(--ink2); }
 .editor-guias .aba[aria-selected="true"] { background: var(--verde); color: #13240c; border-color: var(--verde); }
 
 /* --- Cor das partes (olhos, sobrancelhas, boca) ---
@@ -991,3 +1100,8 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 /* \ Cada letra é uma mini-grade: [letra] [cor] [opacidade] [%], com as mesmas larguras nas quatro letras. */
 .origem-letra .campo-curto { width: 100%; }
 .origem-letra.sem-area { opacity: .5; }
+
+/* --- Silhueta das peças de roupa no editor ---
+   \ SERVE PARA: Numa peça que cobre uma parte do corpo (cobre: 'A'), a célula vazia (0) mostra a cor da silhueta que vai
+   \ por baixo, escurecida por uma camada preta de 55%. É só um guia para desenhar os detalhes: o pixel continua sendo 0. */
+.g-cel.silhueta { background-image: linear-gradient(rgba(0, 0, 0, .55), rgba(0, 0, 0, .55)); }
