@@ -308,7 +308,7 @@ const PARTES = {
         x: 27, y: 22,
         linhas: [
           '1111',
-          '7A5A57'
+          '7A5A67'
         ]
       },
       '0': { // normal
@@ -316,26 +316,26 @@ const PARTES = {
         ancoras: { 1: [27, 22] },
         linhas: [
           '1111',
-          '7A5A57',
-          '7A4A47'
+          '7A5A67',
+          '7A5A47'
         ]
       },
       '1': { // grande
         x: 27, y: 21,
         linhas: [
           '1111',
-          '7A5A57',
-          '7A5A57',
-          '7A4A47'
+          '7A5A47',
+          '7A5A67',
+          '7A5A47'
         ]
       },
       '2': { // arregalado
         x: 27, y: 21,
         linhas: [
-          '1111',
-          '7A5A57',
-          '7117',
-          '7A5A57'
+          '1771',
+          '7A5A47',
+          'A5A5A6A4',
+          '7A5A47'
         ]
       }
     }
@@ -349,43 +349,43 @@ const PARTES = {
     prende: { em: 'faixaOlhos', ponto: 'olhoEsq', meu: 'faixaOlhos' },
     niveis: {
       '-2': { // fechado
-        x: 34, y: 23,
+        x: 33, y: 23,
         linhas: [
           '1111'
         ]
       },
       '-1': { // sonolento
-        x: 34, y: 22,
+        x: 33, y: 22,
         linhas: [
           '1111',
-          '7A5A57'
+          '7A5A67'
         ]
       },
       '0': { // normal
-        x: 34, y: 22,
+        x: 33, y: 22,
         ancoras: { 1: [34, 22] },
         linhas: [
           '1111',
-          '7A5A57',
-          '7A4A47'
+          '7A5A67',
+          '7A5A47'
         ]
       },
       '1': { // grande
         x: 34, y: 21,
         linhas: [
           '1111',
-          '7A5A57',
-          '7A5A57',
-          '7A4A47'
+          '7A5A47',
+          '7A5A67',
+          '7A5A47'
         ]
       },
       '2': { // arregalado
         x: 34, y: 21,
         linhas: [
-          '1111',
-          '7A5A57',
-          '7117',
-          '7A5A57'
+          '1771',
+          '7A5A47',
+          'A5A5A6A4',
+          '7A5A47'
         ]
       }
     }
@@ -499,22 +499,22 @@ const PARTES = {
         x: 32, y: 25,
         ancoras: { 1: [31, 25] },
         linhas: [
-          '05',
+          '45',
           '33'
         ]
       },
       '1': {
         x: 31, y: 25,
         linhas: [
-          '060',
-          '333'
+          '460',
+          '033'
         ]
       },
       '2': {
         x: 31, y: 24,
         linhas: [
           '060',
-          '050',
+          '555',
           '333'
         ]
       }
@@ -558,7 +558,7 @@ const PARTES = {
         ]
       },
       '2': { // surpresa
-        x: 29, y: 27,
+        x: 30, y: 27,
         linhas: [
           '0110',
           '1A3A31',
