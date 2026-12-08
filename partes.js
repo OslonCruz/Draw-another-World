@@ -298,24 +298,32 @@ const PARTES = {
     pontos: { 1: 'faixaOlhos' },   // onde esta parte se encaixa: a âncora 'olhoDir' de faixaOlhos (veja o 'pontos' dela)
     prende: { em: 'faixaOlhos', ponto: 'olhoDir', meu: 'faixaOlhos' },
     niveis: {
-      '-2': { // fechado
+      '-3': { // fechado
         x: 27, y: 23,
         linhas: [
-          '1111'
+          '2222'
         ]
       },
-      '-1': { // sonolento
+      '-2': { // sonolento
         x: 27, y: 22,
         linhas: [
-          '1111',
+          '2222',
           '7A5A67'
         ]
       },
-      '0': { // normal
+      '-1': { // normal
+        x: 27, y: 22,
+        linhas: [
+          '2222',
+          '7A5A67',
+          '7A5A47'
+        ]
+      },
+      '0': { // aberto
         x: 27, y: 22,
         ancoras: { 1: [27, 22] },
         linhas: [
-          '1111',
+          '7A5A47',
           '7A5A67',
           '7A5A47'
         ]
@@ -323,7 +331,7 @@ const PARTES = {
       '1': { // grande
         x: 27, y: 21,
         linhas: [
-          '1111',
+          '2222',
           '7A5A47',
           '7A5A67',
           '7A5A47'
@@ -332,9 +340,9 @@ const PARTES = {
       '2': { // arregalado
         x: 27, y: 21,
         linhas: [
-          '1771',
+          '2772',
           '7A5A47',
-          'A5A5A6A4',
+          '7A5A67',
           '7A5A47'
         ]
       }
@@ -348,43 +356,51 @@ const PARTES = {
     pontos: { 1: 'faixaOlhos' },   // onde esta parte se encaixa: a âncora 'olhoEsq' de faixaOlhos (veja o 'pontos' dela)
     prende: { em: 'faixaOlhos', ponto: 'olhoEsq', meu: 'faixaOlhos' },
     niveis: {
-      '-2': { // fechado
+      '-3': { // fechado
         x: 33, y: 23,
         linhas: [
-          '1111'
+          '2222'
         ]
       },
-      '-1': { // sonolento
+      '-2': { // sonolento
         x: 33, y: 22,
         linhas: [
-          '1111',
+          '2222',
           '7A5A67'
         ]
       },
-      '0': { // normal
+      '-1': { // normal
+        x: 33, y: 22,
+        linhas: [
+          '2222',
+          '7A5A67',
+          '7A5A47'
+        ]
+      },
+      '0': { // aberto
         x: 33, y: 22,
         ancoras: { 1: [34, 22] },
         linhas: [
-          '1111',
+          '7A5A47',
           '7A5A67',
           '7A5A47'
         ]
       },
       '1': { // grande
-        x: 34, y: 21,
+        x: 33, y: 21,
         linhas: [
-          '1111',
+          '2222',
           '7A5A47',
           '7A5A67',
           '7A5A47'
         ]
       },
       '2': { // arregalado
-        x: 34, y: 21,
+        x: 33, y: 21,
         linhas: [
-          '1771',
+          '2772',
           '7A5A47',
-          'A5A5A6A4',
+          '7A5A67',
           '7A5A47'
         ]
       }
@@ -442,33 +458,33 @@ const PARTES = {
     prende: { em: 'faixaOlhos', ponto: 'sobrancelhaEsq', meu: 'faixaOlhos' },
     niveis: {
       '-2': {
-        x: 34, y: 19,
+        x: 33, y: 19,
         linhas: [
           '00A3A3',
           'A3A3A30'
         ]
       },
       '-1': {
-        x: 34, y: 21,
+        x: 33, y: 21,
         linhas: [
           'A3A3A3A3'
         ]
       },
       '0': {
-        x: 34, y: 20,
+        x: 33, y: 20,
         ancoras: { 1: [34, 20] },
         linhas: [
           'A3A3A3A3'
         ]
       },
       '1': {
-        x: 34, y: 19,
+        x: 33, y: 19,
         linhas: [
           'A3A3A3A3'
         ]
       },
       '2': {
-        x: 34, y: 19,
+        x: 33, y: 19,
         linhas: [
           'A3A300',
           '00A3A3'
@@ -523,7 +539,10 @@ const PARTES = {
   boca: {
     // Boca. -2 = triste, -1 = reta, 0 = sorriso, +1 = sorriso aberto, +2 = surpresa.
     z: 13,
-    cores: { A: { rotulo: 'Lábios', padrao: '#b5535c', opcoes: ['#b5535c', '#d9778a', '#8a2f3a', '#c97b4a', '#6b3a4a', '#7a5a8a'] } },   // a área A: os pixels escritos com A (A2 a A6) usam esta cor; pixels sem letra seguem a pele
+    cores: { 
+      A: { rotulo: 'Lábios', padrao: '#b5535c', opcoes: ['#b5535c', '#d9778a', '#8a2f3a', '#c97b4a', '#6b3a4a', '#7a5a8a'] },
+      B: { rotulo: 'Língua', padrao: '#e36b78', opcoes: ['#e36b78', '#f28b96', '#c24656', '#d67872', '#a83848', '#b8637a'] },
+  },   // a área A: os pixels escritos com A (A2 a A6) usam esta cor; pixels sem letra seguem a pele
     etiquetas: ['boca', 'lábios', 'sorriso', 'rosto', 'expressão'],
     pontos: { 1: 'bochecha' },   // onde esta parte se encaixa: a âncora 'boca' de bochecha (veja o 'pontos' dela)
     prende: { em: 'bochecha', ponto: 'boca', meu: 'bochecha' },
@@ -554,16 +573,16 @@ const PARTES = {
         linhas: [
           '100001',
           '177771',
-          '01A3A310'
+          '01B3B310'
         ]
       },
       '2': { // surpresa
         x: 30, y: 27,
         linhas: [
-          '0110',
-          '1A3A31',
-          '1A3A31',
-          '0110'
+          '0A3A30',
+          'A4B3B3A4',
+          'A4B3B3A4',
+          '0A3A30'
         ]
       }
     }

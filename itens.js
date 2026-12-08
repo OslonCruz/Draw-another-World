@@ -459,7 +459,7 @@ const ITENS = {
   },
 
   // formato próprio: um retângulo ATRÁS do corpo (z: 0.5), desenhado em cada nível do peito
-  capa: {
+  /*capa: {
     nome: 'Capa',
     guia: 'roupas',
     tipo: 'capa',
@@ -624,7 +624,7 @@ const ITENS = {
         } }
       }
     }
-  },
+  },*/
 
   // camada interna: o tênis e o sapato ficam por cima
   meia: {
@@ -655,6 +655,42 @@ const ITENS = {
     pecas: {
       peEsq: { cobre: 'A' },
       peDir: { cobre: 'A' }
+    }
+  },
+
+  tenis2: {
+    nome: 'Tênis casual',
+    guia: 'roupas',
+    tipo: 'tenis',
+    etiquetas: ['tênis', 'sapato', 'calçado', 'edu', 'casual'],
+    cores: { A: { rotulo: 'Tênis', padrao: '#181425', opcoes: ['#181425', '#ffffff', '#a8321f', '#2f5fa8', '#6b5440'] } },
+    pecas: {
+      peEsq: {
+        cobre: 'A',
+        niveis: {
+          '0': {
+            x: 30, y: 51,
+            linhas: [
+              '00A2A2A2A200',   // linha 51
+              'A2A2A2A2A2A2A2A2',   // linha 52
+              'A2A2A2A2A2A7A7A2'    // linha 53
+            ]
+          }
+        }
+      },
+      peDir: {
+        cobre: 'A',
+        niveis: {
+          '0': {
+            x: 24, y: 51,
+            linhas: [
+              '0A3A3A3A30',   // linha 51
+              'A3A3A3A3A3A3',   // linha 52
+              'A3A3A7A7A3A3'    // linha 53
+            ]
+          }
+        }
+      }
     }
   },
 
