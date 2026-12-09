@@ -81,19 +81,19 @@ const CHAO_Y = 50;
 
 const GRUPOS = [
   { id: 'testa',    rotulo: 'Testa',     partes: ['testa'] },
-  { id: 'orelhas',  rotulo: 'Orelhas',   partes: ['orelhas'] },
-  { id: 'bochecha', rotulo: 'Bochechas', partes: ['bochecha'] },
-  { id: 'peito',    rotulo: 'Busto',     partes: ['peito'] },
-  { id: 'abdomen',  rotulo: 'Abdomen',   partes: ['abdomen'] },
+  { id: 'orelhas',  rotulo: 'Orelhas',   partes: ['orelhas'],  estilo: true },
+  { id: 'bochecha', rotulo: 'Bochechas', partes: ['bochecha'], estilo: true },
+  { id: 'peito',    rotulo: 'Busto',     partes: ['peito'],    estilo: true },
+  { id: 'abdomen',  rotulo: 'Abdomen',   partes: ['abdomen'],  estilo: true },
   { id: 'quadril',  rotulo: 'Quadril',   partes: ['quadril'] },
   { id: 'ombros',   rotulo: 'Ombros',    partes: ['ombroEsq', 'ombroDir'], rotulosPartes: ['Ombro esq.', 'Ombro dir.'] },
   { id: 'bracos',   rotulo: 'Braços',    partes: ['bracoEsq', 'bracoDir'], rotulosPartes: ['Braço esq.', 'Braço dir.'] },
   { id: 'pernas',   rotulo: 'Pernas',    partes: ['pernaEsq', 'pernaDir'], rotulosPartes: ['Perna esq.', 'Perna dir.'] },
   { id: 'pes',      rotulo: 'Pés',       partes: ['peEsq', 'peDir'],       rotulosPartes: ['Pé esq.', 'Pé dir.'] },
-  { id: 'olhos',    rotulo: 'Olhos',     partes: ['olhoEsq', 'olhoDir'],   rotulosPartes: ['Olho esq.', 'Olho dir.'], opcional: true },
-  { id: 'sobrancelhas', rotulo: 'Sobrancelhas', partes: ['sobrancelhaEsq', 'sobrancelhaDir'], rotulosPartes: ['Sobrancelha esq.', 'Sobrancelha dir.'], opcional: true },
-  { id: 'nariz',    rotulo: 'Nariz',     partes: ['nariz'], opcional: true },
-  { id: 'boca',     rotulo: 'Boca',      partes: ['boca'],  opcional: true }
+  { id: 'olhos',    rotulo: 'Olhos',     partes: ['olhoEsq', 'olhoDir'],   rotulosPartes: ['Olho esq.', 'Olho dir.'], opcional: true, sequencia: true },
+  { id: 'sobrancelhas', rotulo: 'Sobrancelhas', partes: ['sobrancelhaEsq', 'sobrancelhaDir'], rotulosPartes: ['Sobrancelha esq.', 'Sobrancelha dir.'], opcional: true, sequencia: true },
+  { id: 'nariz',    rotulo: 'Nariz',     partes: ['nariz'], opcional: true, sequencia: true },
+  { id: 'boca',     rotulo: 'Boca',      partes: ['boca'],  opcional: true, sequencia: true }
 ];
 /*
   \ SERVE PARA: Cada grupo vira UM cartão no painel. Todos os cartões são feitos pela mesma função (criarCartaoGrupo),
@@ -104,6 +104,12 @@ const GRUPOS = [
   \   rotulosPartes : (grupos com 2 partes) o nome de cada lado quando o interruptor 'Separar' está ligado.
   \   opcional      : o grupo pode ficar SEM a parte: as fileiras de formato ganham a opção 'Sem' antes dos níveis.
   \                   Um personagem novo começa SEM as partes opcionais (o rosto começa vazio). Veja partesOcultas.
+  \   sequencia     : os desenhos da parte são MODELOS diferentes (Olho 1, Olho 2...), e não tamanhos. A tela numera em sequência
+  \                   (1, 2, 3...) e a fileira se chama 'Modelo'. Por dentro, cada modelo continua sendo um nível de 'niveis'
+  \                   (o modelo 1 é o menor nível desenhado): para criar um modelo novo, desenhe o próximo nível ('3', '4'...).
+  \                   Sem 'sequencia', a parte é de NÍVEL (tamanho): a tela mostra -2 a +2, com o 0 no meio.
+  \   estilo        : a parte tem TAMANHO (nível) e ESTILO (desenhos alternativos, ex.: abdômen liso ou sarado).
+  \                   Os estilos ficam em 'estilos' dentro da parte, em partes.js. A fileira 'Estilo' aparece quando há algum desenhado.
   \ O cartão descobre sozinho o que mostrar, olhando as PARTES:
   \   - fileira 'Formato'     : se alguma parte tem mais de um nível desenhado.
   \   - fileira 'Comprimento' : se as partes têm 'elasticas' (e não copiam o comprimento de outra, como os ombros).
@@ -125,7 +131,7 @@ const SEXOS = [
 
 const CATEGORIAS = [
   { id: 'sexo',       nome: 'Gênero',     desc: 'O corpo-base do personagem: masculino ou feminino.', tipo: 'sexo' },
-  { id: 'corpo',      nome: 'Corpo',      desc: 'Altura e proporções: tronco, braços e pernas.', grupos: ['peito', 'ombros', 'bracos', 'abdomen', 'quadril', 'pernas', 'pes'], alturaGeral: true },
+  { id: 'corpo',      nome: 'Corpo',      desc: 'Altura e proporções: tronco, braços e pernas.', grupos: ['peito', 'ombros', 'bracos', 'abdomen', 'quadril', 'pernas', 'pes'], alturaGeral: true, perfis: true },
   { id: 'cabeca',     nome: 'Cabeça',     desc: 'O formato da cabeça, acima e abaixo dos olhos.', grupos: ['testa', 'orelhas', 'bochecha'] },
   { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele e a opacidade do personagem.', tipo: 'cor' },
   { id: 'rosto',      nome: 'Rosto',      desc: 'Olhos, sobrancelhas, nariz, boca e expressões.', grupos: ['olhos', 'sobrancelhas', 'nariz', 'boca'], expressoes: true },
@@ -143,6 +149,7 @@ const CATEGORIAS = [
   \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino;
   \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, um cartão por item.
   \   expressoes   : a guia ganha o cartão 'Expressões' (receitas prontas de EXPRESSOES) antes dos grupos.
+  \   perfis       : a guia ganha o cartão 'Perfis' (portes físicos prontos de PERFIS) no topo.
   \   busca        : (roupas e acessórios) a guia tem a caixa de busca e os filtros por etiqueta, por causa da quantidade de itens.
   \                  É também a lista de guias que o editor oferece ao criar um item novo.
   \   bloqueado   : ainda não existe (mostra um esboço e o roteiro). Para liberar, tire o 'bloqueado' e dê os grupos.
@@ -200,20 +207,21 @@ ICONES_BOTOES.refazer = ICONES_BOTOES.desfazer.map(linha => linha.split('').reve
 
 const TONS_PELE = [
 /*
-  \ SERVE PARA: Os 7 tons de pele (-3 a +3), do mais claro ao mais escuro. Cada tom troca as cores 2 a 6 da PALETA.
+  \ SERVE PARA: Os 7 tons de pele, do mais claro (1) ao mais escuro (7). Cada tom troca as cores 2 a 6 da PALETA.
+  \ A tela numera em sequência (1 a 7), porque o tom é uma escolha de cor e não um tamanho (antes era -3 a +3).
   \   id    : o nome guardado no personagem salvo. Os ids não seguem a ordem dos números (pele0 é o -3, pele6 é o +3) porque
   \           pele1 a pele5 já existiam: trocar os ids faria personagens salvos mudarem de cor.
   \   cores : as 5 cores escritas à mão (2 = contorno mais escuro ... 5 = pele ... 6 = luz).
-  \           -2 a +2 foram escolhidos pelo dono (05/12); -3 e +3 são uma proposta para ele ajustar.
+  \           2 a 6 (antes -2 a +2) foram escolhidos pelo dono (05/12); 1 e 7 (antes -3 e +3) são uma proposta para ele ajustar.
   \   base  : (opcional, no lugar de 'cores') só a cor da pele (a 5); as outras são calculadas (função rampaDoTom), como no tom livre.
 */
-  { id: 'pele0', rotulo: '-3', cores: ['#8a7a66', '#c4b5a0', '#dcd0bc', '#f2e8d8', '#fdf7ee'] },   // proposta: mais claro que o Edu
-  { id: 'pele1', rotulo: '-2', cores: ['#7d6b52', '#b6a684', '#d0bd97', '#ead4aa', '#f7e9cb'] },   // cores do Edu, tiradas da tirinha
-  { id: 'pele2', rotulo: '-1', cores: ['#6a5138', '#a08763', '#b89b73', '#d1b084', '#dcc4a2'] },
-  { id: 'pele3', rotulo: '0',  cores: ['#53351e', '#846341', '#9b754f', '#b2875d', '#bc9976'] },
-  { id: 'pele4', rotulo: '+1', cores: ['#391c0b', '#654428', '#795335', '#8e6241', '#997253'] },
-  { id: 'pele5', rotulo: '+2', cores: ['#31180d', '#442815', '#553420', '#67422c', '#724f38'] },   // café
-  { id: 'pele6', rotulo: '+3', cores: ['#1e0e07', '#2c180d', '#3a2216', '#4a2e1f', '#553828'] }    // proposta: mais escuro que o café
+  { id: 'pele0', rotulo: '1', cores: ['#8a7a66', '#c4b5a0', '#dcd0bc', '#f2e8d8', '#fdf7ee'] },   // proposta: mais claro que o Edu
+  { id: 'pele1', rotulo: '2', cores: ['#7d6b52', '#b6a684', '#d0bd97', '#ead4aa', '#f7e9cb'] },   // cores do Edu, tiradas da tirinha
+  { id: 'pele2', rotulo: '3', cores: ['#6a5138', '#a08763', '#b89b73', '#d1b084', '#dcc4a2'] },
+  { id: 'pele3', rotulo: '4', cores: ['#53351e', '#846341', '#9b754f', '#b2875d', '#bc9976'] },
+  { id: 'pele4', rotulo: '5', cores: ['#391c0b', '#654428', '#795335', '#8e6241', '#997253'] },
+  { id: 'pele5', rotulo: '6', cores: ['#31180d', '#442815', '#553420', '#67422c', '#724f38'] },   // café
+  { id: 'pele6', rotulo: '7', cores: ['#1e0e07', '#2c180d', '#3a2216', '#4a2e1f', '#553828'] }    // proposta: mais escuro que o café
 ];
 
 const CORES_MOLDE = ['#2b2b2b', '#555555', '#808080', '#aaaaaa', '#d5d5d5'];
@@ -237,6 +245,8 @@ const FALAS = {
               'Esse eu não esperava.', 'Roda a roleta de novo?'],
   cor:       ['Gostei desse tom.', 'Combinou!', 'Pegou um solzinho?', 'Essa cor me caiu bem.', 'Uma cor nova, uma vida nova.'],
   sexo:      ['Novo corpo, novo estilo!', 'Troca feita.', 'Me sinto outra pessoa!', 'Bora ver como fica.'],
+  estilo:    ['Estilo novo!', 'Mudei o visual.', 'Assim combina mais comigo.', 'Gostei desse jeito.'],
+  perfil:    ['Corpo novo!', 'Que tal esse porte?', 'Andei treinando...', 'Me sinto outra pessoa!', 'Esse é o meu tipo físico.'],
   expressao: ['Fiz essa cara!', 'Como estou?', 'Hmm, combinou.', 'Treinei no espelho.', 'Essa cara diz tudo.',
               'Melhor ângulo, né?'],
   separar:   ['Cada lado com seu estilo.', 'Um pouco de assimetria!', 'Lado A, lado B.', 'Ninguém é perfeitamente simétrico.'],
@@ -263,6 +273,23 @@ const EXPRESSOES = [
   \ SERVE PARA: As expressões prontas do cartão 'Expressões'. Cada uma é uma receita: o nível de FORMATO de cada grupo do rosto
   \ (os dois lados ficam iguais). Para criar outra, acrescente uma linha: serve qualquer grupo de GRUPOS (ex.: nariz: 1).
   \ O cartão marca a expressão quando todas as partes estão exatamente na receita.
+*/
+
+const PERFIS = [
+  { id: 'magro',      rotulo: 'Magro',      formas: { ombros: -1, bracos: -2, peito: -1, abdomen: -2, quadril: -1, pernas: -2 }, estilos: { abdomen: 'liso' } },
+  { id: 'normal',     rotulo: 'Normal',     formas: { ombros: 0,  bracos: 0,  peito: 0,  abdomen: 0,  quadril: 0,  pernas: 0 },  estilos: { abdomen: 'liso' } },
+  { id: 'sarado',     rotulo: 'Sarado',     formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 0,  quadril: 0,  pernas: 1 },  estilos: { peito: 'definido', abdomen: 'sarado' } },
+  { id: 'gordo',      rotulo: 'Gordo',      formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 2,  quadril: 1,  pernas: 1 },  estilos: { abdomen: 'barriga' } },
+  { id: 'curvilinea', rotulo: 'Curvilínea', formas: { ombros: 0,  bracos: 0,  peito: 1,  abdomen: 0,  quadril: 1,  pernas: 0 },  sexo: 'feminino' }
+];
+/*
+  \ SERVE PARA: Os PERFIS de corpo (porte físico) do cartão 'Perfis' da guia Corpo. Como as Expressões, cada um é uma receita:
+  \   formas  : o nível (tamanho) de cada grupo de GRUPOS (os dois lados ficam iguais);
+  \   estilos : o estilo de cada grupo (ex.: abdomen: 'liso'). Estilo que ainda não foi desenhado em partes.js vale como
+  \             o natural, então a receita já funciona hoje e fica melhor sozinha quando a Arte desenhar o estilo.
+  \             Grupo da receita sem estilo aqui volta para o natural.
+  \   sexo    : (opcional) o perfil só aparece nesse corpo-base (a Curvilínea é só do feminino).
+  \ O comprimento e a altura geral não mudam: o perfil é o porte, não a altura. Para criar outro, acrescente uma linha.
 */
 
 const NIVEIS = [-2, -1, 0, 1, 2];
@@ -295,6 +322,13 @@ partesDoCorpo().forEach(nome => { formas[nome] = 0; });   // as peças não têm
 
 const ladosSeparados = {};
 /* \ SERVE PARA: Quais grupos estão com o interruptor 'Separar' ligado. Ex.: ladosSeparados.bracos === true. */
+
+const estilosEscolhidos = {};
+/*
+  \ SERVE PARA: O ESTILO escolhido de cada parte que tem 'estilos' em partes.js. Ex.: estilosEscolhidos.abdomen = 'liso'.
+  \ Sem entrada = o estilo NATURAL (os desenhos de 'niveis' da parte, os de sempre). O estilo não muda o tamanho:
+  \ o nível continua em 'formas'. Veja desenhoDoEstilo.
+*/
 
 const coresDasPartes = {};
 /*
@@ -623,17 +657,49 @@ function desenhoDoNivel(parte, nivel) {
   \   1. o desenho próprio deste corpo-base;  2. o nível emprestado do masculino (regra 'usa');
   \   3. o nível pedido no masculino;  4. o nível '0' do masculino (todo nível que falta "herda" o padrão).
   \ As peças dos itens têm a busca delas (desenhoDaPeca). Com o editor na chave "Neutro", o desenho neutro (se existir)
-  \ passa na frente do original (veja desenhoNeutro).
+  \ passa na frente do original (veja desenhoNeutro). Fora do Neutro, um ESTILO escolhido (ex.: abdômen liso) passa na
+  \ frente, se ele tiver desenho para este nível (veja desenhoDoEstilo).
+  \ Nos dois casos, a âncora que o desenho da frente não tiver vem do original.
 */
   if (parte.veste) return desenhoDaPeca(parte, nivel);
   const proprios = niveisDoSexo(parte, false);
   const emprestado = parte.niveis[nivelDeEmprestimo(parte, nivel)];
   const original = (proprios && proprios[nivel] !== undefined) ? proprios[nivel] : emprestado !== undefined ? emprestado : parte.niveis['0'];
-  if (mostrandoNeutro) {
-    const neutro = desenhoNeutro(parte, nivel);
-    if (neutro) return Object.assign({}, neutro, { ancoras: Object.assign({}, original.ancoras, neutro.ancoras) });   // âncora que o neutro não tem vem do original
-  }
+  const daFrente = mostrandoNeutro ? desenhoNeutro(parte, nivel) : desenhoDoEstilo(parte, nivel);
+  if (daFrente) return Object.assign({}, daFrente, { ancoras: Object.assign({}, original.ancoras, daFrente.ancoras) });
   return original;
+}
+
+function desenhoDoEstilo(parte, nivel) {
+/*
+  \ SERVE PARA: O desenho do ESTILO escolhido para a parte, neste nível (ou null: aí vale o desenho natural).
+  \ COMO FUNCIONA: um estilo mora em partes.js, dentro da parte: estilos: { liso: { rotulo: 'Liso', niveis: { ... }, sexos: { ... } } }.
+  \ A busca é igual à dos desenhos naturais: o próprio do corpo-base de agora; no feminino sem desenho próprio neste
+  \ nível (que está mostrando o masculino), o estilo masculino do nível emprestado. Não herda o nível 0: um estilo que
+  \ não foi desenhado num nível mostra o desenho natural desse nível (assim nenhum tamanho fica sem desenho).
+*/
+  if (!parte.estilos) return null;
+  const estilo = parte.estilos[estilosEscolhidos[nomeDaParte(parte)]];
+  if (!estilo) return null;
+  const proprios = niveisDoSexo(estilo, false);
+  if (proprios && proprios[nivel] !== undefined) return proprios[nivel];
+  if (sexoAtual !== SEXOS[0].id && !temDesenhoProprio(parte, nivel)) {
+    const doMasculino = (estilo.niveis || {})[nivelDeEmprestimo(parte, nivel)];
+    if (doMasculino !== undefined) return doMasculino;
+  }
+  return null;
+}
+
+function idsDosEstilos(nome) {
+/* \ SERVE PARA: Os estilos que a parte tem, em ordem: sempre 'natural' (os desenhos de 'niveis') e depois os de 'estilos'. Ex.: ['natural', 'liso', 'sarado']. */
+  return ['natural'].concat(Object.keys((PARTES[nome] && PARTES[nome].estilos) || {}));
+}
+
+function rotuloDoEstilo(nome, id) {
+/* \ SERVE PARA: O nome de um estilo na tela: 'Natural' ou o 'rotulo' que o estilo tem em partes.js (sem rótulo, o próprio id). */
+  if (id === 'natural') return 'Natural';
+  const estilo = PARTES[nome].estilos[id];
+  return estilo.rotulo || id;
 }
 
 let mostrandoNeutro = false;
@@ -1139,9 +1205,37 @@ function definirSem(nomes) {
   mudar('sem', -1, () => nomes.forEach(nome => partesOcultas.add(nome)));
 }
 
+function textoDoNivel(nome, nivel) {
+/*
+  \ SERVE PARA: O texto que a tela mostra para um nível de uma parte.
+  \   - parte de NÍVEL (tamanho): o nível com sinal: -2, -1, 0, +1, +2;
+  \   - parte de SEQUÊNCIA (grupo com 'sequencia', ex.: olhos): a posição do modelo, contando de 1: 1, 2, 3...
+  \ COMO FUNCIONA: na sequência, procura o nível na lista dos níveis desenhados do grupo inteiro (os dois lados contam
+  \ igual), para o 'Olho 2' ser o mesmo modelo nos dois olhos.
+*/
+  const grupo = grupoDaParte(nome);
+  if (grupo && grupo.sequencia) return String(niveisDoGrupo(grupo.partes).indexOf(nivel) + 1);
+  return comSinal(nivel);
+}
+
+function grupoDaParte(nome) {
+/* \ SERVE PARA: O grupo (de GRUPOS) a que a parte pertence, ou undefined (mãos, faixaOlhos e peças de item não têm grupo). */
+  return GRUPOS.find(grupo => grupo.partes.includes(nome));
+}
+
 function valorDaFileira(nomes) {
 /* \ SERVE PARA: O que uma fileira de formato mostra como escolhido: 'sem' se as partes estão todas SEM; senão o nível da primeira. */
   return nomes.every(nome => partesOcultas.has(nome)) ? 'sem' : formas[nomes[0]];
+}
+
+function definirEstilo(nomes, id) {
+/*
+  \ SERVE PARA: Escolher o ESTILO de uma ou mais partes (a fileira 'Estilo' do cartão), com histórico. 'natural' = os desenhos de sempre.
+  \ O tamanho (nível) não muda: só o desenho troca pelo do estilo, nos níveis em que ele foi desenhado.
+*/
+  if (nomes.every(nome => (estilosEscolhidos[nome] || 'natural') === id)) return;
+  mudar('estilo', 0, () => nomes.forEach(nome => { if (id === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = id; }));
+  realcar(nomes);
 }
 
 function definirComprimento(nomes, nivel) {
@@ -1291,6 +1385,47 @@ function expressaoAtual() {
   return achada ? achada.id : null;
 }
 
+function estiloDoPerfil(perfil, idGrupo, nome) {
+/* \ SERVE PARA: O estilo que um perfil dá a uma parte: o da receita, se a parte já tem esse estilo desenhado; senão 'natural'. */
+  const id = (perfil.estilos || {})[idGrupo];
+  return id && idsDosEstilos(nome).includes(id) ? id : 'natural';
+}
+
+function aplicarPerfil(perfil) {
+/*
+  \ SERVE PARA: Pôr o corpo num PERFIL (sem histórico e sem redesenhar: quem chama cuida disso; as miniaturas também usam).
+  \ Para cada grupo da receita: une os lados, põe o nível de cada parte (dentro dos desenhados) e o estilo (estiloDoPerfil).
+*/
+  Object.keys(perfil.formas).forEach(idGrupo => {
+    const grupo = GRUPOS.find(g => g.id === idGrupo);
+    ladosSeparados[idGrupo] = false;
+    grupo.partes.forEach(nome => {
+      formas[nome] = limitarNivel(perfil.formas[idGrupo], nome);
+      const estilo = estiloDoPerfil(perfil, idGrupo, nome);
+      if (estilo === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = estilo;
+    });
+  });
+}
+
+function definirPerfil(perfil) {
+/* \ SERVE PARA: O clique num perfil do cartão 'Perfis': aplica a receita com histórico, e as partes do corpo piscam. */
+  mudar('perfil', 0, () => aplicarPerfil(perfil));
+  realcar(Object.keys(perfil.formas).flatMap(idGrupo => GRUPOS.find(g => g.id === idGrupo).partes));
+}
+
+function perfilAtual() {
+/* \ SERVE PARA: O id do perfil em que o corpo está agora (todas as partes da receita no nível e no estilo dela, lados unidos) ou null. */
+  const achado = perfisDoSexo().find(perfil => Object.keys(perfil.formas).every(idGrupo =>
+    GRUPOS.find(g => g.id === idGrupo).partes.every(nome => formas[nome] === limitarNivel(perfil.formas[idGrupo], nome)
+      && (estilosEscolhidos[nome] || 'natural') === estiloDoPerfil(perfil, idGrupo, nome))));
+  return achado ? achado.id : null;
+}
+
+function perfisDoSexo() {
+/* \ SERVE PARA: Os perfis que servem no corpo-base de agora (os sem 'sexo' servem em todos). */
+  return PERFIS.filter(perfil => !perfil.sexo || perfil.sexo === sexoAtual);
+}
+
 function definirAlturaGeral(nivel) {
 /* \ SERVE PARA: O cartão 'Altura': põe o comprimento de todo o corpo no nível escolhido (veja aplicarAlturaGeral). */
   const antes = alturaGeralAtual();
@@ -1323,7 +1458,8 @@ function surpreender() {
   \ SERVE PARA: O botão 'Surpreenda-me': um personagem sorteado.
   \ ETAPAS:
   \   1. Sorteia a altura geral (o corpo todo).
-  \   2. Para cada grupo: une os lados, sorteia uma forma, uma cor (se o grupo tem cor) e, nas partes fora da altura geral (a testa), também o comprimento.
+  \   2. Para cada grupo: une os lados, sorteia uma forma, um estilo (se o grupo tem estilos), uma cor (se o grupo tem cor) e,
+  \      nas partes fora da altura geral (a testa), também o comprimento.
   \   3. O sorteado sempre tem rosto: as partes que estavam SEM voltam a aparecer.
 */
   mudar('aleatorio', 0, () => {
@@ -1336,6 +1472,11 @@ function surpreender() {
         formas[nome] = limitarNivel(nivel, nome);
         if (temComprimentoProprio(nome) && PARTES[nome].foraDaAlturaGeral) comprimentos[nome] = sortear(NIVEIS);
       });
+      const estilos = idsDosEstilos(grupo.partes[0]);
+      if (estilos.length > 1) {   // um estilo sorteado, se o grupo tem mais de um (o natural sempre conta)
+        const estilo = sortear(estilos);
+        grupo.partes.forEach(nome => { if (estilo === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = estilo; });
+      }
       areasDaParte(grupo.partes[0]).forEach(letra => {   // um sorteio de cor por área para o grupo (os lados ficam unidos)
         const cor = sortear(PARTES[grupo.partes[0]].cores[letra].opcoes);
         grupo.partes.forEach(nome => guardarCor(nome, letra, cor));
@@ -1347,7 +1488,7 @@ function surpreender() {
 
 function recomecar() {
 /*
-  \ SERVE PARA: O botão 'Recomeçar': volta a um personagem novo. Todas as formas e comprimentos em 0, todos os lados unidos,
+  \ SERVE PARA: O botão 'Recomeçar': volta a um personagem novo. Todas as formas e comprimentos em 0, todos os estilos no natural, todos os lados unidos,
   \ SEM as partes opcionais (sem rosto), sem roupas, no molde cinza, com as cores e opacidades no padrão do código e o personagem opaco.
   \ Só o Gênero (Ele/Ela) fica como está: é a base escolhida, não um ajuste. Dá para desfazer (botão Desfazer).
 */
@@ -1363,6 +1504,9 @@ function recomecar() {
     Object.keys(formas).forEach(nome => { formas[nome] = 0; });
     Object.keys(comprimentos).forEach(nome => { comprimentos[nome] = 0; });
     Object.keys(ladosSeparados).forEach(id => { ladosSeparados[id] = false; });
+    Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
+    forcaDaTemperatura = TEMPERATURA_PADRAO;
+    aplicarTom('cinza');   // de novo, agora com a temperatura padrão
   });
 }
 
@@ -1371,7 +1515,7 @@ function recomecar() {
 
 function estadoEmTexto() {
 /* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
-  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
 }
 
 const PARES_DO_ROSTO_TROCADOS = [['olhoEsq', 'olhoDir'], ['sobrancelhaEsq', 'sobrancelhaDir']];
@@ -1401,7 +1545,8 @@ function carregarEstadoDeTexto(texto) {
   \   1. Lê o texto. Aceita também fotos de versões anteriores (com os nomes antigos 'niveis', 'alturaInd' e 'separado',
   \      e os lados do rosto antigos: veja traduzirFotoAntiga).
   \   2. Copia as formas (só de partes que existem, dentro dos níveis desenhados).
-  \   3. Troca os comprimentos e os lados separados pelos da foto e copia o comprimento para os seguidores.
+  \   3. Troca os comprimentos, os lados separados e os estilos pelos da foto e copia o comprimento para os seguidores.
+  \      A temperatura das sombras também vem da foto (foto antiga, sem ela = 0, as cores de sempre).
   \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores e as opacidades das partes e dos itens
   \      (sem elas = tudo no padrão), a opacidade do personagem inteiro (sem ela = 1, normal) e o tom de pele.
   \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
@@ -1419,6 +1564,9 @@ function carregarEstadoDeTexto(texto) {
   sincronizarSeguidores();
   Object.keys(ladosSeparados).forEach(id => delete ladosSeparados[id]);
   Object.assign(ladosSeparados, foto.ladosSeparados || foto.separado || {});
+  Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
+  Object.keys(foto.estilos || {}).forEach(nome => { if (idsDosEstilos(nome).includes(foto.estilos[nome]) && foto.estilos[nome] !== 'natural') estilosEscolhidos[nome] = foto.estilos[nome]; });
+  forcaDaTemperatura = FORCAS_DA_TEMPERATURA.includes(foto.temperatura) ? foto.temperatura : 0;   // foto antiga: 0, para não mudar de cor
   Object.keys(coresDasPartes).forEach(nome => delete coresDasPartes[nome]);
   Object.keys(foto.cores || {}).forEach(dono => {
     const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;   // uma parte do corpo ou um item
@@ -1547,6 +1695,101 @@ function rampaDoTom(corBase) {
   ));
 }
 
+// ---------- Temperatura das sombras (sombra fria, luz quente) ----------
+
+const FORCAS_DA_TEMPERATURA = [0, 1, 2, 3, 4];
+/* \ SERVE PARA: As forças que o cartão 'Temperatura das sombras' oferece. 0 = as cores de sempre (sem nenhuma mudança). */
+
+const TEMPERATURA_PADRAO = 0;
+/* \ SERVE PARA: A força com que um personagem NOVO começa (e a que o 'Recomeçar' volta). 0 = as cores de sempre. A Arte sugere 2; o dono decide. */
+
+let forcaDaTemperatura = TEMPERATURA_PADRAO;
+/*
+  \ SERVE PARA: A força (0 a 4) da temperatura das sombras, escolhida pelo usuário para o personagem INTEIRO
+  \ (pele, olhos, roupas, itens). Fica salva no personagem. Veja aquecerRampa.
+*/
+
+const RECEITA_DA_TEMPERATURA = {
+/*
+  \ SERVE PARA: A receita da Arte (plano-luz-e-cor.md, aprovada pelo dono em 06/12), para cada um dos 5 tons de uma cor:
+  \ [sombra funda (2), sombra (3), meia-sombra (4), cor (5), luz (6)].
+  \   giro    : quantos graus a matiz anda, vezes a força (a sombra anda até 22° x força; a cor do meio não anda).
+  \   croma   : quanto a cor fica mais viva (sombra) ou mais apagada (luz), elevado à força.
+  \   rumo    : para onde a matiz anda: as sombras para o azul-violeta (285°) e a luz para o amarelo quente (80°),
+  \             sempre pelo caminho mais curto do círculo das cores.
+*/
+  giro:  [22, 13, 6, 0, 9],
+  croma: [1.18, 1.12, 1.05, 1, 0.92],
+  rumo:  [285, 285, 285, null, 80]
+};
+
+function aquecerRampa(cincoCores, forca) {
+/*
+  \ SERVE PARA: Aplicar a temperatura das sombras às 5 cores de um tom (as cores 2 a 6, da sombra funda à luz).
+  \ COMO FUNCIONA (em OKLCH, um jeito de medir a cor em que a claridade fica igual para o olho):
+  \   1. Cada cor vira [claridade, croma (o quanto é colorida), matiz (o ângulo no círculo das cores)].
+  \   2. A matiz anda 'giro x força' graus em direção ao 'rumo' (sem passar dele), e o croma é multiplicado por 'croma ^ força'.
+  \      A claridade não muda: a sombra continua tão escura quanto antes, só fica mais fria.
+  \   3. Cor sem cor (cinza, croma quase 0) não gira: o molde cinza fica igual.
+  \ Com força 0 devolve as cores como estão.
+*/
+  if (!forca) return cincoCores;
+  return cincoCores.map((hex, i) => {
+    const [claridade, croma, matiz] = hexParaOklch(hex);
+    if (croma < 0.015 || RECEITA_DA_TEMPERATURA.rumo[i] === null) return croma < 0.015 ? hex : oklchParaHex(claridade, croma * Math.pow(RECEITA_DA_TEMPERATURA.croma[i], forca), matiz);
+    const distancia = ((RECEITA_DA_TEMPERATURA.rumo[i] - matiz + 540) % 360) - 180;   // de -180 a +180: o caminho mais curto até o rumo
+    const passo = Math.sign(distancia) * Math.min(Math.abs(distancia), RECEITA_DA_TEMPERATURA.giro[i] * forca);
+    return oklchParaHex(claridade, croma * Math.pow(RECEITA_DA_TEMPERATURA.croma[i], forca), matiz + passo);
+  });
+}
+
+function hexParaOklch(hex) {
+/*
+  \ SERVE PARA: Transformar '#rrggbb' em [claridade (0 a 1), croma, matiz (0 a 360)] no espaço de cor OKLCH.
+  \ COMO FUNCIONA: as contas oficiais do OKLab (Björn Ottosson): tira a "curva" do sRGB, passa para LMS (como o olho vê),
+  \ tira a raiz cúbica e chega em L, a, b. Croma e matiz são a distância e o ângulo do ponto (a, b).
+*/
+  const n = parseInt(hex.slice(1), 16);
+  const linear = [n >> 16, (n >> 8) & 255, n & 255].map(c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  const [r, g, b] = linear;
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return [L, Math.hypot(A, B), (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
+}
+
+function oklchParaHex(claridade, croma, matiz) {
+/*
+  \ SERVE PARA: O caminho de volta de hexParaOklch: [claridade, croma, matiz] -> '#rrggbb'.
+  \ Se a cor pedida não cabe na tela (cor viva demais), o croma vai diminuindo até caber: a claridade e a matiz ficam.
+*/
+  const converter = c => {
+    const A = c * Math.cos(matiz * Math.PI / 180), B = c * Math.sin(matiz * Math.PI / 180);
+    const l = Math.pow(claridade + 0.3963377774 * A + 0.2158037573 * B, 3);
+    const m = Math.pow(claridade - 0.1055613458 * A - 0.0638541728 * B, 3);
+    const s = Math.pow(claridade - 0.0894841775 * A - 1.2914855480 * B, 3);
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+           -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+           -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+  };
+  let canais = converter(croma);
+  for (let tentativa = 0; tentativa < 30 && canais.some(c => c < -0.0005 || c > 1.0005); tentativa++) canais = converter(croma *= 0.94);
+  return '#' + canais.map(c => {
+    c = Math.max(0, Math.min(1, c));
+    c = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+    return Math.round(c * 255).toString(16).padStart(2, '0');
+  }).join('');
+}
+
+function definirTemperatura(forca) {
+/* \ SERVE PARA: O cartão 'Temperatura das sombras': muda a força (com histórico) e repinta a pele com ela (as outras cores leem a força na hora). */
+  if (forca === forcaDaTemperatura) return;
+  mudar('cor', 0, () => { forcaDaTemperatura = forca; aplicarTom(tomAtual); });
+}
+
 function ehCorLivre(id) {
 /* \ SERVE PARA: Saber se o tom é uma cor escrita '#rrggbb' (o tom livre). */
   return /^#[0-9a-f]{6}$/i.test(id);
@@ -1576,12 +1819,14 @@ function paletaDaParte(nome, letra) {
 /*
   \ SERVE PARA: As 8 cores (tons 0 a 7) com que um pixel da parte é pintado.
   \ Sem letra (ou letra que a parte não tem): a PALETA da pele. Com letra: 1 e 7 iguais (preto e branco) e 2 a 6 = as 5 tonalidades da
-  \ cor da área (rampaDoTom). As rampas já calculadas ficam em rampasDasCores (arrastar o seletor de cor gera muitas).
+  \ cor da área (rampaDoTom), com a temperatura das sombras (aquecerRampa). As rampas já calculadas ficam em rampasDasCores
+  \ (arrastar o seletor de cor gera muitas), uma por cor e força.
 */
   if (!letra || !PARTES[nome].cores || !PARTES[nome].cores[letra]) return PALETA;
   const hex = corDaArea(nome, letra).toLowerCase();
-  if (!rampasDasCores[hex]) rampasDasCores[hex] = [null, PALETA[1]].concat(rampaDoTom(hex), [PALETA[7]]);
-  return rampasDasCores[hex];
+  const chave = hex + '|' + forcaDaTemperatura;   // a mesma cor com outra temperatura das sombras é outra rampa
+  if (!rampasDasCores[chave]) rampasDasCores[chave] = [null, PALETA[1]].concat(aquecerRampa(rampaDoTom(hex), forcaDaTemperatura), [PALETA[7]]);
+  return rampasDasCores[chave];
 }
 
 function corDoPixel(nome, pixel) {
@@ -1610,11 +1855,11 @@ function aplicarTom(id) {
 /*
   \ SERVE PARA: Trocar as cores 2 a 6 da PALETA pelo tom escolhido.
   \ ETAPAS:
-  \   1. Copia as 5 cores do tom para a PALETA.
+  \   1. Copia as 5 cores do tom para a PALETA, já com a temperatura das sombras (aquecerRampa; força 0 = sem mudança).
   \   2. Guarda qual tom está em uso.
   \   3. Se o editor existe, repinta os botões da paleta e a grade (eles mostram as cores da PALETA).
 */
-  coresDoTom(id).forEach((cor, i) => { PALETA[i + 2] = cor; });
+  aquecerRampa(coresDoTom(id), forcaDaTemperatura).forEach((cor, i) => { PALETA[i + 2] = cor; });   // já com a temperatura das sombras
   tomAtual = (TONS_PELE.some(t => t.id === id) || ehCorLivre(id)) ? id : 'cinza';
   if (editor.botoesPaleta) {
     pintarPaletaDoEditor();
@@ -1693,8 +1938,8 @@ function iconeSvg(linhas) {
 // ---------- Miniaturas: o personagem fotografado em cada opção ----------
 
 function guardarEstadoRapido() {
-/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, corpo-base, cores, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
-  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
+/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, estilos, corpo-base, cores, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
 }
 
 function voltarEstadoRapido(copia) {
@@ -1702,6 +1947,9 @@ function voltarEstadoRapido(copia) {
   Object.assign(formas, copia.formas);
   Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
   Object.assign(comprimentos, copia.comprimentos);
+  Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
+  Object.assign(estilosEscolhidos, copia.estilos);
+  forcaDaTemperatura = copia.temperatura;
   sexoAtual = copia.sexo;
   copia.paleta.forEach((cor, i) => { PALETA[i] = cor; });
   itensVestidos.clear();
@@ -1765,24 +2013,25 @@ function partesDeIdentificacao(lista) {
 function renderizarIdentificacao(identificacao) {
 /*
   \ SERVE PARA: Fotografar a miniatura de identificação do título de um cartão: sempre a ARTE PADRÃO (todas as partes
-  \ no nível 0, sem roupa), no gênero e nas cores de agora. Não muda quando você mexe no personagem: ela
+  \ no nível 0, estilo natural, sem roupa), no gênero e nas cores de agora. Não muda quando você mexe no personagem: ela
   \ serve para reconhecer o cartão de primeira.
   \ ROSTO: as partes do rosto (olhos, sobrancelhas, nariz, boca) só aparecem se forem do próprio cartão. Assim os
   \ cartões do Corpo, da Cabeça e da Cor mostram o personagem sem rosto, e o cartão Olhos mostra só o olho.
   \ PARTES PEQUENAS: o quadrado mínimo é de 8x8 (e não 14x14, como nas fileiras), para a parte encher a miniatura.
   \ ETAPAS:
-  \   1. Se nada que muda a foto mudou (gênero, tons, cores, opacidades, original/neutro), não faz nada (economiza tempo).
+  \   1. Se nada que muda a foto mudou (gênero, tons, temperatura, cores, opacidades, original/neutro), não faz nada (economiza tempo).
   \   2. Guarda o estado de agora e monta o personagem padrão, escondendo as partes do rosto que não são do cartão;
   \      'preparar' acrescenta o que o cartão pedir (ex.: vestir um modelo).
   \   3. Recorta um quadrado em volta das partes (2 pixels de folga, no mínimo 8x8) e copia para a miniatura.
   \   4. Volta o estado de agora.
 */
-  const chave = [sexoAtual, PALETA.join(), JSON.stringify(coresDasPartes), JSON.stringify(opacidadesEscolhidas), mostrandoNeutro].join('|');
+  const chave = [sexoAtual, PALETA.join(), forcaDaTemperatura, JSON.stringify(coresDasPartes), JSON.stringify(opacidadesEscolhidas), mostrandoNeutro].join('|');
   if (identificacao.chave === chave) return;
   identificacao.chave = chave;
   const estadoReal = guardarEstadoRapido();
   partesDoCorpo().forEach(nome => { formas[nome] = limitarNivel(0, nome); });
   Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
+  Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);   // a arte padrão usa o estilo natural
   partesOcultas.clear();
   const partesDoCartao = identificacao.partes || [];
   partesOpcionais().filter(nome => !partesDoCartao.includes(nome)).forEach(nome => partesOcultas.add(nome));   // o rosto só entra se for do cartão
@@ -2046,6 +2295,33 @@ function criarCartaoOpacidade() {
   });
 }
 
+function criarCartaoPerfis() {
+/*
+  \ SERVE PARA: O cartão 'Perfis' da guia Corpo: uma foto do corpo inteiro para cada perfil de PERFIS (Magro, Normal...),
+  \ só os que servem no gênero de agora. Um clique muda o porte todo; depois dá para ajustar cada parte no cartão dela.
+*/
+  const perfis = perfisDoSexo();
+  const partes = [...new Set(perfis.flatMap(perfil => Object.keys(perfil.formas)))].flatMap(id => GRUPOS.find(g => g.id === id).partes);
+  return criarCartao({
+    id: 'perfis',
+    titulo: 'Perfis',
+    partesFoco: partes,
+    identificacao: { partes: partes, osDoisLados: true },   // a foto do título mostra o tronco inteiro (os dois braços)
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Porte físico', partesFoco: null,
+        valores: perfis.map(perfil => perfil.id), rotulos: perfis.map(perfil => perfil.rotulo),
+        lerValor: perfilAtual,
+        escolher: id => definirPerfil(PERFIS.find(perfil => perfil.id === id)),
+        simular: id => aplicarPerfil(PERFIS.find(perfil => perfil.id === id))
+      });
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Muda ombros, braços, busto, abdômen, quadril e pernas de uma vez. A altura não muda.' }));
+      return fileira;
+    },
+    resumo: () => { const id = perfilAtual(); return id ? PERFIS.find(perfil => perfil.id === id).rotulo : 'Personalizado'; }
+  });
+}
+
 function criarCartaoExpressoes() {
 /* \ SERVE PARA: O cartão 'Expressões' da guia Rosto: uma miniatura do rosto para cada receita de EXPRESSOES. */
   const partes = [...new Set(EXPRESSOES.flatMap(e => Object.keys(e.formas)))].flatMap(id => GRUPOS.find(g => g.id === id).partes);
@@ -2077,11 +2353,11 @@ function fileiraDeFormato(rotulo, nomes, niveis) {
   \ É uma função só para as duas, de propósito. Num grupo com 'opcional', a fileira começa com a opção 'Sem'
   \ (o personagem fica sem a parte); escolher um nível traz a parte de volta.
 */
-  const grupo = GRUPOS.find(g => g.partes.includes(nomes[0]));
+  const grupo = grupoDaParte(nomes[0]);
   const opcional = !!(grupo && grupo.opcional);
   const valores = (opcional ? ['sem'] : []).concat(niveis);
   return {
-    rotulo: rotulo, valores: valores, rotulos: valores.map(valor => (valor === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : comSinal(valor))), partesFoco: nomes,
+    rotulo: rotulo, valores: valores, rotulos: valores.map(valor => (valor === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : textoDoNivel(nomes[0], valor))), partesFoco: nomes,
     lerValor: () => valorDaFileira(nomes),
     escolher: valor => (valor === 'sem' ? definirSem(nomes) : definirForma(nomes, valor)),
     simular: valor => nomes.forEach(nome => {
@@ -2099,14 +2375,17 @@ function criarCartaoGrupo(grupo) {
   \ ETAPAS:
   \   1. Descobre o que o grupo tem: formas para escolher? comprimento próprio? Nada disso = cartão 'em breve'.
   \   2. Grupo com 2 partes e formas: interruptor 'Separar' + uma fileira 'Formato' unida + uma fileira por lado.
-  \   3. Grupo com comprimento: fileira 'Comprimento' (as partes que copiam o comprimento piscam junto nas fotos).
+  \   3. Grupo com estilos (partes com 'estilos' em partes.js): fileira 'Estilo' (Natural, Liso...), a PRIMEIRA do cartão,
+  \      antes do formato (pedido do dono: primeiro o jeito da parte, depois o tamanho).
+  \      Grupo com comprimento: fileira 'Comprimento' (as partes que copiam o comprimento piscam junto nas fotos).
   \   4. Registra um atualizador que mostra a fileira unida OU as dos lados, conforme o interruptor.
-  \   5. O resumo do título diz o formato (ou os dois lados) e o comprimento.
+  \   5. O resumo do título diz o estilo (se não for o natural), o formato (ou os dois lados) e o comprimento.
 */
   const partes = grupo.partes;
   const temForma = partes.some(temFormas);
   const temComprimento = partes.every(temComprimentoProprio);
-  if (!temForma && !temComprimento) return cartaoEmBreve(grupo.rotulo);
+  const temEstilo = idsDosEstilos(partes[0]).length > 1;   // além do natural, algum estilo desenhado em partes.js
+  if (!temForma && !temComprimento && !temEstilo) return cartaoEmBreve(grupo.rotulo);
   const podeSeparar = temForma && partes.length > 1;
   const letras = areasDaParte(partes[0]);   // as áreas de cor do grupo (as partes do grupo têm as mesmas)
 
@@ -2117,14 +2396,26 @@ function criarCartaoGrupo(grupo) {
     montarConteudo: caixa => {
       let primeira = null, chave = null, fileiraUnida = null, fileirasLados = [], coresUnidas = [], coresLados = [];
 
+      if (temEstilo) {
+        const ids = idsDosEstilos(partes[0]);
+        const fileiraEstilo = criarFileira({
+          rotulo: 'Estilo', partesFoco: partes,
+          valores: ids, rotulos: ids.map(id => rotuloDoEstilo(partes[0], id)),
+          lerValor: () => estilosEscolhidos[partes[0]] || 'natural',
+          escolher: id => definirEstilo(partes, id),
+          simular: id => partes.forEach(nome => { if (id === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = id; })
+        });
+        caixa.append(fileiraEstilo);
+        primeira = fileiraEstilo;
+      }
       if (podeSeparar) {
         chave = criarChave('Separar esquerda e direita', marcado => alternarSeparacao(grupo, marcado));
         caixa.append(chave.rotulo);
       }
       if (temForma) {
-        fileiraUnida = criarFileira(fileiraDeFormato('Formato', partes, niveisDoGrupo(partes)));
+        fileiraUnida = criarFileira(fileiraDeFormato(grupo.sequencia ? 'Modelo' : 'Formato', partes, niveisDoGrupo(partes)));
         caixa.append(fileiraUnida);
-        primeira = fileiraUnida;
+        primeira = primeira || fileiraUnida;
       }
       if (podeSeparar) {
         fileirasLados = partes.map((nome, i) => criarFileira(fileiraDeFormato(grupo.rotulosPartes[i], [nome], niveisDaParte(nome))));
@@ -2169,13 +2460,14 @@ function criarCartaoGrupo(grupo) {
     },
     resumo: () => {
       const textos = [];
+      if (temEstilo && estilosEscolhidos[partes[0]]) textos.push(rotuloDoEstilo(partes[0], estilosEscolhidos[partes[0]]));
       if (temForma) {
-        const textoDoNivel = nomes => (valorDaFileira(nomes) === 'sem' ? 'sem' : comSinal(formas[nomes[0]]));
+        const textoDaEscolha = nomes => (valorDaFileira(nomes) === 'sem' ? 'sem' : textoDoNivel(nomes[0], formas[nomes[0]]));
         textos.push(podeSeparar && ladosSeparados[grupo.id]
-          ? partes.map((nome, i) => grupo.rotulosPartes[i].replace(/ .*/, '').slice(0, 3) + '. ' + textoDoNivel([nome])).join(' · ')
-          : valorDaFileira(partes) === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : 'Formato ' + textoDoNivel(partes));
+          ? partes.map((nome, i) => grupo.rotulosPartes[i].replace(/ .*/, '').slice(0, 3) + '. ' + textoDaEscolha([nome])).join(' · ')
+          : valorDaFileira(partes) === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : (grupo.sequencia ? 'Modelo ' : 'Formato ') + textoDaEscolha(partes));
       }
-      if (temComprimento) textos.push((temForma ? 'comprimento ' : 'Comprimento ') + comSinal(comprimentos[partes[0]] || 0));
+      if (temComprimento) textos.push((textos.length ? 'comprimento ' : 'Comprimento ') + comSinal(comprimentos[partes[0]] || 0));
       return textos.join(' · ');
     }
   });
@@ -2212,6 +2504,31 @@ function criarCartaoAltura() {
   return cartao;
 }
 
+function criarCartaoTemperatura() {
+/*
+  \ SERVE PARA: O cartão 'Temperatura das sombras' da guia Cor: a força (0 a 4) com que as sombras ficam frias
+  \ (azuladas) e a luz fica quente (amarelada), no personagem inteiro: pele, olhos, roupas e itens. 0 = as cores de sempre.
+  \ As fotos mostram o corpo inteiro em cada força. No molde cinza só as roupas e os olhos mudam (cinza não tem cor para girar).
+*/
+  return criarCartao({
+    id: 'temperatura',
+    titulo: 'Temperatura das sombras',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Força', partesFoco: null,
+        valores: FORCAS_DA_TEMPERATURA, rotulos: FORCAS_DA_TEMPERATURA.map(String),
+        lerValor: () => forcaDaTemperatura,
+        escolher: definirTemperatura,
+        simular: forca => { forcaDaTemperatura = forca; aquecerRampa(coresDoTom(tomAtual), forca).forEach((cor, i) => { PALETA[i + 2] = cor; }); }
+      });
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Sombra fria e luz quente, como na pixel art clássica. 0 deixa as cores como foram desenhadas.' }));
+      return fileira;
+    },
+    resumo: () => (forcaDaTemperatura ? 'Força ' + forcaDaTemperatura : 'Desligada')
+  });
+}
+
 function painelCor() {
 /*
   \ SERVE PARA: A aba Cor: os 7 tons de pele (com fotos, como as partes), o botão do molde cinza e o tom livre.
@@ -2227,7 +2544,7 @@ function painelCor() {
         valores: TONS_PELE.map(t => t.id), rotulos: TONS_PELE.map(t => t.rotulo),
         lerValor: () => tomAtual,
         escolher: id => escolherTom(id),
-        simular: id => coresDoTom(id).forEach((cor, i) => { PALETA[i + 2] = cor; })
+        simular: id => aquecerRampa(coresDoTom(id), forcaDaTemperatura).forEach((cor, i) => { PALETA[i + 2] = cor; })
       });
       const botaoMolde = criarElemento('button', { type: 'button', className: 'bt bt-pequeno', textContent: 'Molde cinza',
         title: 'Volta às cores do molde (útil para desenhar no editor)', onclick: () => escolherTom('cinza') });
@@ -2488,7 +2805,8 @@ function renderizarPainel() {
   \ SERVE PARA: Montar os cartões da categoria escolhida.
   \ ETAPAS:
   \   1. Esvazia o painel e as listas de atualizadores e fileiras (os cartões antigos vão embora).
-  \   2. Monta o painel certo: em breve, cor, gênero, itens (roupas e acessórios), ou o cartão Altura (se houver) + um cartão por grupo.
+  \   2. Monta o painel certo: em breve, cor (tom, temperatura e opacidade), gênero, itens (roupas e acessórios), ou os cartões
+  \      Perfis, Altura e Expressões (se a guia tiver) + um cartão por grupo.
   \   3. Atualiza tudo (valores, botões ativos, miniaturas).
 */
   const categoria = CATEGORIAS.find(c => c.id === categoriaAtual);
@@ -2499,10 +2817,11 @@ function renderizarPainel() {
   identificacoesDoPainel = [];
 
   if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
-  else if (categoria.tipo === 'cor') caixa.append(painelCor(), criarCartaoOpacidade());
+  else if (categoria.tipo === 'cor') caixa.append(painelCor(), criarCartaoTemperatura(), criarCartaoOpacidade());
   else if (categoria.tipo === 'sexo') caixa.append(painelSexo());
   else if (categoria.tipo === 'itens') caixa.append(painelItens(categoria));
   else {
+    if (categoria.perfis) caixa.append(criarCartaoPerfis());
     if (categoria.alturaGeral) caixa.append(criarCartaoAltura());
     if (categoria.expressoes) caixa.append(criarCartaoExpressoes());
     categoria.grupos.forEach(id => caixa.append(criarCartaoGrupo(GRUPOS.find(g => g.id === id))));
@@ -3084,8 +3403,8 @@ function posicaoY() { return Number(editor.campoY.value) || 0; }
 
 function categoriaDasFilhas(nome) {
 /* \ SERVE PARA: A guia da primeira parte de um GRUPO que se encaixa (prende) na parte 'nome'. Serve para as partes soltas: a faixaOlhos é da guia Rosto. */
-  const filha = Object.keys(PARTES).find(outra => PARTES[outra].prende && PARTES[outra].prende.em === nome && GRUPOS.some(g => g.partes.includes(outra)));
-  const grupo = filha && GRUPOS.find(g => g.partes.includes(filha));
+  const filha = Object.keys(PARTES).find(outra => PARTES[outra].prende && PARTES[outra].prende.em === nome && grupoDaParte(outra));
+  const grupo = filha && grupoDaParte(filha);
   const categoria = grupo && CATEGORIAS.find(c => c.grupos && c.grupos.includes(grupo.id));
   return categoria ? categoria.id : null;
 }
@@ -3102,7 +3421,7 @@ function entradasDoEditor() {
   \ na guia do item (Roupas ou Acessórios) e com as etiquetas do item.
 */
   const entradaDoCorpo = nome => {
-    const grupo = GRUPOS.find(g => g.partes.includes(nome));
+    const grupo = grupoDaParte(nome);
     const categoria = grupo && CATEGORIAS.find(c => c.grupos && c.grupos.includes(grupo.id));
     const lado = grupo && grupo.rotulosPartes ? grupo.rotulosPartes[grupo.partes.indexOf(nome)] : null;
     const categoriaDeFilha = !categoria && categoriaDasFilhas(nome);
@@ -3276,6 +3595,8 @@ function criarEditor() {
     neutro: botao('Neutro', () => escolherFonteDoEditor('neutro'), 'O personagem neutro do partes-neutras.js (sem a luz pintada; base da luz em 360°)')
   };
   editor.botoesFonte.original.classList.add('ativo');
+  editor.seletorEstilo = criarElemento('select', { title: 'Qual estilo da parte o editor abre (Natural = os desenhos de sempre). Só nas partes com tamanho e estilo.', onchange: escolherEstiloDoEditor });
+  // as opções são montadas por atualizarSeletorEstilo, a cada parte aberta
   editor.botoesVisao = {
     destacar: botaoIcone('olho', 'Destacar no quadro: o retângulo azul mostra onde fica a parte em edição', () => alternarVisao('destacar')),
     verAncoras: botaoIcone('alvo', 'Ver âncoras no quadro: os pontos coloridos de encaixe da parte', () => alternarVisao('verAncoras'))
@@ -3340,6 +3661,7 @@ function criarEditor() {
     linha([editor.campoBusca, editor.textoContagem]),
     criarElemento('div', { className: 'editor-linha editor-linha-parte' }, [rotulo('Parte', editor.seletorParte), editor.seletorNivel,
       criarElemento('div', { className: 'editor-fonte', role: 'group', ariaLabel: 'Desenho original ou neutro' }, [editor.botoesFonte.original, editor.botoesFonte.neutro]),
+      editor.seletorEstilo,
       botao('+ Novo', () => abrirBlocoDoEditor('criar'), 'Criar uma roupa ou um acessório novo')]),
     // A "mesa de desenho": a paleta em pé à esquerda, a grade no meio e as ferramentas (só ícones) à direita.
     criarElemento('div', { className: 'editor-mesa' }, [
@@ -4048,15 +4370,31 @@ function cortarVazio() {
 // ---------- Parte, nível, código e ligação com o personagem ----------
 
 function atualizarOpcoesNivel() {
-/* \ SERVE PARA: Mostrar no seletor de nível só os níveis permitidos para a parte (de 'min' a 'max'; padrão -2 a +2). */
-  const parte = PARTES[editor.seletorParte.value];
-  const menor = parte.min !== undefined ? parte.min : -2, maior = parte.max !== undefined ? parte.max : 2;
-  const atual = Number(editor.seletorNivel.value);
-  const escolhido = (atual >= menor && atual <= maior) ? atual : 0;
-  editor.seletorNivel.textContent = '';
-  for (let nivel = menor; nivel <= maior; nivel++) {
-    editor.seletorNivel.append(criarElemento('option', { value: String(nivel), textContent: 'Nível ' + comSinal(nivel), selected: nivel === escolhido }));
+/*
+  \ SERVE PARA: Montar o seletor de nível do editor para a parte escolhida.
+  \   - parte de NÍVEL (tamanho): os níveis permitidos, de 'min' a 'max' (padrão -2 a +2), escritos 'Nível -2' ... 'Nível +2';
+  \   - parte de SEQUÊNCIA (grupo com 'sequencia', ex.: olhos): os modelos desenhados, 'Modelo 1', 'Modelo 2'... (com o nível
+  \     de dentro entre parênteses, que é a chave em partes.js), e no fim 'Modelo novo': o próximo nível livre, para desenhar outro modelo.
+  \ ETAPAS: 1. monta a lista [nível, texto]; 2. refaz as opções, mantendo o nível que estava escolhido (ou o 0).
+*/
+  const nome = editor.seletorParte.value;
+  const parte = PARTES[nome];
+  const grupo = grupoDaParte(nome);
+  let opcoes;
+  if (grupo && grupo.sequencia) {
+    const modelos = niveisDoGrupo(grupo.partes);
+    const proximo = modelos[modelos.length - 1] + 1;
+    opcoes = modelos.map((nivel, i) => [nivel, 'Modelo ' + (i + 1) + ' (nível ' + comSinal(nivel) + ')'])
+      .concat([[proximo, 'Modelo novo (nível ' + comSinal(proximo) + ')']]);
+  } else {
+    const menor = parte.min !== undefined ? parte.min : -2, maior = parte.max !== undefined ? parte.max : 2;
+    opcoes = [];
+    for (let nivel = menor; nivel <= maior; nivel++) opcoes.push([nivel, 'Nível ' + comSinal(nivel)]);
   }
+  const atual = Number(editor.seletorNivel.value);
+  const escolhido = opcoes.some(([nivel]) => nivel === atual) ? atual : 0;
+  editor.seletorNivel.textContent = '';
+  opcoes.forEach(([nivel, texto]) => editor.seletorNivel.append(criarElemento('option', { value: String(nivel), textContent: texto, selected: nivel === escolhido })));
 }
 
 function carregarMatriz() {
@@ -4077,6 +4415,7 @@ function carregarMatriz() {
   editor.campoY.value = desenho.y;
   editor.matriz = desenho.linhas.map(linha => celulasDaLinha(linha).slice());
   const nivelExiste = mostrandoNeutro ? !!desenhoNeutro(PARTES[nome], nivel)
+    : estiloEmEdicao(nome) ? !!desenhoDoEstilo(PARTES[nome], nivel)
     : temDesenhoProprio(PARTES[nome], String(nivel)) || (sexoAtual !== SEXOS[0].id && PARTES[nome].niveis[nivelDeEmprestimo(PARTES[nome], nivel)] !== undefined);
   editor.ancoras = (nivelExiste && desenho.ancoras) ? JSON.parse(JSON.stringify(desenho.ancoras)) : {};
   editor.sexoCarregado = sexoAtual;
@@ -4099,8 +4438,53 @@ function fonteDoEditor(nome) {
   \ SERVE PARA: Onde o editor GRAVA o desenho da parte aberta: na própria parte (PARTES, chave "Original") ou no neutro
   \ (PARTES_NEUTRAS, chave "Neutro"). No neutro, a parte que ainda não existe lá é criada vazia na hora.
 */
-  if (!mostrandoNeutro || ehPeca(nome)) return PARTES[nome];
-  return PARTES_NEUTRAS[nome] || (PARTES_NEUTRAS[nome] = { niveis: {} });
+  if (ehPeca(nome)) return PARTES[nome];
+  if (mostrandoNeutro) return PARTES_NEUTRAS[nome] || (PARTES_NEUTRAS[nome] = { niveis: {} });
+  return estiloEmEdicao(nome) || PARTES[nome];
+}
+
+function estiloEmEdicao(nome) {
+/*
+  \ SERVE PARA: O objeto do ESTILO que o editor está pintando (ex.: PARTES.abdomen.estilos.liso), ou null quando é o Natural.
+  \ O estilo em edição é o que o personagem está usando naquela parte (estilosEscolhidos): assim o quadro mostra o que se pinta.
+*/
+  const id = estilosEscolhidos[nome];
+  return (id && PARTES[nome].estilos && PARTES[nome].estilos[id]) || null;
+}
+
+function atualizarSeletorEstilo() {
+/*
+  \ SERVE PARA: Montar o seletor de estilo do editor para a parte aberta: 'Natural', os estilos dela e '+ Estilo novo'.
+  \ Só aparece nas partes de grupos com 'estilo' (tamanho e estilo) e fora do Neutro.
+*/
+  const nome = editor.seletorParte.value;
+  const grupo = grupoDaParte(nome);
+  editor.seletorEstilo.hidden = !(grupo && grupo.estilo) || mostrandoNeutro;
+  if (editor.seletorEstilo.hidden) return;
+  editor.seletorEstilo.textContent = '';
+  idsDosEstilos(nome).forEach(id => editor.seletorEstilo.append(criarElemento('option', { value: id, textContent: 'Estilo: ' + rotuloDoEstilo(nome, id) })));
+  editor.seletorEstilo.append(criarElemento('option', { value: '+novo', textContent: '+ Estilo novo...' }));
+  editor.seletorEstilo.value = estilosEscolhidos[nome] || 'natural';
+}
+
+function escolherEstiloDoEditor() {
+/*
+  \ SERVE PARA: Trocar o estilo que o editor abre. O personagem passa a usar esse estilo na parte (para o quadro mostrar).
+  \ '+ Estilo novo...' pergunta o nome (ex.: 'Sarado'), cria o estilo vazio em PARTES.<parte>.estilos e abre ele:
+  \ nível sem desenho no estilo mostra o natural, como ponto de partida; o que você gravar vai para o estilo.
+*/
+  const nome = editor.seletorParte.value;
+  let id = editor.seletorEstilo.value;
+  if (id === '+novo') {
+    const rotulo = (window.prompt('Nome do estilo novo (ex.: Sarado):') || '').trim();
+    id = rotulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');   // 'Barriga grande' -> 'barrigagrande'
+    if (!id || id === 'natural') { atualizarSeletorEstilo(); return; }
+    PARTES[nome].estilos = PARTES[nome].estilos || {};
+    PARTES[nome].estilos[id] = PARTES[nome].estilos[id] || { rotulo: rotulo, niveis: {} };
+  }
+  if (id === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = id;
+  carregarMatriz();
+  atualizarTela();
 }
 
 function escolherFonteDoEditor(fonte) {
@@ -4119,13 +4503,16 @@ function acertarChaveDaFonte() {
   editor.botoesFonte.original.classList.toggle('ativo', !mostrandoNeutro);
   editor.botoesFonte.neutro.classList.toggle('ativo', mostrandoNeutro);
   editor.botoesFonte.neutro.disabled = ehPeca(nome);
+  atualizarSeletorEstilo();
 }
 
 function restaurarNivel() {
-/* \ SERVE PARA: Voltar o nível em edição ao desenho de quando a página abriu (PARTES_ORIGINAIS, ou PARTES_NEUTRAS_ORIGINAIS no Neutro), no corpo-base de agora. Nível que não existia é apagado. */
+/* \ SERVE PARA: Voltar o nível em edição ao desenho de quando a página abriu (PARTES_ORIGINAIS, ou PARTES_NEUTRAS_ORIGINAIS no Neutro; num estilo, o do estilo), no corpo-base de agora. Nível que não existia é apagado. */
   const nome = editor.seletorParte.value, nivel = editor.seletorNivel.value;
   const copias = mostrandoNeutro ? PARTES_NEUTRAS_ORIGINAIS : PARTES_ORIGINAIS, fonte = fonteDoEditor(nome);
-  const originais = copias[nome] ? niveisDoSexo(copias[nome], false) : null;   // um item criado agora no editor não tem original
+  const idEstilo = !mostrandoNeutro && estiloEmEdicao(nome) ? estilosEscolhidos[nome] : null;
+  const copia = copias[nome] && (idEstilo ? (copias[nome].estilos || {})[idEstilo] : copias[nome]);   // no estilo, o original do estilo
+  const originais = copia ? niveisDoSexo(copia, false) : null;   // um item (ou estilo) criado agora no editor não tem original
   const original = originais && originais[nivel];
   if (original) niveisDoSexo(fonte, true)[nivel] = JSON.parse(JSON.stringify(original));
   else if (niveisDoSexo(fonte, false)) delete niveisDoSexo(fonte, false)[nivel];
@@ -4162,7 +4549,7 @@ function aplicarMatriz(gravar) {
   \ SERVE PARA: Atualizar o código, o texto de status e o desenho. Com gravar = true, guarda a matriz no nível em PARTES.
   \ ETAPAS:
   \   1. Transforma a matriz em linhas de texto (pixels -> '4' ou 'A4').
-  \   2. Se for para gravar, troca o desenho do nível em PARTES (ou em PARTES_NEUTRAS, na chave Neutro; veja fonteDoEditor),
+  \   2. Se for para gravar, troca o desenho do nível em PARTES (em PARTES_NEUTRAS na chave Neutro, ou no estilo aberto; veja fonteDoEditor),
   \      com as âncoras, se houver, no corpo-base de agora.
   \   3. Escreve o código pronto: as regras da parte (em comentário) e o nível, linha por linha, com o y de cada linha.
   \   4. Escreve o status: tamanho, área ocupada e, se a parte está presa a outra, quanto ela está deslocada no desenho.
@@ -4187,6 +4574,13 @@ function aplicarMatriz(gravar) {
     codigo = '// NEUTRO: cole este nível em partes-neutras.js, dentro de PARTES_NEUTRAS.' + nome
       + (sexoAtual !== SEXOS[0].id ? '.sexos.' + sexoAtual + '.niveis' : '.niveis') + '\n' + codigoDoNivel(nivel, desenhoNovo, '');
   }
+  else if (estiloEmEdicao(nome)) {
+    const idEstilo = estilosEscolhidos[nome];
+    codigo = '// ESTILO "' + rotuloDoEstilo(nome, idEstilo) + '": cole este nível em partes.js, dentro da parte ' + nome + ':\n'
+      + '//   estilos: { ' + idEstilo + ": { rotulo: " + textoEntreAspas(rotuloDoEstilo(nome, idEstilo)) + ', '
+      + (sexoAtual !== SEXOS[0].id ? 'sexos: { ' + sexoAtual + ': { niveis: { ... } } }' : 'niveis: { ... }') + ' } }\n'
+      + codigoDoNivel(nivel, desenhoNovo, '');
+  }
   else {
     codigo = codigoDasRegras(parte);
     if (sexoAtual !== SEXOS[0].id) codigo += '// versão ' + sexoAtual + ': cole este nível dentro de  sexos: { ' + sexoAtual + ': { niveis: { ... } } }  da parte\n';
@@ -4203,7 +4597,7 @@ function aplicarMatriz(gravar) {
     ? ' Prende em "' + parte.prende.em + '" (ponto ' + parte.prende.ponto + ') pelo ponto ' + parte.prende.meu
       + ((deslocamento[0] || deslocamento[1]) ? '; no desenho está deslocada (' + deslocamento[0] + ', ' + deslocamento[1] + ').' : '.')
     : '';
-  editor.textoStatus.textContent = nome + (sexoAtual !== SEXOS[0].id ? ' (' + sexoAtual + (temDesenhoProprio(parte, nivel) ? '' : ', ainda rascunho') + ')' : '') + ', nível ' + nivel + ': ' + largura + ' colunas x ' + linhas.length + ' linhas, '
+  editor.textoStatus.textContent = nome + (estiloEmEdicao(nome) && !mostrandoNeutro ? ' (estilo ' + rotuloDoEstilo(nome, estilosEscolhidos[nome]) + ')' : '') + (sexoAtual !== SEXOS[0].id ? ' (' + sexoAtual + (temDesenhoProprio(parte, nivel) ? '' : ', ainda rascunho') + ')' : '') + ', nível ' + nivel + ': ' + largura + ' colunas x ' + linhas.length + ' linhas, '
     + 'ocupa x ' + x + ' a ' + (x + largura - 1) + ' e y ' + y + ' a ' + (y + linhas.length - 1) + '.' + presa;
 
   editor.destaque = (editor.destacar && editorAberto()) ? { nome: nome, x: x, y: y, largura: largura, altura: linhas.length } : null;

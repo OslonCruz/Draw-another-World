@@ -61,7 +61,15 @@
                                                masculino, e assim por diante (nível que não está na lista usa o mesmo número).
             niveis: { '0': { x, y, linhas } }  'niveis' são desenhos PRÓPRIOS do feminino (têm prioridade sobre 'usa').
           } }                                Sem 'sexos', a parte é igual nos dois. Elásticas e ligações valem para os dois.
+          estilos: { liso: {                 (opcional) ESTILOS: desenhos alternativos do MESMO tamanho (ex.: abdômen liso ou sarado).
+            rotulo: 'Liso',                    O usuário escolhe o tamanho (nível) e o estilo separados. Cada estilo tem 'niveis'
+            niveis: { '0': { x, y, linhas } }, (e, se quiser, 'sexos'), no mesmo formato da parte. Nível que o estilo não desenhou
+          } }                                  mostra o desenho natural daquele nível. Só nos grupos com 'estilo' (script.js, GRUPOS).
         }
+
+  \ NÍVEL OU SEQUÊNCIA: nas partes de NÍVEL (corpo, testa...) os níveis são TAMANHOS: -2 a +2, com o 0 no meio.
+  \ Nas partes de SEQUÊNCIA (olhos, sobrancelhas, nariz, boca) cada nível é um MODELO diferente, e a tela numera
+  \ 1, 2, 3... (o modelo 1 é o menor nível desenhado). Para criar um modelo novo, desenhe o próximo nível ('3', '4'...).
 
   \ Nas linhas, o comentário "// linha 30" diz em qual y do plano aquela linha cai. Ajuda a mexer à mão.
 */
@@ -1064,6 +1072,81 @@ const PARTES = {
     pontos: { 1: 'peito', 2: 'quadril' },   // 'peito': onde o peito se encaixa. 'quadril': onde o abdômen se encaixa no quadril
     prende: { em: 'quadril', ponto: 'abdomen', meu: 'quadril' },
     elasticas: { mais: [41, 43], menos: [43, 44] },   // só linhas lisas (sem marcas): as marcas da barriga nunca mudam de lugar
+    estilos: {   // ESTILOS (0-06-010): desenhos alternativos do MESMO tamanho. Nível sem desenho no estilo mostra o natural (os 'niveis' abaixo)
+      liso: {   // barriga sem as marcas do abdômen (rascunho do Claude aprovado pelo dono em 08/12, para refinar)
+        rotulo: 'Liso',
+        niveis: {
+          '-2': {
+            x: 25, y: 38,
+            linhas: [
+              '44555433443',   // linha 38
+              '34555554430',   // linha 39
+              '03555554300',   // linha 40
+              '03555554300',   // linha 41
+              '03555554300',   // linha 42
+              '03555554300',   // linha 43
+              '00055544000'    // linha 44
+            ]
+          },
+          '-1': {
+            x: 24, y: 38,
+            linhas: [
+              '034555433443',   // linha 38
+              '034555554430',   // linha 39
+              '034555554430',   // linha 40
+              '034555554430',   // linha 41
+              '034555554430',   // linha 42
+              '034555554430',   // linha 43
+              '000055544400'    // linha 44
+            ]
+          },
+          '0': {
+            x: 24, y: 38,
+            linhas: [
+              '444555433443',   // linha 38
+              '345555554443',   // linha 39
+              '345555554443',   // linha 40
+              '345555554443',   // linha 41
+              '345555554443',   // linha 42
+              '345555554443',   // linha 43
+              '345555544443'    // linha 44
+            ]
+          }
+        }
+      },
+      sarado: {   // as marcas do abdômen do nível 0 nas barrigas maiores (rascunho do Claude aprovado pelo dono em 08/12, para refinar)
+        rotulo: 'Sarado',
+        niveis: {
+          '1': {
+            x: 22, y: 38,
+            linhas: [
+              '0444455543334400',   // linha 38
+              '0345555555444420',   // linha 39
+              '3455554444334432',   // linha 40
+              '3455555555444432',   // linha 41
+              '3455555444344432',   // linha 42
+              '3455555553444432',   // linha 43
+              '3445555554444332',   // linha 44
+              '0344555554443320'    // linha 45
+            ]
+          },
+          '2': {
+            x: 21, y: 38,
+            linhas: [
+              '004444555433334320',   // linha 38
+              '034555555554444432',   // linha 39
+              '345555544443344443',   // linha 40
+              '345555555554444443',   // linha 41
+              '345555554443444443',   // linha 42
+              '345555555534444443',   // linha 43
+              '344555555544444432',   // linha 44
+              '034455555544444320',   // linha 45
+              '003444555544433200'    // linha 46
+            ]
+          }
+        }
+      }
+    },
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
       usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
       niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): cintura marcada, só com o umbigo
