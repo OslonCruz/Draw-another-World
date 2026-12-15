@@ -139,15 +139,16 @@ const CATEGORIAS = [
   { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
   { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', tipo: 'itens', busca: true },
   { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', tipo: 'itens', busca: true },
-  { id: 'cenario',    nome: 'Cenário',    desc: 'A luz da cena; depois, fundos e ambientes.', tipo: 'cenario' },
+  { id: 'cenario',    nome: 'Cenário',    desc: 'A hora do dia da cena: manhã, meio-dia, tarde ou noite.', tipo: 'cenario' },
   { id: 'animacoes',  nome: 'Animações',  desc: 'Andar, acenar e, quem sabe, um Hadouken.', bloqueado: true }
 ];
 /*
   \ SERVE PARA: Os botões do trilho da esquerda.
   \   grupos      : quais GRUPOS aparecem na categoria, nesta ordem.
   \   alturaGeral : true = o cartão 'Altura' aparece primeiro (só no Corpo).
-  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino; 'cenario' = a luz;
-  \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, um cartão por item.
+  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino;
+  \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, um cartão por item;
+  \                  'cenario' = o horário do dia (HORARIOS), que muda as cores do personagem e do fundo.
   \   expressoes   : a guia ganha o cartão 'Expressões' (receitas prontas de EXPRESSOES) antes dos grupos.
   \   perfis       : a guia ganha o cartão 'Perfis' (portes físicos prontos de PERFIS) no topo.
   \   busca        : (roupas e acessórios) a guia tem a caixa de busca e os filtros por etiqueta, por causa da quantidade de itens.
@@ -245,7 +246,6 @@ const FALAS = {
               'Esse eu não esperava.', 'Roda a roleta de novo?'],
   cor:       ['Gostei desse tom.', 'Combinou!', 'Pegou um solzinho?', 'Essa cor me caiu bem.', 'Uma cor nova, uma vida nova.'],
   sexo:      ['Novo corpo, novo estilo!', 'Troca feita.', 'Me sinto outra pessoa!', 'Bora ver como fica.'],
-  luz:       ['Que luz bonita!', 'Agora sim, iluminado.', 'Ficou com cara de cena!', 'Olha esse brilho!'],
   estilo:    ['Estilo novo!', 'Mudei o visual.', 'Assim combina mais comigo.', 'Gostei desse jeito.'],
   perfil:    ['Corpo novo!', 'Que tal esse porte?', 'Andei treinando...', 'Me sinto outra pessoa!', 'Esse é o meu tipo físico.'],
   expressao: ['Fiz essa cara!', 'Como estou?', 'Hmm, combinou.', 'Treinei no espelho.', 'Essa cara diz tudo.',
@@ -373,6 +373,8 @@ let tomAtual = 'cinza';
 
 let categoriaAtual = 'corpo';   // a categoria aberta no painel
 let fundoAtual = 'tirinha';     // um dos FUNDOS
+let horarioAtual = 'meiodia';   // o id de um dos HORARIOS (o horário do dia escolhido no Cenário)
+let pintandoNoHorario = false;  // true só enquanto montarPersonagem pinta: aí corDoPixel usa as cores do horário
 let somLigado = true;
 
 const camera = { zoom: 1, focoX: 32, focoY: 32 };
@@ -382,8 +384,8 @@ const camera = { zoom: 1, focoX: 32, focoY: 32 };
   \   focoX, focoY : o ponto do plano 64x64 que fica no MEIO do quadro (começa no centro, 32 e 32).
 */
 
-const arraste = { ativo: false, ultimoX: 0, ultimoY: 0, andou: 0 };
-/* \ SERVE PARA: O arraste da câmera com o mouse: se o botão está apertado, onde o mouse estava no último movimento e quanto andou (em pixels da tela) desde que apertou. */
+const arraste = { ativo: false, ultimoX: 0, ultimoY: 0 };
+/* \ SERVE PARA: O arraste da câmera com o mouse: se o botão está apertado e onde o mouse estava no último movimento. */
 
 let atualizadoresDoPainel = [];
 /* \ SERVE PARA: Uma função por pedaço do painel que precisa se atualizar quando o personagem muda (valores, botões ativos...). */
@@ -938,7 +940,6 @@ function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
   \   2. Troca a letra dos pixels, se for uma silhueta (o tom continua o mesmo: a sombra do corpo vira a sombra da roupa).
   \   3. Pinta cada cópia na linha de destino. Pixels vizinhos iguais (mesma letra e mesmo tom) viram UM retângulo só
   \      (menos chamadas de pintura = mais rápido). O tom 0 é pulado (transparente). A cor de cada pixel vem de corDoPixel.
-  \      Com a contraluz ligada, cada pixel pintado também é anotado (anotarPixel): quem pintou e o código dele ('4', 'A4').
 */
   desenho.linhas.forEach((linha, i) => {
     const y = desenho.y + i;
@@ -956,7 +957,6 @@ function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
         if (pixel !== '0') {
           ctxMontagem.fillStyle = corDoPixel(nome, pixel);
           ctxMontagem.fillRect(desenho.x + mapa.dx + inicio, destino + copia, fim - inicio + 1, 1);
-          if (pixelsMontados) for (let coluna = inicio; coluna <= fim; coluna++) anotarPixel(desenho.x + mapa.dx + coluna, destino + copia, nome, pixel);
         }
         inicio = fim + 1;
       }
@@ -1007,208 +1007,13 @@ function desenharAncoras(nome) {
 
 function montarPersonagem() {
 /*
-  \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelas miniaturas e pelo PNG).
-  \ Com a contraluz ligada (luz.efeito), anota os pixels enquanto pinta e, no fim, acende e escurece a beirada (aplicarContraluz).
+  \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelo quadro, pelas miniaturas e pelo PNG).
+  \ O personagem sai com as cores do horário do dia escolhido no Cenário (veja paletaNoHorario).
 */
   ctxMontagem.clearRect(0, 0, 64, 64);
-  pixelsMontados = luz.efeito ? new Array(64 * 64).fill(null) : null;
+  pintandoNoHorario = true;    // só a montagem usa as cores do horário do dia (a grade do editor mostra as cores desenhadas)
   desenharPartes();
-  if (pixelsMontados) aplicarContraluz();
-  pixelsMontados = null;
-}
-
-// ---------- Luz: a contraluz (efeito leve na beirada do personagem) ----------
-
-const luz = { efeito: false, angulo: 135 };
-/*
-  \ SERVE PARA: A LUZ do personagem (cartão 'Luz' do grupo Cenário). Fica salva no personagem e sai igual no PNG.
-  \   efeito : true = a CONTRALUZ está ligada: a beirada de fora do personagem do lado da luz ganha brilho, e a do lado
-  \            oposto escurece. O desenho pintado por dentro NÃO muda (decisão do dono, 10/12: a sombra continua pintada à mão).
-  \            false = sem efeito: o desenho fica exatamente como foi pintado.
-  \   angulo : de onde a luz vem, de 0 a 359 graus: 0 = da direita, 90 = de cima, 135 = de cima e da esquerda (a luz dos
-  \            desenhos), 180 = da esquerda, 270 = de baixo.
-*/
-
-const LUZ_PADRAO = { efeito: false, angulo: 135 };
-/* \ SERVE PARA: A luz de um personagem novo (e a que o 'Recomeçar' volta): sem efeito (pedido do dono), ângulo de 135 graus. */
-
-let pixelsMontados = null;
-/*
-  \ SERVE PARA: Enquanto o personagem é montado com a contraluz ligada, quem está em cada pixel do plano 64x64:
-  \ { nome, pixel } (a parte e o código do pixel, ex.: '4' ou 'A4'), ou null onde não há nada. Fora disso fica null.
-*/
-
-function definirLuzSemHistorico(nova) {
-/* \ SERVE PARA: Trocar a luz (efeito e ângulo) sem histórico: ao abrir um personagem salvo, no Recomeçar e nas miniaturas. Valores estranhos viram os do padrão. */
-  luz.efeito = nova.efeito === true;
-  luz.angulo = Number.isFinite(nova.angulo) ? ((Math.round(nova.angulo) % 360) + 360) % 360 : LUZ_PADRAO.angulo;
-}
-
-function definirEfeitoDaLuz(ligado) {
-/* \ SERVE PARA: A escolha "Sem efeito | Contraluz" do cartão Luz (com histórico). */
-  if (ligado === luz.efeito) return;
-  mudar('luz', 0, () => { luz.efeito = ligado; });
-}
-
-function definirAnguloDaLuz(angulo, arrastando) {
-/* \ SERVE PARA: Mudar de onde a luz vem (0 a 359 graus): pelo círculo do cartão Luz ou por um clique no quadro. Arrastando, não enche o histórico (mudarArrastando). */
-  const alvo = ((Math.round(angulo) % 360) + 360) % 360;
-  if (alvo === luz.angulo) return;
-  mudarArrastando('luz', 'luz', () => { luz.angulo = alvo; }, arrastando);
-}
-
-function apontarLuzPeloClique(evento) {
-/*
-  \ SERVE PARA: Com a contraluz ligada, um clique no quadro diz de onde a luz vem: o ângulo vai do CENTRO do personagem
-  \ até o ponto clicado (clicar acima e à esquerda = luz de cima e da esquerda). Arrastar a câmera não conta como clique.
-  \ ETAPAS:
-  \   1. Só vale com a contraluz ligada, fora do editor, e se o mouse quase não andou desde que apertou (não foi um arraste).
-  \   2. Converte o ponto da tela para o plano 64x64 (desfazendo a câmera: ponto = (tela - 32) / zoom + foco).
-  \   3. O centro do personagem é o meio da caixa de todas as partes; o ângulo sai da diferença (com o y para cima).
-*/
-  if (!luz.efeito || editorAberto() || arraste.andou > 3) return;
-  const quadro = canvasTela.getBoundingClientRect();
-  const telaX = (evento.clientX - quadro.left) / (quadro.width / 64), telaY = (evento.clientY - quadro.top) / (quadro.height / 64);
-  const x = (telaX - 32) / camera.zoom + Math.round(camera.focoX), y = (telaY - 32) / camera.zoom + Math.round(camera.focoY);
-  const [x1, y1, x2, y2] = caixaDasPartes();
-  const centroX = (x1 + x2) / 2, centroY = (y1 + y2) / 2;
-  if (Math.hypot(x - centroX, y - centroY) < 1) return;
-  definirAnguloDaLuz(Math.atan2(centroY - y, x - centroX) * 180 / Math.PI, false);
-}
-
-function anotarPixel(x, y, nome, pixel) {
-/* \ SERVE PARA: Anotar em pixelsMontados o pixel que acabou de ser pintado (o último a pintar um lugar é o que aparece). */
-  if (x >= 0 && y >= 0 && x < 64 && y < 64) pixelsMontados[y * 64 + x] = { nome: nome, pixel: pixel };
-}
-
-function aplicarContraluz() {
-/*
-  \ SERVE PARA: O efeito de CONTRALUZ (receita da Arte aprovada pelo dono em 10/12): só a beirada de FORA do personagem
-  \ muda, 1 pixel de largura. Do lado da luz ela vira brilho; do lado oposto, sombra. O interior fica como foi pintado.
-  \ ETAPAS:
-  \   1. Silhueta: onde há pixel do personagem. Ela é "fechada" (fecharSilhueta) para os vãos estreitos (axila, entre as
-  \      pernas) não contarem como lado de fora.
-  \   2. Beirada: pixel do personagem com um vizinho (cima, baixo, esquerda ou direita) fora da silhueta fechada.
-  \   3. Direção de cada pixel da beirada: para onde a silhueta fechada, borrada, "desce" (direcaoDaBeirada).
-  \   4. Escolha: o quanto a beirada olha para a luz (cosseno). Mais de 0,5 = brilho; menos de -0,5 = sombra; senão, nada.
-  \   5. Limpeza (3 passadas): o pixel cuja escolha não aparece em nenhum vizinho da beirada segue a maioria deles.
-  \      Assim a linha não fica falhada.
-  \   6. Pinta: o brilho vira sempre o tom 6; a sombra vira o tom - 1, no máximo 3 (o 2 fica 2). Só pixels de pele de
-  \      tom 2 a 6: letras (áreas de cor), 0, 1 e 7 não mudam.
-*/
-  const silhueta = pixelsMontados.map(anotado => (anotado ? 1 : 0));
-  const fechada = fecharSilhueta(silhueta);
-  const foraDaSilhueta = (x, y) => x < 0 || y < 0 || x > 63 || y > 63 || !fechada[y * 64 + x];
-  const beirada = [];
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    if (silhueta[y * 64 + x] && (foraDaSilhueta(x - 1, y) || foraDaSilhueta(x + 1, y) || foraDaSilhueta(x, y - 1) || foraDaSilhueta(x, y + 1))) beirada.push(y * 64 + x);
-  }
-  const direcoes = direcaoDaBeirada(fechada);
-  const angulo = luz.angulo * Math.PI / 180, luzX = Math.cos(angulo), luzY = Math.sin(angulo);
-  let escolha = new Map(beirada.map(i => {
-    const cosseno = direcoes[i][0] * luzX + direcoes[i][1] * luzY;
-    return [i, cosseno > 0.5 ? 1 : cosseno < -0.5 ? -1 : 0];
-  }));
-  for (let passada = 0; passada < 3; passada++) {
-    const nova = new Map();
-    escolha.forEach((valor, i) => {
-      const vizinhos = [];
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const x = i % 64 + dx, y = Math.floor(i / 64) + dy;
-        if ((dx || dy) && x >= 0 && y >= 0 && x < 64 && y < 64 && escolha.has(y * 64 + x)) vizinhos.push(escolha.get(y * 64 + x));
-      }
-      if (!vizinhos.length || vizinhos.includes(valor)) { nova.set(i, valor); return; }
-      const contagem = [-1, 0, 1].map(v => vizinhos.filter(w => w === v).length);
-      nova.set(i, [-1, 0, 1][contagem.indexOf(Math.max(...contagem))]);
-    });
-    escolha = nova;
-  }
-  escolha.forEach((valor, i) => {
-    const anotado = pixelsMontados[i];
-    if (!valor || !/^[2-6]$/.test(anotado.pixel)) return;
-    const tom = Number(anotado.pixel);
-    const novoTom = valor > 0 ? 6 : Math.max(2, Math.min(tom - 1, 3));
-    if (novoTom === tom) return;
-    ctxMontagem.fillStyle = corDoPixel(anotado.nome, String(novoTom));
-    ctxMontagem.fillRect(i % 64, Math.floor(i / 64), 1, 1);
-  });
-}
-
-function fecharSilhueta(silhueta) {
-/*
-  \ SERVE PARA: "Fechar" a silhueta para a contraluz: os vãos estreitos ficam cheios e os buracos de dentro também.
-  \ COMO FUNCIONA (numa folha com 3 pixels de margem em volta, para a borda do plano não atrapalhar):
-  \   1. Fechamento 3x3, duas vezes: engorda 1 pixel (dilatar) e emagrece 1 pixel (erodir). O que era um vão de 1 ou 2
-  \      pixels some; o contorno de fora volta ao lugar.
-  \   2. Preenche os buracos: tudo o que não se alcança a partir da margem (andando pelo lado de fora) fica cheio.
-  \   3. Junta com a silhueta original (nenhum pixel do personagem fica de fora).
-  \ DEVOLVE: a silhueta fechada, 64x64 (1 = dentro, 0 = fora).
-*/
-  const M = 3, L = 64 + 2 * M;
-  let folha = new Uint8Array(L * L);
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) folha[(y + M) * L + x + M] = silhueta[y * 64 + x];
-  const passar = (origem, engordar) => {
-    const destino = new Uint8Array(L * L);
-    for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
-      let algum = false, todos = true;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const vx = x + dx, vy = y + dy;
-        const valor = vx >= 0 && vy >= 0 && vx < L && vy < L ? origem[vy * L + vx] : 0;
-        if (valor) algum = true; else todos = false;
-      }
-      destino[y * L + x] = engordar ? (algum ? 1 : 0) : (todos ? 1 : 0);
-    }
-    return destino;
-  };
-  for (let vez = 0; vez < 2; vez++) folha = passar(passar(folha, true), false);
-  const fora = new Uint8Array(L * L), fila = [0];
-  fora[0] = 1;
-  while (fila.length) {
-    const i = fila.pop(), x = i % L, y = Math.floor(i / L);
-    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-      const vx = x + dx, vy = y + dy, v = vy * L + vx;
-      if (vx >= 0 && vy >= 0 && vx < L && vy < L && !fora[v] && !folha[v]) { fora[v] = 1; fila.push(v); }
-    });
-  }
-  const fechada = new Uint8Array(64 * 64);
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) fechada[y * 64 + x] = (!fora[(y + M) * L + x + M] || silhueta[y * 64 + x]) ? 1 : 0;
-  return fechada;
-}
-
-function direcaoDaBeirada(fechada) {
-/*
-  \ SERVE PARA: Para cada pixel do plano, para que lado a beirada "olha" (a direção para FORA do personagem), como [x, y]
-  \ de tamanho 1, com o y para CIMA (igual ao ângulo da luz).
-  \ COMO FUNCIONA:
-  \   1. Borra a silhueta fechada (um borrão gaussiano de 2 pixels): perto da beirada, o valor cai suavemente de dentro para fora.
-  \   2. A direção é para onde o valor cai mais rápido (o gradiente ao contrário). Por ser borrado, a direção muda devagar
-  \      ao longo do contorno, e a linha de brilho não fica com degraus soltos.
-*/
-  const raio = 6, sigma = 2;
-  const pesos = [];
-  for (let d = -raio; d <= raio; d++) pesos.push(Math.exp(-(d * d) / (2 * sigma * sigma)));
-  const soma = pesos.reduce((a, b) => a + b, 0);
-  const valor = (folha, x, y) => (x < 0 || y < 0 || x > 63 || y > 63 ? 0 : folha[y * 64 + x]);
-  const deitado = new Float64Array(64 * 64), borrado = new Float64Array(64 * 64);
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    let total = 0;
-    for (let d = -raio; d <= raio; d++) total += pesos[d + raio] * valor(fechada, x + d, y);
-    deitado[y * 64 + x] = total / soma;
-  }
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    let total = 0;
-    for (let d = -raio; d <= raio; d++) total += pesos[d + raio] * valor(deitado, x, y + d);
-    borrado[y * 64 + x] = total / soma;
-  }
-  const direcoes = new Array(64 * 64);
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    const paraDireita = valor(borrado, x + 1, y) - valor(borrado, x - 1, y);
-    const paraBaixo = valor(borrado, x, y + 1) - valor(borrado, x, y - 1);
-    const foraX = -paraDireita, foraY = paraBaixo;   // para fora = contra o gradiente; o y da tela desce, o da luz sobe
-    const tamanho = Math.hypot(foraX, foraY) || 1;
-    direcoes[y * 64 + x] = [foraX / tamanho, foraY / tamanho];
-  }
-  return direcoes;
+  pintandoNoHorario = false;
 }
 
 function editorAberto() {
@@ -1225,7 +1030,7 @@ function desenharTudo() {
   \   3. Modo Desenvolvedor: pinta o retângulo azul da parte em edição e as âncoras dela.
   \   4. A câmera: leva o ponto (0,0) ao centro, aplica o zoom e recua até o foco.
   \      Conta da câmera: posição na tela = (ponto - foco) x zoom + 32.
-  \   5. Pinta o fundo (parede e chão da tirinha, ou verde), carimba o personagem e, se houver, o realce por cima.
+  \   5. Pinta o fundo (parede e chão da tirinha, ou verde, nas cores do horário do dia), carimba o personagem e, se houver, o realce por cima.
   \   6. Se o balão de fala está aberto, reposiciona o risquinho (o personagem ou a câmera podem ter mudado).
 */
   ctxTela.clearRect(0, 0, canvasTela.width, canvasTela.height);
@@ -1246,13 +1051,14 @@ function desenharTudo() {
   ctxTela.scale(camera.zoom, camera.zoom);
   ctxTela.translate(-Math.round(camera.focoX), -Math.round(camera.focoY));
 
+  const coresDoFundo = horarioEscolhido().fundos;           // as cores do fundo mudam com o horário do dia
   if (fundoAtual === 'tirinha') {
-    ctxTela.fillStyle = '#ffffff';
+    ctxTela.fillStyle = coresDoFundo.parede;
     ctxTela.fillRect(-200, -200, 464, 464);
-    ctxTela.fillStyle = '#dedede';
+    ctxTela.fillStyle = coresDoFundo.chao;
     ctxTela.fillRect(-200, CHAO_Y, 464, 300);
   } else if (fundoAtual === 'verde') {
-    ctxTela.fillStyle = '#6abe30';
+    ctxTela.fillStyle = coresDoFundo.verde;
     ctxTela.fillRect(-200, -200, 464, 464);
   }                                                        // 'transparente': não pinta fundo (o CSS mostra o xadrez)
 
@@ -1710,7 +1516,6 @@ function recomecar() {
     Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
     forcaDaTemperatura = TEMPERATURA_PADRAO;
     aplicarTom('cinza');   // de novo, agora com a temperatura padrão
-    definirLuzSemHistorico(LUZ_PADRAO);
   });
 }
 
@@ -1719,7 +1524,7 @@ function recomecar() {
 
 function estadoEmTexto() {
 /* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
-  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, luz: luz, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
 }
 
 const PARES_DO_ROSTO_TROCADOS = [['olhoEsq', 'olhoDir'], ['sobrancelhaEsq', 'sobrancelhaDir']];
@@ -1750,7 +1555,7 @@ function carregarEstadoDeTexto(texto) {
   \      e os lados do rosto antigos: veja traduzirFotoAntiga).
   \   2. Copia as formas (só de partes que existem, dentro dos níveis desenhados).
   \   3. Troca os comprimentos, os lados separados e os estilos pelos da foto e copia o comprimento para os seguidores.
-  \      A temperatura das sombras e a luz também vêm da foto (foto antiga, sem elas = as cores de sempre, sem contraluz).
+  \      A temperatura das sombras também vem da foto (foto antiga, sem ela = 0, as cores de sempre).
   \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores e as opacidades das partes e dos itens
   \      (sem elas = tudo no padrão), a opacidade do personagem inteiro (sem ela = 1, normal) e o tom de pele.
   \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
@@ -1771,7 +1576,6 @@ function carregarEstadoDeTexto(texto) {
   Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
   Object.keys(foto.estilos || {}).forEach(nome => { if (idsDosEstilos(nome).includes(foto.estilos[nome]) && foto.estilos[nome] !== 'natural') estilosEscolhidos[nome] = foto.estilos[nome]; });
   forcaDaTemperatura = FORCAS_DA_TEMPERATURA.includes(foto.temperatura) ? foto.temperatura : 0;   // foto antiga: 0, para não mudar de cor
-  definirLuzSemHistorico(foto.luz || LUZ_PADRAO);   // foto antiga: sem efeito de luz
   Object.keys(coresDasPartes).forEach(nome => delete coresDasPartes[nome]);
   Object.keys(foto.cores || {}).forEach(dono => {
     const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;   // uma parte do corpo ou um item
@@ -1827,12 +1631,13 @@ function refazerPersonagem() { andarHistorico(historico.futuro, historico.passad
 
 function salvarLocal() {
 /*
-  \ SERVE PARA: Lembrar o personagem, o fundo e o som neste navegador.
+  \ SERVE PARA: Lembrar o personagem, o fundo, o horário do dia e o som neste navegador.
   \ O 'try' existe porque alguns navegadores bloqueiam a memória (aba anônima, por exemplo): aí só não salva.
 */
   try {
     localStorage.setItem('dw-personagem', estadoEmTexto());
     localStorage.setItem('dw-fundo', fundoAtual);
+    localStorage.setItem('dw-horario', horarioAtual);
     localStorage.setItem('dw-som', somLigado ? '1' : '0');
   } catch (erro) { /* sem memória: tudo bem */ }
 }
@@ -1849,6 +1654,8 @@ function carregarLocal() {
     const fundo = localStorage.getItem('dw-fundo');
     const fundoTraduzido = nomesAntigos[fundo] || fundo;
     if (FUNDOS.includes(fundoTraduzido)) fundoAtual = fundoTraduzido;
+    const horario = localStorage.getItem('dw-horario');
+    if (HORARIOS.some(h => h.id === horario)) horarioAtual = horario;
     somLigado = localStorage.getItem('dw-som') !== '0';
   } catch (erro) { /* começa do zero */ }
 }
@@ -1922,29 +1729,64 @@ const RECEITA_DA_TEMPERATURA = {
   \   croma   : quanto a cor fica mais viva (sombra) ou mais apagada (luz), elevado à força.
   \   rumo    : para onde a matiz anda: as sombras para o azul-violeta (285°) e a luz para o amarelo quente (80°),
   \             sempre pelo caminho mais curto do círculo das cores.
+  \   tinta   : (0-06-013, só nas ROUPAS, itens e olhos) um pouco de cor que a sombra/luz GANHA, vezes a força, na direção
+  \             do 'rumo'. Serve para as cores sem cor (branco, cinza, preto) e para as sombras quase pretas: elas não têm
+  \             matiz para girar, então sem a tinta ficavam iguais em qualquer força. A cor do meio (5) não ganha nada.
 */
   giro:  [22, 13, 6, 0, 9],
   croma: [1.18, 1.12, 1.05, 1, 0.92],
-  rumo:  [285, 285, 285, null, 80]
+  rumo:  [285, 285, 285, null, 80],
+  tinta: [0.014, 0.012, 0.008, 0, 0.006]
 };
 
-function aquecerRampa(cincoCores, forca) {
+const CROMA_SEM_TINTA = 0.06;
+/*
+  \ SERVE PARA: (0-06-013) A partir de que croma uma cor já é "colorida o bastante" e não recebe mais a tinta.
+  \ Entre 0 (cinza) e este valor, a tinta vai diminuindo aos poucos: o cinza recebe a tinta inteira, um azul forte não recebe
+  \ nada. Assim as roupas coloridas continuam com a receita aprovada pelo dono, e só as neutras/escuras ganham a tinta.
+*/
+
+function aquecerRampa(cincoCores, forca, comTinta) {
 /*
   \ SERVE PARA: Aplicar a temperatura das sombras às 5 cores de um tom (as cores 2 a 6, da sombra funda à luz).
+  \ RECEBE:
+  \   cincoCores : as 5 cores '#rrggbb' (2 a 6).
+  \   forca      : de 0 a 4 (forcaDaTemperatura). 0 devolve as cores como estão.
+  \   comTinta   : (0-06-013) true nas ÁREAS DE COR (roupas, itens, olhos): as cores neutras também esfriam/esquentam.
+  \                false (ou nada) na pele: o molde cinza continua cinza, como antes.
   \ COMO FUNCIONA (em OKLCH, um jeito de medir a cor em que a claridade fica igual para o olho):
   \   1. Cada cor vira [claridade, croma (o quanto é colorida), matiz (o ângulo no círculo das cores)].
   \   2. A matiz anda 'giro x força' graus em direção ao 'rumo' (sem passar dele), e o croma é multiplicado por 'croma ^ força'.
   \      A claridade não muda: a sombra continua tão escura quanto antes, só fica mais fria.
-  \   3. Cor sem cor (cinza, croma quase 0) não gira: o molde cinza fica igual.
-  \ Com força 0 devolve as cores como estão.
+  \   3. Cor sem cor (cinza, croma quase 0) não gira: não tem matiz para girar.
+  \   4. Com tinta: soma um pouquinho de cor na direção do 'rumo' (azul-violeta na sombra, amarelo na luz). A quantidade é
+  \      'tinta x força', inteira no cinza e diminuindo até zero quando o croma chega a CROMA_SEM_TINTA.
+  \      É uma soma de setas no plano das cores (a, b): a seta da cor + a seta da tinta. Por isso funciona até no cinza puro.
 */
   if (!forca) return cincoCores;
+  const receita = RECEITA_DA_TEMPERATURA;
   return cincoCores.map((hex, i) => {
-    const [claridade, croma, matiz] = hexParaOklch(hex);
-    if (croma < 0.015 || RECEITA_DA_TEMPERATURA.rumo[i] === null) return croma < 0.015 ? hex : oklchParaHex(claridade, croma * Math.pow(RECEITA_DA_TEMPERATURA.croma[i], forca), matiz);
-    const distancia = ((RECEITA_DA_TEMPERATURA.rumo[i] - matiz + 540) % 360) - 180;   // de -180 a +180: o caminho mais curto até o rumo
-    const passo = Math.sign(distancia) * Math.min(Math.abs(distancia), RECEITA_DA_TEMPERATURA.giro[i] * forca);
-    return oklchParaHex(claridade, croma * Math.pow(RECEITA_DA_TEMPERATURA.croma[i], forca), matiz + passo);
+    let [claridade, croma, matiz] = hexParaOklch(hex);
+    const cromaOriginal = croma;
+    if (croma >= 0.015) {   // etapa 2: só gira e aviva quem tem cor
+      croma *= Math.pow(receita.croma[i], forca);
+      if (receita.rumo[i] !== null) {
+        const distancia = ((receita.rumo[i] - matiz + 540) % 360) - 180;   // de -180 a +180: o caminho mais curto até o rumo
+        matiz += Math.sign(distancia) * Math.min(Math.abs(distancia), receita.giro[i] * forca);
+      }
+    }
+    if (comTinta && receita.rumo[i] !== null) {   // etapa 4: a tinta das cores neutras e escuras
+      const quantidade = receita.tinta[i] * forca * Math.max(0, 1 - cromaOriginal / CROMA_SEM_TINTA);
+      if (quantidade > 0) {
+        const radianos = Math.PI / 180;
+        const a = croma * Math.cos(matiz * radianos) + quantidade * Math.cos(receita.rumo[i] * radianos);
+        const b = croma * Math.sin(matiz * radianos) + quantidade * Math.sin(receita.rumo[i] * radianos);
+        croma = Math.hypot(a, b);
+        matiz = Math.atan2(b, a) / radianos;
+      }
+    }
+    if (croma === cromaOriginal && croma < 0.015) return hex;   // nada mudou: devolve a cor exata (sem erro de arredondamento)
+    return oklchParaHex(claridade, croma, matiz);
   });
 }
 
@@ -2024,13 +1866,13 @@ function paletaDaParte(nome, letra) {
 /*
   \ SERVE PARA: As 8 cores (tons 0 a 7) com que um pixel da parte é pintado.
   \ Sem letra (ou letra que a parte não tem): a PALETA da pele. Com letra: 1 e 7 iguais (preto e branco) e 2 a 6 = as 5 tonalidades da
-  \ cor da área (rampaDoTom), com a temperatura das sombras (aquecerRampa). As rampas já calculadas ficam em rampasDasCores
+  \ cor da área (rampaDoTom), com a temperatura das sombras e a tinta das neutras (aquecerRampa). As rampas já calculadas ficam em rampasDasCores
   \ (arrastar o seletor de cor gera muitas), uma por cor e força.
 */
   if (!letra || !PARTES[nome].cores || !PARTES[nome].cores[letra]) return PALETA;
   const hex = corDaArea(nome, letra).toLowerCase();
   const chave = hex + '|' + forcaDaTemperatura;   // a mesma cor com outra temperatura das sombras é outra rampa
-  if (!rampasDasCores[chave]) rampasDasCores[chave] = [null, PALETA[1]].concat(aquecerRampa(rampaDoTom(hex), forcaDaTemperatura), [PALETA[7]]);
+  if (!rampasDasCores[chave]) rampasDasCores[chave] = [null, PALETA[1]].concat(aquecerRampa(rampaDoTom(hex), forcaDaTemperatura, true), [PALETA[7]]);   // true: as roupas neutras também esfriam (0-06-013)
   return rampasDasCores[chave];
 }
 
@@ -2041,7 +1883,8 @@ function corDoPixel(nome, pixel) {
   \ A pele (pixel sem letra) é sempre opaca: o personagem inteiro transparente é feito em outro lugar (carimbarPersonagem).
 */
   const letra = pixel.length > 1 ? pixel[0] : '';
-  const cor = paletaDaParte(nome, letra)[Number(pixel.slice(-1))];
+  const paleta = paletaDaParte(nome, letra);
+  const cor = (pintandoNoHorario ? paletaNoHorario(paleta) : paleta)[Number(pixel.slice(-1))];   // na montagem, com as cores do horário
   const alfa = letra ? alfaDaArea(nome, letra) : 1;
   if (alfa >= 1) return cor;
   const n = parseInt(cor.slice(1), 16);
@@ -2143,8 +1986,8 @@ function iconeSvg(linhas) {
 // ---------- Miniaturas: o personagem fotografado em cada opção ----------
 
 function guardarEstadoRapido() {
-/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, estilos, corpo-base, cores, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
-  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, luz: Object.assign({}, luz), sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
+/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, estilos, corpo-base, cores, horário do dia, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, horario: horarioAtual, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
 }
 
 function voltarEstadoRapido(copia) {
@@ -2155,7 +1998,7 @@ function voltarEstadoRapido(copia) {
   Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
   Object.assign(estilosEscolhidos, copia.estilos);
   forcaDaTemperatura = copia.temperatura;
-  definirLuzSemHistorico(copia.luz);
+  horarioAtual = copia.horario;
   sexoAtual = copia.sexo;
   copia.paleta.forEach((cor, i) => { PALETA[i] = cor; });
   itensVestidos.clear();
@@ -2225,13 +2068,13 @@ function renderizarIdentificacao(identificacao) {
   \ cartões do Corpo, da Cabeça e da Cor mostram o personagem sem rosto, e o cartão Olhos mostra só o olho.
   \ PARTES PEQUENAS: o quadrado mínimo é de 8x8 (e não 14x14, como nas fileiras), para a parte encher a miniatura.
   \ ETAPAS:
-  \   1. Se nada que muda a foto mudou (gênero, tons, temperatura, cores, opacidades, original/neutro, contraluz), não faz nada (economiza tempo).
+  \   1. Se nada que muda a foto mudou (gênero, tons, temperatura, horário do dia, cores, opacidades, original/neutro), não faz nada (economiza tempo).
   \   2. Guarda o estado de agora e monta o personagem padrão, escondendo as partes do rosto que não são do cartão;
   \      'preparar' acrescenta o que o cartão pedir (ex.: vestir um modelo).
   \   3. Recorta um quadrado em volta das partes (2 pixels de folga, no mínimo 8x8) e copia para a miniatura.
   \   4. Volta o estado de agora.
 */
-  const chave = [sexoAtual, PALETA.join(), forcaDaTemperatura, JSON.stringify(coresDasPartes), JSON.stringify(opacidadesEscolhidas), mostrandoNeutro, luz.efeito ? luz.angulo : 'sem luz'].join('|');
+  const chave = [sexoAtual, PALETA.join(), forcaDaTemperatura, horarioAtual, JSON.stringify(coresDasPartes), JSON.stringify(opacidadesEscolhidas), mostrandoNeutro].join('|');
   if (identificacao.chave === chave) return;
   identificacao.chave = chave;
   const estadoReal = guardarEstadoRapido();
@@ -2710,82 +2553,6 @@ function criarCartaoAltura() {
   return cartao;
 }
 
-function criarCartaoLuz() {
-/*
-  \ SERVE PARA: O cartão 'Luz' da guia Cenário.
-  \   - Fileira "Contraluz": 'Sem' (o desenho exatamente como foi pintado; o padrão) ou 'Com' (a beirada do lado da luz
-  \     brilha e a do lado oposto escurece; veja aplicarContraluz). As fotos mostram o personagem de cada jeito.
-  \   - Com a contraluz: o CÍRCULO DA LUZ (criarCirculoDaLuz), onde se escolhe de onde a luz vem, e a dica do clique no quadro.
-  \     Sem a contraluz eles somem (e o clique no quadro não muda nada).
-*/
-  return criarCartao({
-    id: 'luz',
-    titulo: 'Luz',
-    partesFoco: null,
-    montarConteudo: caixa => {
-      const fileira = criarFileira({
-        rotulo: 'Contraluz', partesFoco: null,
-        valores: [false, true], rotulos: ['Sem', 'Com'],
-        lerValor: () => luz.efeito,
-        escolher: definirEfeitoDaLuz,
-        simular: ligado => { luz.efeito = ligado; }
-      });
-      const circulo = criarCirculoDaLuz();
-      const dica = criarElemento('p', { className: 'dica', textContent: 'Arraste o sol (ou clique no quadro) para dizer de onde a luz vem. 135° = de cima e da esquerda, como nos desenhos.' });
-      atualizadoresDoPainel.push(() => { circulo.hidden = dica.hidden = !luz.efeito; });
-      caixa.append(fileira, circulo, dica);
-      return fileira;
-    },
-    resumo: () => (luz.efeito ? 'Contraluz · ' + luz.angulo + '°' : 'Sem efeito')
-  });
-}
-
-function criarCirculoDaLuz() {
-/*
-  \ SERVE PARA: O controle do ângulo da luz (pedido do dono, 10/12): um círculo com um SOL no contorno, na posição de onde
-  \ a luz vem, um traço do centro até o sol e, embaixo, o número do ângulo. Arrastar o sol, ou clicar em qualquer ponto
-  \ do círculo, escolhe o ângulo (0 a 359, sem pular). O teclado também funciona: setas giram de 1 em 1 (com Shift, de 15 em 15).
-  \ ETAPAS:
-  \   1. Monta o círculo, o traço, o sol e o número (o sol é um botão, para o leitor de tela e o teclado).
-  \   2. Ao apertar o mouse (ou o dedo) no círculo, o ângulo vai para o ponto e segue o arraste até soltar.
-  \   3. A cada atualização do painel, o sol e o traço vão para o ângulo de agora.
-  \ DEVOLVE: a caixa do controle.
-*/
-  const tamanho = 150, raio = 60;
-  const traco = criarElemento('div', { className: 'luz-traco' });
-  const sol = criarElemento('button', { type: 'button', className: 'luz-sol', ariaLabel: 'Sol: de onde a luz vem', innerHTML: iconeSvg(ICONES_BOTOES.sol) })   // o mesmo sol do botão de tema;
-  const numero = criarElemento('span', { className: 'luz-numero' });
-  const circulo = criarElemento('div', { className: 'luz-circulo', role: 'slider', ariaLabel: 'Ângulo da luz' }, [traco, numero, sol]);
-  circulo.style.setProperty('--tamanho', tamanho + 'px');
-  const anguloDoPonteiro = evento => {
-    const caixa = circulo.getBoundingClientRect();
-    return Math.atan2((caixa.top + caixa.height / 2) - evento.clientY, evento.clientX - (caixa.left + caixa.width / 2)) * 180 / Math.PI;
-  };
-  circulo.addEventListener('pointerdown', evento => {
-    evento.preventDefault();
-    circulo.setPointerCapture(evento.pointerId);
-    circulo.classList.add('girando');
-    definirAnguloDaLuz(anguloDoPonteiro(evento), false);
-  });
-  circulo.addEventListener('pointermove', evento => { if (circulo.classList.contains('girando')) definirAnguloDaLuz(anguloDoPonteiro(evento), true); });
-  ['pointerup', 'pointercancel'].forEach(tipo => circulo.addEventListener(tipo, () => circulo.classList.remove('girando')));
-  sol.addEventListener('keydown', evento => {
-    const passo = evento.shiftKey ? 15 : 1;
-    if (evento.key === 'ArrowLeft' || evento.key === 'ArrowUp') { evento.preventDefault(); definirAnguloDaLuz(luz.angulo + passo, true); }
-    if (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') { evento.preventDefault(); definirAnguloDaLuz(luz.angulo - passo, true); }
-  });
-  atualizadoresDoPainel.push(() => {
-    const angulo = luz.angulo * Math.PI / 180;
-    sol.style.left = (tamanho / 2 + raio * Math.cos(angulo)) + 'px';
-    sol.style.top = (tamanho / 2 - raio * Math.sin(angulo)) + 'px';
-    traco.style.width = raio + 'px';
-    traco.style.transform = 'rotate(' + (-luz.angulo) + 'deg)';
-    numero.textContent = luz.angulo + '°';
-    circulo.setAttribute('aria-valuenow', luz.angulo);
-  });
-  return circulo;
-}
-
 function criarCartaoTemperatura() {
 /*
   \ SERVE PARA: O cartão 'Temperatura das sombras' da guia Cor: a força (0 a 4) com que as sombras ficam frias
@@ -3087,7 +2854,7 @@ function renderizarPainel() {
   \ SERVE PARA: Montar os cartões da categoria escolhida.
   \ ETAPAS:
   \   1. Esvazia o painel e as listas de atualizadores e fileiras (os cartões antigos vão embora).
-  \   2. Monta o painel certo: em breve, cor (tom, temperatura e opacidade), gênero, itens (roupas e acessórios), ou os cartões
+  \   2. Monta o painel certo: em breve, cor (tom, temperatura e opacidade), gênero, itens (roupas e acessórios), cenário (horário do dia), ou os cartões
   \      Perfis, Altura e Expressões (se a guia tiver) + um cartão por grupo.
   \   3. Atualiza tudo (valores, botões ativos, miniaturas).
 */
@@ -3100,9 +2867,9 @@ function renderizarPainel() {
 
   if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
   else if (categoria.tipo === 'cor') caixa.append(painelCor(), criarCartaoTemperatura(), criarCartaoOpacidade());
-  else if (categoria.tipo === 'cenario') caixa.append(criarCartaoLuz());
   else if (categoria.tipo === 'sexo') caixa.append(painelSexo());
   else if (categoria.tipo === 'itens') caixa.append(painelItens(categoria));
+  else if (categoria.tipo === 'cenario') caixa.append(criarCartaoHorario());
   else {
     if (categoria.perfis) caixa.append(criarCartaoPerfis());
     if (categoria.alturaGeral) caixa.append(criarCartaoAltura());
@@ -3249,6 +3016,167 @@ function definirFundo(fundo) {
   desenharTudo();
 }
 
+// ---------- Horário do dia (Cenário): manhã, meio-dia, tarde e noite ----------
+/*
+  \ IDEIA (decisões 49 e 63 do painel): o horário do dia é SÓ COR. Nenhum pixel do desenho muda de lugar nem de tom:
+  \ cada tom (2 a 7) de cada cor (pele, olhos, roupas, itens) só é trocado por outra cor, e o fundo também muda.
+  \ O meio-dia é o horário de sempre: as cores ficam exatamente como foram desenhadas.
+  \ As receitas são as do plano de luz e cor da Arte (plano-luz-e-cor.md, "Climas do dia"), com a noite na versão 2.
+*/
+
+const HORARIOS = [
+  { id: 'manha',   rotulo: 'Manhã',
+    receita: { luz: 95, sombra: 270, forca: 1.5, croma: 0.92, claridade: { vezes: 1, mais: 0.03 }, tinta: { matiz: 95, croma: 0.012 } },
+    fundos: { parede: '#fff4dc', chao: '#e2d8c2', verde: '#7cc440' } },
+  { id: 'meiodia', rotulo: 'Meio-dia',
+    receita: null,
+    fundos: { parede: '#ffffff', chao: '#dedede', verde: '#6abe30' } },
+  { id: 'tarde',   rotulo: 'Tarde',
+    receita: { luz: 55, sombra: 310, forca: 3, croma: 1.2, claridade: { vezes: 0.97, mais: 0 }, tinta: { matiz: 45, croma: 0.035 } },
+    fundos: { parede: '#ffd7ae', chao: '#d6ab8c', verde: '#8c9c34' } },
+  { id: 'noite',   rotulo: 'Noite',
+    receita: { luz: 265, sombra: 290, forca: 2.5, croma: 0.6, claridade: { vezes: 0.72, mais: 0.10 }, tinta: { matiz: 290, croma: 0.04 },
+               luar: { claridadeMinima: 0.60, matiz: 265, croma: 0.035 }, degrauMinimo: 0.045 },
+    fundos: { parede: '#2f3a5c', chao: '#222a44', verde: '#24452f' } }
+];
+/*
+  \ SERVE PARA: Os horários do dia do cartão 'Horário do dia' (guia Cenário), na ordem em que aparecem.
+  \   id, rotulo : o nome interno (salvo no navegador) e o texto do botão.
+  \   receita    : como as cores do personagem mudam (null = não mudam, as cores de sempre). Tudo em OKLCH (veja hexParaOklch):
+  \     luz, sombra : para que matiz (0 a 360) a luz (tom 6) e as sombras (tons 2, 3 e 4) andam. Mesma ideia da
+  \                   temperatura das sombras (RECEITA_DA_TEMPERATURA), só que com o alvo do horário. 95 = amarelo claro,
+  \                   55 = laranja, 265 = azul do luar, 270 a 310 = azul a violeta.
+  \     forca       : o quanto andam (a mesma 'força' do cartão Temperatura: giro e croma de RECEITA_DA_TEMPERATURA x força).
+  \     croma       : multiplica o croma (o quanto a cor é colorida) de todos os tons: menos de 1 apaga, mais de 1 aviva.
+  \     claridade   : nova claridade = claridade x 'vezes' + 'mais'. Na noite ela é "espremida": o escuro sobe um pouco e o claro desce.
+  \     tinta       : um leve banho de cor por cima de tudo (até no cinza e no branco): a matiz da luz do horário e a força dela.
+  \     luar        : (só a noite) a luz (tom 6) vira um contorno de luar: claridade mínima, azul frio e com pouca cor.
+  \     degrauMinimo: (só a noite) a menor diferença de claridade entre um tom e o próximo, para a pele escura não virar mancha.
+  \   fundos     : as cores do fundo nesse horário: a parede e o chão do fundo 'Tirinha' e o 'Fundo verde'. (O transparente não tem cor.)
+  \ O preto (tom 1, o contorno) nunca muda. Para criar outro horário (ex.: madrugada), acrescente uma linha aqui.
+*/
+
+const paletasNoHorario = {};
+/* \ SERVE PARA: As paletas já convertidas para um horário (chave: horário + as 8 cores), para não refazer a conta a cada pixel. */
+
+function horarioEscolhido() {
+/* \ SERVE PARA: O item de HORARIOS que está escolhido agora (se o id não existir, o meio-dia). */
+  return HORARIOS.find(h => h.id === horarioAtual) || HORARIOS.find(h => h.id === 'meiodia');
+}
+
+function paletaNoHorario(paleta) {
+/*
+  \ SERVE PARA: A paleta de 8 cores (tons 0 a 7) de uma área, com as cores do horário do dia escolhido.
+  \ COMO FUNCIONA: no meio-dia (sem receita) devolve a própria paleta. Nos outros horários converte uma vez
+  \ (converterPaletaAoHorario) e guarda em paletasNoHorario; as próximas vezes só buscam a guardada.
+*/
+  const horario = horarioEscolhido();
+  if (!horario.receita) return paleta;
+  const chave = horario.id + '|' + paleta.join();
+  if (!paletasNoHorario[chave]) paletasNoHorario[chave] = converterPaletaAoHorario(paleta, horario.receita);
+  return paletasNoHorario[chave];
+}
+
+function girarMatiz(matiz, rumo, graus) {
+/* \ SERVE PARA: Andar 'graus' com a matiz em direção ao 'rumo', pelo caminho mais curto do círculo, sem passar dele. */
+  const distancia = ((rumo - matiz + 540) % 360) - 180;   // de -180 a +180
+  return matiz + Math.sign(distancia) * Math.min(Math.abs(distancia), graus);
+}
+
+function converterPaletaAoHorario(paleta, receita) {
+/*
+  \ SERVE PARA: Trocar as cores de uma paleta (tons 0 a 7) pelas do horário, seguindo a 'receita' (veja HORARIOS).
+  \ ETAPAS (para cada tom de 2 a 7; o 0 é transparente e o 1, o preto do contorno, não muda):
+  \   1. A cor vira [claridade, croma, matiz] em OKLCH.
+  \   2. Curva do horário (só nas cores que têm cor; o cinza não gira): as sombras (2, 3, 4) andam para a matiz 'sombra'
+  \      e a luz (6) para a matiz 'luz', o quanto manda a 'forca'. O croma muda como na temperatura das sombras.
+  \      A cor do meio (5) e o branco (7) não giram.
+  \   3. Filtro geral: multiplica o croma e muda a claridade (claridade x vezes + mais).
+  \   4. Tinta: soma um pouco da cor do horário (é isso que deixa até o cinza e o branco quentes ou frios).
+  \   5. Só na noite: a luz (6) vira o contorno de luar, e cada tom fica pelo menos 'degrauMinimo' mais claro que o anterior.
+  \   6. Volta tudo para '#rrggbb' (oklchParaHex).
+*/
+  const tons = [];   // tons[tom] = [claridade, croma, matiz], só de 2 a 7
+  for (let tom = 2; tom <= 7; tom++) {
+    let [claridade, croma, matiz] = hexParaOklch(paleta[tom]);
+    const degrau = tom - 2;   // 0 a 4 = a posição do tom em RECEITA_DA_TEMPERATURA (o branco, 7, fica de fora)
+
+    if (tom <= 6 && croma >= 0.015) {                                        // etapa 2: a curva
+      const rumo = tom <= 4 ? receita.sombra : tom === 6 ? receita.luz : null;
+      if (rumo !== null) matiz = girarMatiz(matiz, rumo, RECEITA_DA_TEMPERATURA.giro[degrau] * receita.forca);
+      croma *= Math.pow(RECEITA_DA_TEMPERATURA.croma[degrau], receita.forca);
+    }
+
+    croma *= receita.croma;                                                  // etapa 3: o filtro geral
+    claridade = claridade * receita.claridade.vezes + receita.claridade.mais;
+
+    const radianos = matiz * Math.PI / 180, radianosTinta = receita.tinta.matiz * Math.PI / 180;   // etapa 4: a tinta
+    const a = croma * Math.cos(radianos) + receita.tinta.croma * Math.cos(radianosTinta);
+    const b = croma * Math.sin(radianos) + receita.tinta.croma * Math.sin(radianosTinta);
+    croma = Math.hypot(a, b);
+    matiz = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+
+    tons[tom] = [claridade, croma, matiz];
+  }
+
+  if (receita.luar) {                                                        // etapa 5: o luar e os degraus da noite
+    const luz = tons[6];
+    tons[6] = [Math.max(luz[0], receita.luar.claridadeMinima), Math.min(luz[1], receita.luar.croma), receita.luar.matiz];
+  }
+  if (receita.degrauMinimo) {
+    for (let tom = 3; tom <= 6; tom++) tons[tom][0] = Math.max(tons[tom][0], tons[tom - 1][0] + receita.degrauMinimo);
+  }
+
+  const nova = paleta.slice();                                               // etapa 6: de volta para '#rrggbb'
+  for (let tom = 2; tom <= 7; tom++) {
+    const [claridade, croma, matiz] = tons[tom];
+    nova[tom] = oklchParaHex(Math.max(0, Math.min(0.99, claridade)), croma, matiz);
+  }
+  return nova;
+}
+
+function definirHorario(id) {
+/*
+  \ SERVE PARA: O cartão 'Horário do dia': trocar o horário, salvar no navegador e redesenhar tudo (quadro e miniaturas).
+  \ Como o fundo, o horário é da CENA e não do personagem: não entra no histórico (Ctrl+Z) nem na foto do personagem.
+*/
+  if (id === horarioAtual) return;
+  horarioAtual = id;
+  tocarBip(4, 'triangle');
+  atualizarTela();
+}
+
+function criarCartaoHorario() {
+/*
+  \ SERVE PARA: O cartão 'Horário do dia' da guia Cenário: uma miniatura do personagem inteiro em cada horário.
+  \ O fundo de cada miniatura é a parede (ou o verde) daquele horário, para dar para ver a cena inteira.
+  \ ETAPAS:
+  \   1. Monta a fileira (simular só troca o horário para a foto; as fotos são tiradas por renderizarFileira).
+  \   2. Registra um atualizador que pinta o fundo de cada miniatura com as cores do fundo escolhido agora.
+*/
+  return criarCartao({
+    id: 'horario',
+    titulo: 'Horário do dia',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Luz da cena', partesFoco: null,
+        valores: HORARIOS.map(h => h.id), rotulos: HORARIOS.map(h => h.rotulo),
+        lerValor: () => horarioAtual,
+        escolher: definirHorario,
+        simular: id => { horarioAtual = id; }
+      });
+      atualizadoresDoPainel.push(() => fileira.fileira.miniaturas.forEach((miniatura, i) => {
+        const fundos = HORARIOS[i].fundos;
+        miniatura.style.backgroundColor = fundoAtual === 'verde' ? fundos.verde : fundos.parede;
+      }));
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Muda só as cores do personagem e do fundo. O meio-dia mostra as cores como foram desenhadas.' }));
+      return fileira;
+    },
+    resumo: () => horarioEscolhido().rotulo
+  });
+}
+
 
 // ---------- Câmera: zoom e arraste ----------
 
@@ -3275,7 +3203,6 @@ function comecarArraste(evento) {
   arraste.ativo = true;
   arraste.ultimoX = evento.clientX;
   arraste.ultimoY = evento.clientY;
-  arraste.andou = 0;
 }
 
 function moverArraste(evento) {
@@ -3289,7 +3216,6 @@ function moverArraste(evento) {
   const quadro = canvasTela.getBoundingClientRect();
   camera.focoX -= (evento.clientX - arraste.ultimoX) / (quadro.width / 64) / camera.zoom;
   camera.focoY -= (evento.clientY - arraste.ultimoY) / (quadro.height / 64) / camera.zoom;
-  arraste.andou += Math.hypot(evento.clientX - arraste.ultimoX, evento.clientY - arraste.ultimoY);
   arraste.ultimoX = evento.clientX;
   arraste.ultimoY = evento.clientY;
   desenharTudo();
@@ -3399,6 +3325,322 @@ function posicionarBalao() {
   rabo.setAttribute('height', moldura.height);
   rabo.querySelectorAll('path').forEach(path => path.setAttribute('d', caminho));
   rabo.removeAttribute('hidden');
+}
+
+
+// ---------- Tutorial do Dw ----------
+
+const CABECA_DO_DW = {
+/*
+  \ SERVE PARA: A cabeça do Dw, o ETzinho das tirinhas D'another World, que apresenta o tutorial.
+  \ De onde vem: desenhada pelo dono (15/12), copiada pixel a pixel. Não é uma parte do personagem (não entra em PARTES):
+  \ é só o apresentador. Cada linha é uma fileira de pixels e cada dígito é uma cor de 'cores'.
+  \   cores : 0 = transparente; 1 = olhos (preto); 2 = boca (escuro); 3 = sombra; 4 = contorno; 5 = pele cinza; 6 = brilho do olho.
+  \   bocas : a mesma cabeça com 4 bocas e mais o 'sorriso' (com os olhos para cima). Todas têm o mesmo tamanho (17 x 19),
+  \           então trocar de uma para outra não pula. Enquanto o Dw fala, a boca alterna entre as 4 primeiras
+  \           (função animarFalaDoDw); quando termina, fica 'fechada' ou, na pergunta e na última fala, com o 'sorriso'.
+*/
+  cores: { 1: '#000000', 2: '#333333', 3: '#595652', 4: '#696a6a', 5: '#847e87', 6: '#ffffff' },
+  bocas: {
+    fechada: [   // boca fechada (parado, ouvindo)
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04555555555430000',
+      '00555333555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    pequena: [   // boca pouco aberta
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04555555555430000',
+      '00552235555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    meia: [   // boca meio aberta
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04555555355430000',
+      '00552233555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    aberta: [   // boca bem aberta
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04552235555430000',
+      '00552233555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    sorriso: [   // sorriso de lado, olhando para cima (no fim da pergunta e da última fala)
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '11555555111555430',
+      '11555551111155430',
+      '16155511116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555433',
+      '41155511115555430',
+      '44555555555555430',
+      '44555555355554300',
+      '44553333555543000',
+      '04555555555430000',
+      '00455555554300000',
+      '00045555543000000',
+      '00003444430000000',
+    ]
+  }
+};
+
+const PASSOS_DO_TUTORIAL = [
+  { alvo: '#trilho',       texto: 'Aqui ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Clique em uma para abrir.' },
+  { alvo: '#painel',       texto: 'Cada categoria tem os seus cartões. Clique nas miniaturas para mudar o formato e o comprimento de cada parte.' },
+  { alvo: '#quadro',       texto: 'Este é o seu personagem! Arraste para mover, use a rodinha para dar zoom e dê dois cliques para centralizar.' },
+  { alvo: '.barra-palco',  texto: 'Aqui embaixo você muda o zoom e o fundo: tirinha, verde ou transparente.' },
+  { alvo: '#btAleatorio',  texto: 'Sem ideia? O Surpreenda-me sorteia um personagem novo para você.' },
+  { alvo: '#btDesfazer',   texto: 'Errou? Desfaça e refaça por aqui (ou com Ctrl+Z e Ctrl+Y).' },
+  { alvo: '#btExportar',   texto: 'Quando terminar, exporte o seu personagem em PNG.' },
+  { alvo: '#btTutorial',   texto: 'É isso! Se quiser me ouvir de novo, é só clicar aqui. Divirta-se!' }
+];
+/*
+  \ SERVE PARA: O roteiro do tutorial. Cada passo é uma fala do Dw e a parte da tela que ele aponta.
+  \   alvo  : o seletor CSS do elemento que fica destacado (ex.: '#btExportar').
+  \   texto : o que o Dw fala no balão. Curto e na voz dele.
+  \ Passo cujo alvo não está à mostra (ex.: um botão escondido no celular) é pulado sozinho.
+  \ Para acrescentar um passo, acrescente uma linha na ordem em que ele deve aparecer.
+*/
+
+const tutorial = { passo: -1, alvoAtual: null, relogioDaBoca: 0 };
+/*
+  \ SERVE PARA: O estado do tutorial.
+  \   passo            : o índice do passo em PASSOS_DO_TUTORIAL que está na tela (-1 = a pergunta inicial).
+  \   alvoAtual        : o elemento destacado agora (para tirar o destaque quando o passo muda).
+  \   relogioDaBoca    : o relógio que mexe a boca do Dw enquanto ele fala (0 = parado).
+*/
+
+function usuarioJaRespondeuTutorial() {
+/*
+  \ SERVE PARA: Saber se este navegador já respondeu à pergunta do tutorial (sim ou não). Só quem nunca respondeu é
+  \ um usuário novo e vê a pergunta ao abrir a página. Sem memória do navegador, conta como já respondido (não insiste).
+*/
+  try { return localStorage.getItem('dw-tutorial') !== null; } catch (erro) { return true; }
+}
+
+function guardarRespostaDoTutorial(resposta) {
+/* \ SERVE PARA: Gravar no navegador que a pergunta foi respondida ('visto' ou 'recusado'), para ela não voltar sozinha. */
+  try { localStorage.setItem('dw-tutorial', resposta); } catch (erro) { /* sem memória: tudo bem */ }
+}
+
+function desenharCabecaDoDw(boca) {
+/*
+  \ SERVE PARA: Desenhar a cabeça do Dw na folha do tutorial (#tutorialCabeca), com a boca pedida
+  \ ('fechada', 'pequena', 'meia', 'aberta' ou 'sorriso', veja CABECA_DO_DW).
+  \ COMO FUNCIONA: a folha fica do tamanho exato do desenho (1 pixel da folha = 1 pixel do desenho) e o CSS amplia
+  \ sem borrar. Cada dígito diferente de 0 vira um quadradinho da cor dele.
+*/
+  const linhas = CABECA_DO_DW.bocas[boca];
+  const folha = $('tutorialCabeca');
+  folha.width = linhas[0].length;
+  folha.height = linhas.length;
+  const pincel = folha.getContext('2d');
+  pincel.clearRect(0, 0, folha.width, folha.height);
+  linhas.forEach((linha, y) => [...linha].forEach((digito, x) => {
+    if (digito === '0') return;
+    pincel.fillStyle = CABECA_DO_DW.cores[digito];
+    pincel.fillRect(x, y, 1, 1);
+  }));
+}
+
+const SEQUENCIA_DA_FALA = ['meia', 'aberta', 'meia', 'pequena', 'aberta', 'pequena', 'meia', 'fechada'];
+/* \ SERVE PARA: A ordem em que a boca do Dw se mexe enquanto ele fala (a sequência se repete até a fala acabar). */
+
+function animarFalaDoDw(texto, caraNoFim) {
+/*
+  \ SERVE PARA: Mexer a boca do Dw enquanto ele "fala" uma frase, como num desenho animado.
+  \ COMO FUNCIONA: a cada 0,11 s troca a boca pela próxima de SEQUENCIA_DA_FALA. A fala dura uns 45 milésimos por letra
+  \ (no máximo 3 segundos); no fim, ele fica com a 'caraNoFim' (sem ela, a boca fechada). Uma fala nova cancela a anterior.
+  \ Quem pediu ao sistema "reduzir movimento" vê o Dw direto com a cara do fim, sem animação.
+*/
+  const fimDaFala = caraNoFim || 'fechada';
+  clearInterval(tutorial.relogioDaBoca);
+  desenharCabecaDoDw('fechada');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { desenharCabecaDoDw(fimDaFala); return; }
+  const fim = Date.now() + Math.min(3000, texto.length * 45);
+  let quadro = 0;
+  tutorial.relogioDaBoca = setInterval(() => {
+    if (Date.now() > fim) { clearInterval(tutorial.relogioDaBoca); desenharCabecaDoDw(fimDaFala); return; }
+    desenharCabecaDoDw(SEQUENCIA_DA_FALA[quadro % SEQUENCIA_DA_FALA.length]);
+    quadro++;
+  }, 110);
+}
+
+function botaoDoTutorial(texto, acao, verde) {
+/* \ SERVE PARA: Criar um botão do balão do tutorial (verde = o botão principal, o de seguir em frente). */
+  return criarElemento('button', { type: 'button', className: 'bt bt-pequeno' + (verde ? ' bt-verde' : ''), textContent: texto, onclick: acao });
+}
+
+function mostrarFalaDoDw(texto, contagem, botoes, caraNoFim) {
+/*
+  \ SERVE PARA: Escrever uma fala no balão do Dw, com a contagem de passos (ex.: '2 de 8') e os botões embaixo.
+  \ ETAPAS: troca o texto e a contagem, troca os botões, reinicia a animação de entrada do balão (o mesmo 'boing' da fala
+  \ do personagem) e mexe a boca do Dw (animarFalaDoDw), que termina com a 'caraNoFim'.
+*/
+  $('tutorialTexto').textContent = texto;
+  $('tutorialPasso').textContent = contagem;
+  $('tutorialAcoes').replaceChildren(...botoes);
+  const balao = document.querySelector('.tutorial-balao');
+  balao.classList.remove('entra');
+  void balao.offsetWidth;   // força o navegador a "perceber" a remoção, para a animação recomeçar
+  balao.classList.add('entra');
+  animarFalaDoDw(texto, caraNoFim);
+  botoes[botoes.length - 1].focus({ focusVisible: false });   // o teclado já cai no botão principal, sem o contorno amarelo aparecer
+}
+
+function perguntarTutorial() {
+/*
+  \ SERVE PARA: Abrir o Dw com a pergunta inicial: o usuário quer ver o tutorial ou não?
+  \ ETAPAS:
+  \   1. Abre a caixa no modo 'pergunta'
+  \      (no meio da tela, com o fundo escurecido).
+  \   2. Mostra a pergunta com os botões 'Agora não' e 'Quero ver!'.
+*/
+  tutorial.passo = -1;
+  $('tutorial').classList.add('pergunta');
+  $('tutorial').classList.remove('no-topo');
+  $('tutorial').hidden = false;
+  mostrarFalaDoDw('Oi! Eu sou o Dw, das tirinhas D\'another World. Quer que eu te mostre como montar o seu personagem?', '', [
+    botaoDoTutorial('Agora não', () => fecharTutorial('recusado')),
+    botaoDoTutorial('Quero ver!', () => irParaPasso(0, 1), true)
+  ], 'sorriso');
+}
+
+function alvoVisivel(seletor) {
+/* \ SERVE PARA: O elemento do seletor, se ele estiver à mostra na tela (escondido ou inexistente = null). */
+  const elemento = document.querySelector(seletor);
+  return elemento && elemento.getClientRects().length > 0 ? elemento : null;
+}
+
+function irParaPasso(indice, sentido) {
+/*
+  \ SERVE PARA: Mostrar um passo do tutorial: a fala do Dw e o destaque na parte da tela de que ele fala.
+  \ COMO FUNCIONA: se o alvo do passo não está à mostra, segue no mesmo sentido (1 = para frente, -1 = para trás) até achar um.
+  \ ETAPAS:
+  \   1. Acha o passo com o alvo à mostra (passou do fim = fecha o tutorial).
+  \   2. Guarda o novo alvo, rola a página até ele e põe o foco (a moldura que escurece o resto) em volta dele.
+  \   3. Põe a caixa do Dw longe do alvo: alvo na metade de baixo da tela = caixa no topo; senão, embaixo.
+  \   4. Escreve a fala com os botões Pular, Voltar e Próximo (no último passo, 'Concluir', e o Dw termina sorrindo).
+*/
+  while (indice >= 0 && indice < PASSOS_DO_TUTORIAL.length && !alvoVisivel(PASSOS_DO_TUTORIAL[indice].alvo)) indice += sentido;
+  if (indice >= PASSOS_DO_TUTORIAL.length) { fecharTutorial('visto'); return; }
+  if (indice < 0) { irParaPasso(0, 1); return; }
+  tutorial.passo = indice;
+  const passo = PASSOS_DO_TUTORIAL[indice];
+
+  tutorial.alvoAtual = alvoVisivel(passo.alvo);
+  tutorial.alvoAtual.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  posicionarFoco();
+
+  const caixa = $('tutorial');
+  caixa.classList.remove('pergunta');
+  const retangulo = tutorial.alvoAtual.getBoundingClientRect();
+  caixa.classList.toggle('no-topo', retangulo.top + retangulo.height / 2 > window.innerHeight / 2);
+
+  const ultimo = indice === PASSOS_DO_TUTORIAL.length - 1;
+  const botoes = [botaoDoTutorial('Pular', () => fecharTutorial('visto'))];
+  if (indice > 0) botoes.push(botaoDoTutorial('Voltar', () => irParaPasso(indice - 1, -1)));
+  botoes.push(botaoDoTutorial(ultimo ? 'Concluir' : 'Próximo', () => irParaPasso(indice + 1, 1), true));
+  mostrarFalaDoDw(passo.texto, (indice + 1) + ' de ' + PASSOS_DO_TUTORIAL.length, botoes, ultimo ? 'sorriso' : 'fechada');
+  tocarBip(3, 'triangle');
+}
+
+function posicionarFoco() {
+/*
+  \ SERVE PARA: Pôr a moldura de foco (#tutorialFoco) em volta da parte da tela de que o Dw está falando.
+  \ COMO FUNCIONA: a moldura é uma caixa presa à tela, com borda verde e uma sombra enorme e escura que cobre todo o resto,
+  \ então só o alvo fica claro. Mede onde o alvo está agora (getBoundingClientRect) e copia para a moldura, com 6px de folga.
+  \ É chamada a cada passo e sempre que a página rola ou muda de tamanho (o alvo pode ter andado). Sem alvo, a moldura some.
+*/
+  const foco = $('tutorialFoco');
+  if (!tutorial.alvoAtual) { foco.hidden = true; return; }
+  const retangulo = tutorial.alvoAtual.getBoundingClientRect(), folga = 6;
+  foco.hidden = false;
+  foco.style.left = (retangulo.left - folga) + 'px';
+  foco.style.top = (retangulo.top - folga) + 'px';
+  foco.style.width = (retangulo.width + folga * 2) + 'px';
+  foco.style.height = (retangulo.height + folga * 2) + 'px';
+}
+
+function fecharTutorial(resposta) {
+/*
+  \ SERVE PARA: Fechar o tutorial (por 'Agora não', 'Pular', 'Concluir' ou Esc) e lembrar a resposta no navegador.
+  \ ETAPAS: tira o foco, para a boca, esconde a caixa, grava a resposta e devolve o foco ao botão '?' do topo.
+*/
+  clearInterval(tutorial.relogioDaBoca);
+  tutorial.relogioDaBoca = 0;
+  tutorial.alvoAtual = null;
+  posicionarFoco();
+  tutorial.passo = -1;
+  $('tutorial').hidden = true;
+  guardarRespostaDoTutorial(resposta);
+  $('btTutorial').focus();
 }
 
 
@@ -3601,10 +3843,11 @@ function alternarSom() {
 
 function atalhosDoTeclado(evento) {
 /*
-  \ SERVE PARA: Os atalhos da página: Esc fecha a janela de exportação; Ctrl+Z desfaz; Ctrl+Y ou Ctrl+Shift+Z refaz.
+  \ SERVE PARA: Os atalhos da página: Esc fecha a janela de exportação ou o tutorial; Ctrl+Z desfaz; Ctrl+Y ou Ctrl+Shift+Z refaz.
   \ Não age dentro do editor (ele tem os seus próprios atalhos) nem quando você está digitando num campo.
 */
   if (evento.key === 'Escape' && !$('modalExportar').hidden) { fecharModal(); return; }
+  if (evento.key === 'Escape' && !$('tutorial').hidden) { fecharTutorial('visto'); return; }
   const alvo = evento.target;
   if (alvo.closest && alvo.closest('#editor-partes')) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(alvo.tagName)) return;
@@ -3636,6 +3879,7 @@ function ligarInterface() {
   $('btPadrao').onclick = recomecar;
   $('btAleatorio').onclick = surpreender;
   $('btExportar').onclick = exportar;
+  $('btTutorial').onclick = perguntarTutorial;
   ENQUADRAMENTOS.forEach(enq => $('abasExportar').append(criarElemento('button', {
     type: 'button', className: 'aba', role: 'tab', textContent: enq.rotulo, onclick: () => { montarPersonagem(); mostrarEnquadramento(enq.id); desenharTudo(); }
   })));
@@ -3650,7 +3894,6 @@ function ligarInterface() {
   window.addEventListener('pointerup', () => { arraste.ativo = false; });
   canvasTela.addEventListener('wheel', zoomPelaRodinha, { passive: false });   // passive: false deixa cancelar a rolagem da página
   canvasTela.addEventListener('dblclick', resetarCamera);
-  canvasTela.addEventListener('click', apontarLuzPeloClique);   // com a contraluz ligada, o clique diz de onde a luz vem
   $('barraZoom').oninput = () => definirZoom($('barraZoom').value);
   $('btZoomMenos').onclick = () => definirZoom(camera.zoom - 1);
   $('btZoomMais').onclick = () => definirZoom(camera.zoom + 1);
@@ -3660,6 +3903,8 @@ function ligarInterface() {
   aplicarTema(temaInicial());
   document.addEventListener('keydown', atalhosDoTeclado);
   window.addEventListener('resize', posicionarBalao);   // a tela mudou de tamanho: o risquinho se ajusta
+  window.addEventListener('resize', posicionarFoco);    // ...e a moldura do tutorial acompanha o alvo
+  window.addEventListener('scroll', posicionarFoco, true);   // true = ouve também a rolagem dentro das colunas
 }
 
 
@@ -5097,5 +5342,7 @@ definirFundo(fundoAtual); // 5. aplica o fundo salvo
 abrirCategoria('corpo');  // 6. monta os cartões do Corpo
 desenharTudo();           // 7. primeiro desenho (não precisa esperar imagem: as partes estão neste arquivo)
 
-setTimeout(() => falar(sortearFala(FALAS.inicio), true), 500);
-/* \ O personagem dá oi meio segundo depois de abrir. */
+if (usuarioJaRespondeuTutorial()) setTimeout(() => falar(sortearFala(FALAS.inicio), true), 500);
+else setTimeout(perguntarTutorial, 500);
+/* \ Usuário novo (nunca respondeu à pergunta do tutorial): o Dw aparece e pergunta se ele quer ver o tutorial.
+   \ Quem já respondeu vê só a fala de boas-vindas do personagem (o oi vem meio segundo depois de abrir). */

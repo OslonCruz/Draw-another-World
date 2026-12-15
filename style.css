@@ -1117,51 +1117,115 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .painel-editor .editor-fonte button.ativo { background-color: var(--azul); border-color: var(--azul); color: #ffffff; }
 .painel-editor .editor-fonte button:disabled { opacity: .45; cursor: default; }
 
-/* ---------- Círculo da luz (cartão Luz do Cenário) ----------
-   \ SERVE PARA: O controle do ângulo da luz: um círculo com um sol no contorno (de onde a luz vem), um traço do centro até
-   \ o sol e o número do ângulo embaixo. --tamanho vem do script (150px). O sol e o traço são posicionados pelo script. */
-.luz-circulo {
-  position: relative;
-  width: var(--tamanho);
-  height: var(--tamanho);
-  margin: 10px auto 34px;        /* embaixo fica o espaço do número */
-  border: 2px dashed var(--ed-borda, #b9b9b9);
-  border-radius: 50%;
-  cursor: pointer;
-  touch-action: none;            /* o dedo gira o sol em vez de rolar a página */
-  user-select: none;
+/* =============================================================================
+   TUTORIAL DO DW
+   =============================================================================
+   \ SERVE PARA: A caixa em que o Dw (o ETzinho das tirinhas) explica a ferramenta: a cabeça dele à esquerda e um balão de fala
+   \ à direita, com o rabinho apontando para ele. As cores do balão são FIXAS, como o balão do personagem: a fala é
+   \ parte da tirinha e fica igual no modo diurno e no noturno. Funções perguntarTutorial e irParaPasso no script. */
+.tutorial {
+  position: fixed;                    /* preso à TELA: fica parado enquanto a página rola até a parte explicada */
+  inset: auto 0 16px 0;               /* embaixo, de ponta a ponta (a caixa dentro dele é que fica no meio) */
+  z-index: 30;                        /* por cima de tudo, até da janela de exportação (20) */
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;               /* o mouse atravessa a faixa vazia dos lados (só a caixa recebe cliques) */
 }
-.luz-circulo.girando { cursor: grabbing; }
-.luz-traco {                     /* o traço sai do centro e gira até o sol (transform-origin = a ponta do centro) */
+.tutorial.no-topo { inset: calc(var(--topo, 72px) + 12px) 0 auto 0; }
+/* \ no-topo: a parte explicada está na metade de baixo da tela, então o Dw sobe para não ficar na frente dela.
+   \ var(--topo) é a altura do cabeçalho, medida pelo script. */
+.tutorial.pergunta {
+  inset: 0;                           /* a pergunta inicial cobre a tela inteira... */
+  align-items: center;                /* ...com a caixa no meio */
+  background: rgba(20, 18, 32, .55);  /* e o fundo escurecido, como a janela de exportação */
+  pointer-events: auto;               /* aqui o resto da página fica "em pausa" até responder */
+}
+.tutorial-caixa {
+  display: flex;
+  align-items: flex-end;              /* a cabeça fica alinhada pela base do balão, como quem está falando de baixo */
+  gap: 6px;                           /* pouco espaço: o fundo redondo da cabeça já separa ela do balão */
+  width: min(640px, 100%);
+  pointer-events: auto;
+}
+.tutorial-cabeca {
+  flex: none;                         /* nunca encolhe */
+  width: 102px;                       /* a folha pequena (17x19 pixels) esticada 6 vezes sem borrar: */
+  height: auto;
+  image-rendering: pixelated;         /* cada pixel vira um quadradinho nítido */
+  /* \ Sem contorno nem sombra: o Dw aparece exatamente como foi desenhado (pedido do dono). */
+  box-sizing: content-box;            /* a largura acima é só do desenho; o espaço abaixo fica em volta dele */
+  padding: 22px;                      /* espaço em volta da cabeça para o fundo redondo aparecer */
+  background: radial-gradient(circle 64px at 44% 50%, light-dark(#ffffff, #4a4763) 62%, transparent);
+  /* \ 'at 44% 50%': o centro do círculo fica um pouco à esquerda, no meio do rosto (a nuca do Dw puxa o desenho para a direita). */
+  /* \ O fundo redondo: um degradê em círculo que começa numa cor e vai sumindo até a beirada.
+     \ circle 64px = um círculo de 64px de raio. light-dark(dia, noite): branco no modo diurno e um cinza-arroxeado
+     \ no noturno (escuro o bastante para combinar com a noite, mas claro o bastante para a cabeça cinza aparecer). */
+}
+.tutorial-balao {
+  position: relative;                 /* para o rabinho (::before) se posicionar pela caixa do balão */
+  flex: 1;
+  padding: 14px 18px 12px;
+  color: #1d1b2e;
+  background: #ffffff;
+  border: 3px solid #1d1b2e;
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 #1d1b2e;
+  transform-origin: 0% 100%;          /* a animação cresce a partir do canto perto da cabeça */
+}
+.tutorial-balao::before {
+  /* \ O rabinho do balão: um quadrado branco com duas bordas de tinta, girado 45°, metade para fora do balão,
+     \ apontando para a boca do Dw. */
+  content: '';
   position: absolute;
-  left: 50%;
-  top: 50%;
-  height: 2px;
-  background: var(--ink);
-  opacity: 0.35;
-  transform-origin: 0 50%;
-  pointer-events: none;
+  left: -11px;
+  bottom: 22px;
+  width: 16px;
+  height: 16px;
+  background: #ffffff;
+  border-left: 3px solid #1d1b2e;
+  border-bottom: 3px solid #1d1b2e;
+  transform: rotate(45deg);
 }
-.luz-numero {                    /* o ângulo, embaixo do círculo (centralizado) */
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 6px);
-  text-align: center;
-  font: 700 1.1rem var(--fonte-titulo, inherit);
-  color: var(--ink);
-  pointer-events: none;
+.tutorial-balao.entra { animation: balao .3s cubic-bezier(.3, 1.6, .5, 1); }   /* o mesmo "boing" da fala do personagem */
+.tutorial-texto {
+  margin: 0 0 12px;
+  font: 20px/1.25 var(--pixel);       /* a letra em pixel art do balão das tirinhas */
+  -webkit-font-smoothing: none;
+  letter-spacing: .5px;
 }
-.luz-sol {                       /* o sol: um botão redondo, centrado no ponto do contorno */
-  position: absolute;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
-  padding: 5px;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  background: var(--amarelo, #f3c623);
-  color: var(--ink);
-  cursor: grab;
+.tutorial-rodape { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tutorial-passo { font-size: 13px; font-weight: 700; color: #5b5870; }   /* "2 de 8" */
+.tutorial-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }   /* margin-left: auto empurra os botões para a direita */
+.tutorial-balao .bt { color: #1d1b2e; background-color: #ffffff; border-color: #1d1b2e; box-shadow: 0 2px 0 #1d1b2e; }
+.tutorial-balao .bt-verde { background-color: var(--verde); }
+/* \ Os botões dentro do balão também usam cores fixas (senão, no modo noturno, ficariam escuros dentro do balão branco). */
+
+.tutorial-foco {
+  /* \ A moldura de foco do tutorial: o script põe ela em volta da parte explicada (função posicionarFoco). */
+  position: fixed;                    /* presa à TELA, como o próprio tutorial */
+  z-index: 29;                        /* logo abaixo do Dw (30): escurece tudo, menos ele */
+  border: 4px solid #2f6d1f;          /* a borda verde-escura, grossa (mais escura que o botão Surpreenda-me, que já é verde)... */
+  border-radius: 12px;
+  outline: 3px solid #ffffff;         /* ...com um contorno branco por fora, para o verde escuro aparecer sobre o fundo escurecido */
+  box-shadow: 0 0 0 9999px rgba(20, 18, 32, .6);
+  /* \ O truque: uma sombra sem desfoque, 9999px maior que a moldura para todos os lados, cobre a tela inteira
+     \ com um escuro de 60%. O buraco no meio (a moldura) fica claro: é ali que está a parte explicada. */
+  pointer-events: none;               /* o mouse atravessa: dá para clicar na parte destacada e no resto da página */
+  transition: left .25s, top .25s, width .25s, height .25s;   /* a moldura desliza de um alvo para o outro */
+  animation: tutorial-pulsa 1.2s ease-in-out infinite;
 }
-.luz-sol svg { width: 100%; height: 100%; display: block; }
+@keyframes tutorial-pulsa {
+  50% { border-color: #1f4a14; }      /* a borda pulsa entre dois verdes escuros, para chamar a atenção */
+}
+
+@media (max-width: 720px) {
+  /* \ No celular, a cabeça diminui e a letra do balão também, para sobrar tela para o que está sendo explicado. */
+  .tutorial-caixa { gap: 4px; }
+  .tutorial-cabeca { padding: 14px; background-size: auto; background-image: radial-gradient(circle 44px at 44% 50%, light-dark(#ffffff, #4a4763) 62%, transparent); }
+  .tutorial-cabeca { width: 68px; }
+  .tutorial-texto { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-balao.entra, .tutorial-foco { animation: none; transition: none; }
+}

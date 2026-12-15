@@ -66,6 +66,8 @@
       -->
       <button id="btDesfazer" class="bt bt-icone" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"></button>
       <button id="btRefazer" class="bt bt-icone" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer"></button>
+      <button id="btTutorial" class="bt bt-icone" type="button" title="Tutorial: o Dw explica como usar" aria-label="Tutorial">?</button>
+      <!-- \ Botão '?': chama o Dw para mostrar o tutorial de novo (função perguntarTutorial). Este é só texto, sem ícone desenhado. -->
       <button id="btSom" class="bt bt-icone" type="button" title="Som ligado" aria-pressed="true" aria-label="Som"></button>
       <button id="btTema" class="bt bt-icone" type="button" title="Mudar para o modo noturno" aria-label="Modo noturno"></button>
       <!-- \ Os botões com ícone começam vazios: o script desenha neles os ícones em pixel art (lista ICONES_BOTOES, função porIcone). -->
@@ -115,7 +117,7 @@
         -->
         <div id="quadro" class="quadro" data-fundo="tirinha">
           <!-- \ data-fundo: um "atributo de dados" livre ('tirinha', 'verde' ou 'transparente'). O CSS lê esse valor para mudar o visual. -->
-          <canvas id="meuCanvas" width="64" height="64" title="Arraste para mover · rodinha para zoom · duplo clique centraliza · com a contraluz, um clique aponta a luz"></canvas>
+          <canvas id="meuCanvas" width="64" height="64" title="Arraste para mover · rodinha para zoom · duplo clique centraliza"></canvas>
           <!--
             \ O <canvas> é a folha de desenho. width e height = 64 é o tamanho REAL em pixels (o desenho do personagem).
             \ O CSS estica essa folha para caber no quadro sem borrar (image-rendering: pixelated).
@@ -215,6 +217,35 @@
         <a id="linkExportar1" class="bt" download="personagem-64.png">Baixar 64×64</a>
         <!-- \ Um link <a> com "download" baixa o arquivo em vez de abrir. O valor é o nome sugerido do arquivo. -->
         <button id="btFecharModal" class="bt" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!--
+    =============================================================================
+    TUTORIAL DO DW
+    =============================================================================
+    \ O Dw (o ETzinho das tirinhas) explica a ferramenta: a cabeça dele de um lado e um balão de fala do outro.
+    \ Começa escondido. Na primeira visita, o script abre com a pergunta "quer ver o tutorial?" (função perguntarTutorial);
+    \ depois, só pelo botão '?' do topo. A resposta fica guardada no navegador (dw-tutorial).
+    \ Com a classe "pergunta", a caixa fica no meio da tela com o fundo escurecido. Nos passos, ela fica embaixo
+    \ (ou no topo, com a classe "no-topo") e a parte da tela de que o Dw fala fica clara, com o resto escurecido (#tutorialFoco).
+  -->
+  <div id="tutorialFoco" class="tutorial-foco" aria-hidden="true" hidden></div>
+  <!-- \ A moldura de foco: fica em volta da parte explicada e escurece todo o resto da tela (função posicionarFoco). -->
+  <div id="tutorial" class="tutorial" hidden>
+    <div class="tutorial-caixa" role="dialog" aria-label="Tutorial do Dw">
+      <canvas id="tutorialCabeca" class="tutorial-cabeca" width="17" height="19" aria-hidden="true"></canvas>
+      <!-- \ A folha onde o script desenha a cabeça do Dw, o ETzinho das tirinhas (função desenharCabecaDoDw, desenho em CABECA_DO_DW). -->
+      <div class="tutorial-balao">
+        <p id="tutorialTexto" class="tutorial-texto" aria-live="polite"></p>
+        <!-- \ aria-live="polite": o leitor de tela lê cada fala nova do Dw. -->
+        <div class="tutorial-rodape">
+          <span id="tutorialPasso" class="tutorial-passo"></span>
+          <!-- \ A contagem dos passos (ex.: "2 de 8"). -->
+          <div id="tutorialAcoes" class="tutorial-acoes"></div>
+          <!-- \ Os botões (Agora não, Quero ver!, Pular, Voltar, Próximo) são criados pelo script a cada fala. -->
+        </div>
       </div>
     </div>
   </div>
