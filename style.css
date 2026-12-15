@@ -815,10 +815,11 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .painel-editor button:hover { background-color: var(--papel2); }
 
 .editor-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
-.editor-linha-parte { flex-wrap: nowrap; }
-.editor-linha-parte .editor-rotulo { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; }
+.editor-linha-parte { flex-wrap: wrap; row-gap: 6px; }
+.editor-linha-parte .editor-rotulo { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; min-width: 170px; }
 .editor-linha-parte .editor-rotulo select { flex: 1; min-width: 0; }   /* só o seletor Parte estica; o Nível fica do tamanho do texto */
-/* \ A linha Parte | Nível | + Novo nunca quebra: o seletor 'Parte' estica ou encolhe para caber o resto ao lado. */
+/* \ A linha Parte | Nível | Original/Neutro | Estilo | + Novo: o seletor 'Parte' estica para ocupar o que sobra,
+   \ mas nunca fica com menos de 170px (o nome da parte tem que dar para ler); quando não cabe tudo, o resto desce para a linha de baixo. */
 .editor-rotulo { font-size: 0.85rem; margin: 6px 0 4px; }
 .painel-editor select,
 .painel-editor input[type="number"],
@@ -1115,3 +1116,52 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .painel-editor .editor-fonte button:last-child { border-radius: 0 6px 6px 0; border-left-width: 1px; }
 .painel-editor .editor-fonte button.ativo { background-color: var(--azul); border-color: var(--azul); color: #ffffff; }
 .painel-editor .editor-fonte button:disabled { opacity: .45; cursor: default; }
+
+/* ---------- Círculo da luz (cartão Luz do Cenário) ----------
+   \ SERVE PARA: O controle do ângulo da luz: um círculo com um sol no contorno (de onde a luz vem), um traço do centro até
+   \ o sol e o número do ângulo embaixo. --tamanho vem do script (150px). O sol e o traço são posicionados pelo script. */
+.luz-circulo {
+  position: relative;
+  width: var(--tamanho);
+  height: var(--tamanho);
+  margin: 10px auto 34px;        /* embaixo fica o espaço do número */
+  border: 2px dashed var(--ed-borda, #b9b9b9);
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none;            /* o dedo gira o sol em vez de rolar a página */
+  user-select: none;
+}
+.luz-circulo.girando { cursor: grabbing; }
+.luz-traco {                     /* o traço sai do centro e gira até o sol (transform-origin = a ponta do centro) */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 2px;
+  background: var(--ink);
+  opacity: 0.35;
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.luz-numero {                    /* o ângulo, embaixo do círculo (centralizado) */
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  text-align: center;
+  font: 700 1.1rem var(--fonte-titulo, inherit);
+  color: var(--ink);
+  pointer-events: none;
+}
+.luz-sol {                       /* o sol: um botão redondo, centrado no ponto do contorno */
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  padding: 5px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--amarelo, #f3c623);
+  color: var(--ink);
+  cursor: grab;
+}
+.luz-sol svg { width: 100%; height: 100%; display: block; }

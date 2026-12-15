@@ -78,7 +78,7 @@ const PARTES = {
   // ---------------------------------------------------------------- CABEÇA
   testa: {
     // A cabeça acima dos olhos (linhas 14 a 20). -2 = alto da cabeça mais arredondado e estreito; +2 = mais largo e reto.
-    z: 11.5,
+    z: 12,
     pontos: { 1: 'peito' },   // onde a cabeça se encaixa no peito (a âncora 'cabeca' do peito)
     prende: { em: 'peito', ponto: 'cabeca', meu: 'peito' },
     elasticas: { linhas: [20], menos: [20, 19] },          // o comprimento da testa repete (ou tira) a linha 20, na redução '-2' tira a linha 20 depois a 19.
@@ -150,7 +150,7 @@ const PARTES = {
 
   faixaOlhos: {
     // As 4 linhas (21 a 24) onde ficarão os olhos. Desenho único por enquanto (por isso min e max = 0).
-    z: 11, min: 0, max: 0,
+    z: 12, min: 0, max: 0,
     pontos: { 1: 'peito', 2: 'olhoDir', 3: 'olhoEsq', 4: 'nariz', 5: 'sobrancelhaDir', 6: 'sobrancelhaEsq' },   // 1 = onde ela se encaixa no peito; 2 a 6 = onde os olhos, o nariz e as sobrancelhas se encaixam nela
     prende: { em: 'peito', ponto: 'cabeca', meu: 'peito' },
     niveis: {

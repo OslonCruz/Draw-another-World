@@ -136,8 +136,8 @@ const PARTES_NEUTRAS = {
           '04400',   // linha 20
           '45554',   // linha 21
           '45554',   // linha 22
-          '45554',   // linha 23
-          '45554'    // linha 24
+          '45555',   // linha 23
+          '45555'    // linha 24
         ]
       },
       '1': {

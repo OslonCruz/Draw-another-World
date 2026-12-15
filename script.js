@@ -139,14 +139,14 @@ const CATEGORIAS = [
   { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
   { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', tipo: 'itens', busca: true },
   { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', tipo: 'itens', busca: true },
-  { id: 'cenario',    nome: 'Cenário',    desc: 'Fundos e ambientes para a cena do personagem.', bloqueado: true },
+  { id: 'cenario',    nome: 'Cenário',    desc: 'A luz da cena; depois, fundos e ambientes.', tipo: 'cenario' },
   { id: 'animacoes',  nome: 'Animações',  desc: 'Andar, acenar e, quem sabe, um Hadouken.', bloqueado: true }
 ];
 /*
   \ SERVE PARA: Os botões do trilho da esquerda.
   \   grupos      : quais GRUPOS aparecem na categoria, nesta ordem.
   \   alturaGeral : true = o cartão 'Altura' aparece primeiro (só no Corpo).
-  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino;
+  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino; 'cenario' = a luz;
   \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, um cartão por item.
   \   expressoes   : a guia ganha o cartão 'Expressões' (receitas prontas de EXPRESSOES) antes dos grupos.
   \   perfis       : a guia ganha o cartão 'Perfis' (portes físicos prontos de PERFIS) no topo.
@@ -158,7 +158,7 @@ const CATEGORIAS = [
 
 const ROTEIRO = [
   ['sexo', 'agora'], ['corpo', 'feito'], ['cabeca', 'feito'], ['cor', 'agora'], ['rosto', 'agora'], ['cabelo', 'depois'],
-  ['barba', 'depois'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'depois'], ['animacoes', 'depois']
+  ['barba', 'depois'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'agora'], ['animacoes', 'depois']
 ];
 /* \ SERVE PARA: A ordem das etapas do projeto (feito / agora / depois), mostrada nas categorias bloqueadas. */
 
@@ -245,6 +245,7 @@ const FALAS = {
               'Esse eu não esperava.', 'Roda a roleta de novo?'],
   cor:       ['Gostei desse tom.', 'Combinou!', 'Pegou um solzinho?', 'Essa cor me caiu bem.', 'Uma cor nova, uma vida nova.'],
   sexo:      ['Novo corpo, novo estilo!', 'Troca feita.', 'Me sinto outra pessoa!', 'Bora ver como fica.'],
+  luz:       ['Que luz bonita!', 'Agora sim, iluminado.', 'Ficou com cara de cena!', 'Olha esse brilho!'],
   estilo:    ['Estilo novo!', 'Mudei o visual.', 'Assim combina mais comigo.', 'Gostei desse jeito.'],
   perfil:    ['Corpo novo!', 'Que tal esse porte?', 'Andei treinando...', 'Me sinto outra pessoa!', 'Esse é o meu tipo físico.'],
   expressao: ['Fiz essa cara!', 'Como estou?', 'Hmm, combinou.', 'Treinei no espelho.', 'Essa cara diz tudo.',
@@ -381,8 +382,8 @@ const camera = { zoom: 1, focoX: 32, focoY: 32 };
   \   focoX, focoY : o ponto do plano 64x64 que fica no MEIO do quadro (começa no centro, 32 e 32).
 */
 
-const arraste = { ativo: false, ultimoX: 0, ultimoY: 0 };
-/* \ SERVE PARA: O arraste da câmera com o mouse: se o botão está apertado e onde o mouse estava no último movimento. */
+const arraste = { ativo: false, ultimoX: 0, ultimoY: 0, andou: 0 };
+/* \ SERVE PARA: O arraste da câmera com o mouse: se o botão está apertado, onde o mouse estava no último movimento e quanto andou (em pixels da tela) desde que apertou. */
 
 let atualizadoresDoPainel = [];
 /* \ SERVE PARA: Uma função por pedaço do painel que precisa se atualizar quando o personagem muda (valores, botões ativos...). */
@@ -937,6 +938,7 @@ function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
   \   2. Troca a letra dos pixels, se for uma silhueta (o tom continua o mesmo: a sombra do corpo vira a sombra da roupa).
   \   3. Pinta cada cópia na linha de destino. Pixels vizinhos iguais (mesma letra e mesmo tom) viram UM retângulo só
   \      (menos chamadas de pintura = mais rápido). O tom 0 é pulado (transparente). A cor de cada pixel vem de corDoPixel.
+  \      Com a contraluz ligada, cada pixel pintado também é anotado (anotarPixel): quem pintou e o código dele ('4', 'A4').
 */
   desenho.linhas.forEach((linha, i) => {
     const y = desenho.y + i;
@@ -954,6 +956,7 @@ function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
         if (pixel !== '0') {
           ctxMontagem.fillStyle = corDoPixel(nome, pixel);
           ctxMontagem.fillRect(desenho.x + mapa.dx + inicio, destino + copia, fim - inicio + 1, 1);
+          if (pixelsMontados) for (let coluna = inicio; coluna <= fim; coluna++) anotarPixel(desenho.x + mapa.dx + coluna, destino + copia, nome, pixel);
         }
         inicio = fim + 1;
       }
@@ -1003,9 +1006,209 @@ function desenharAncoras(nome) {
 }
 
 function montarPersonagem() {
-/* \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelas miniaturas e pelo PNG). */
+/*
+  \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelas miniaturas e pelo PNG).
+  \ Com a contraluz ligada (luz.efeito), anota os pixels enquanto pinta e, no fim, acende e escurece a beirada (aplicarContraluz).
+*/
   ctxMontagem.clearRect(0, 0, 64, 64);
+  pixelsMontados = luz.efeito ? new Array(64 * 64).fill(null) : null;
   desenharPartes();
+  if (pixelsMontados) aplicarContraluz();
+  pixelsMontados = null;
+}
+
+// ---------- Luz: a contraluz (efeito leve na beirada do personagem) ----------
+
+const luz = { efeito: false, angulo: 135 };
+/*
+  \ SERVE PARA: A LUZ do personagem (cartão 'Luz' do grupo Cenário). Fica salva no personagem e sai igual no PNG.
+  \   efeito : true = a CONTRALUZ está ligada: a beirada de fora do personagem do lado da luz ganha brilho, e a do lado
+  \            oposto escurece. O desenho pintado por dentro NÃO muda (decisão do dono, 10/12: a sombra continua pintada à mão).
+  \            false = sem efeito: o desenho fica exatamente como foi pintado.
+  \   angulo : de onde a luz vem, de 0 a 359 graus: 0 = da direita, 90 = de cima, 135 = de cima e da esquerda (a luz dos
+  \            desenhos), 180 = da esquerda, 270 = de baixo.
+*/
+
+const LUZ_PADRAO = { efeito: false, angulo: 135 };
+/* \ SERVE PARA: A luz de um personagem novo (e a que o 'Recomeçar' volta): sem efeito (pedido do dono), ângulo de 135 graus. */
+
+let pixelsMontados = null;
+/*
+  \ SERVE PARA: Enquanto o personagem é montado com a contraluz ligada, quem está em cada pixel do plano 64x64:
+  \ { nome, pixel } (a parte e o código do pixel, ex.: '4' ou 'A4'), ou null onde não há nada. Fora disso fica null.
+*/
+
+function definirLuzSemHistorico(nova) {
+/* \ SERVE PARA: Trocar a luz (efeito e ângulo) sem histórico: ao abrir um personagem salvo, no Recomeçar e nas miniaturas. Valores estranhos viram os do padrão. */
+  luz.efeito = nova.efeito === true;
+  luz.angulo = Number.isFinite(nova.angulo) ? ((Math.round(nova.angulo) % 360) + 360) % 360 : LUZ_PADRAO.angulo;
+}
+
+function definirEfeitoDaLuz(ligado) {
+/* \ SERVE PARA: A escolha "Sem efeito | Contraluz" do cartão Luz (com histórico). */
+  if (ligado === luz.efeito) return;
+  mudar('luz', 0, () => { luz.efeito = ligado; });
+}
+
+function definirAnguloDaLuz(angulo, arrastando) {
+/* \ SERVE PARA: Mudar de onde a luz vem (0 a 359 graus): pelo círculo do cartão Luz ou por um clique no quadro. Arrastando, não enche o histórico (mudarArrastando). */
+  const alvo = ((Math.round(angulo) % 360) + 360) % 360;
+  if (alvo === luz.angulo) return;
+  mudarArrastando('luz', 'luz', () => { luz.angulo = alvo; }, arrastando);
+}
+
+function apontarLuzPeloClique(evento) {
+/*
+  \ SERVE PARA: Com a contraluz ligada, um clique no quadro diz de onde a luz vem: o ângulo vai do CENTRO do personagem
+  \ até o ponto clicado (clicar acima e à esquerda = luz de cima e da esquerda). Arrastar a câmera não conta como clique.
+  \ ETAPAS:
+  \   1. Só vale com a contraluz ligada, fora do editor, e se o mouse quase não andou desde que apertou (não foi um arraste).
+  \   2. Converte o ponto da tela para o plano 64x64 (desfazendo a câmera: ponto = (tela - 32) / zoom + foco).
+  \   3. O centro do personagem é o meio da caixa de todas as partes; o ângulo sai da diferença (com o y para cima).
+*/
+  if (!luz.efeito || editorAberto() || arraste.andou > 3) return;
+  const quadro = canvasTela.getBoundingClientRect();
+  const telaX = (evento.clientX - quadro.left) / (quadro.width / 64), telaY = (evento.clientY - quadro.top) / (quadro.height / 64);
+  const x = (telaX - 32) / camera.zoom + Math.round(camera.focoX), y = (telaY - 32) / camera.zoom + Math.round(camera.focoY);
+  const [x1, y1, x2, y2] = caixaDasPartes();
+  const centroX = (x1 + x2) / 2, centroY = (y1 + y2) / 2;
+  if (Math.hypot(x - centroX, y - centroY) < 1) return;
+  definirAnguloDaLuz(Math.atan2(centroY - y, x - centroX) * 180 / Math.PI, false);
+}
+
+function anotarPixel(x, y, nome, pixel) {
+/* \ SERVE PARA: Anotar em pixelsMontados o pixel que acabou de ser pintado (o último a pintar um lugar é o que aparece). */
+  if (x >= 0 && y >= 0 && x < 64 && y < 64) pixelsMontados[y * 64 + x] = { nome: nome, pixel: pixel };
+}
+
+function aplicarContraluz() {
+/*
+  \ SERVE PARA: O efeito de CONTRALUZ (receita da Arte aprovada pelo dono em 10/12): só a beirada de FORA do personagem
+  \ muda, 1 pixel de largura. Do lado da luz ela vira brilho; do lado oposto, sombra. O interior fica como foi pintado.
+  \ ETAPAS:
+  \   1. Silhueta: onde há pixel do personagem. Ela é "fechada" (fecharSilhueta) para os vãos estreitos (axila, entre as
+  \      pernas) não contarem como lado de fora.
+  \   2. Beirada: pixel do personagem com um vizinho (cima, baixo, esquerda ou direita) fora da silhueta fechada.
+  \   3. Direção de cada pixel da beirada: para onde a silhueta fechada, borrada, "desce" (direcaoDaBeirada).
+  \   4. Escolha: o quanto a beirada olha para a luz (cosseno). Mais de 0,5 = brilho; menos de -0,5 = sombra; senão, nada.
+  \   5. Limpeza (3 passadas): o pixel cuja escolha não aparece em nenhum vizinho da beirada segue a maioria deles.
+  \      Assim a linha não fica falhada.
+  \   6. Pinta: o brilho vira sempre o tom 6; a sombra vira o tom - 1, no máximo 3 (o 2 fica 2). Só pixels de pele de
+  \      tom 2 a 6: letras (áreas de cor), 0, 1 e 7 não mudam.
+*/
+  const silhueta = pixelsMontados.map(anotado => (anotado ? 1 : 0));
+  const fechada = fecharSilhueta(silhueta);
+  const foraDaSilhueta = (x, y) => x < 0 || y < 0 || x > 63 || y > 63 || !fechada[y * 64 + x];
+  const beirada = [];
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    if (silhueta[y * 64 + x] && (foraDaSilhueta(x - 1, y) || foraDaSilhueta(x + 1, y) || foraDaSilhueta(x, y - 1) || foraDaSilhueta(x, y + 1))) beirada.push(y * 64 + x);
+  }
+  const direcoes = direcaoDaBeirada(fechada);
+  const angulo = luz.angulo * Math.PI / 180, luzX = Math.cos(angulo), luzY = Math.sin(angulo);
+  let escolha = new Map(beirada.map(i => {
+    const cosseno = direcoes[i][0] * luzX + direcoes[i][1] * luzY;
+    return [i, cosseno > 0.5 ? 1 : cosseno < -0.5 ? -1 : 0];
+  }));
+  for (let passada = 0; passada < 3; passada++) {
+    const nova = new Map();
+    escolha.forEach((valor, i) => {
+      const vizinhos = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = i % 64 + dx, y = Math.floor(i / 64) + dy;
+        if ((dx || dy) && x >= 0 && y >= 0 && x < 64 && y < 64 && escolha.has(y * 64 + x)) vizinhos.push(escolha.get(y * 64 + x));
+      }
+      if (!vizinhos.length || vizinhos.includes(valor)) { nova.set(i, valor); return; }
+      const contagem = [-1, 0, 1].map(v => vizinhos.filter(w => w === v).length);
+      nova.set(i, [-1, 0, 1][contagem.indexOf(Math.max(...contagem))]);
+    });
+    escolha = nova;
+  }
+  escolha.forEach((valor, i) => {
+    const anotado = pixelsMontados[i];
+    if (!valor || !/^[2-6]$/.test(anotado.pixel)) return;
+    const tom = Number(anotado.pixel);
+    const novoTom = valor > 0 ? 6 : Math.max(2, Math.min(tom - 1, 3));
+    if (novoTom === tom) return;
+    ctxMontagem.fillStyle = corDoPixel(anotado.nome, String(novoTom));
+    ctxMontagem.fillRect(i % 64, Math.floor(i / 64), 1, 1);
+  });
+}
+
+function fecharSilhueta(silhueta) {
+/*
+  \ SERVE PARA: "Fechar" a silhueta para a contraluz: os vãos estreitos ficam cheios e os buracos de dentro também.
+  \ COMO FUNCIONA (numa folha com 3 pixels de margem em volta, para a borda do plano não atrapalhar):
+  \   1. Fechamento 3x3, duas vezes: engorda 1 pixel (dilatar) e emagrece 1 pixel (erodir). O que era um vão de 1 ou 2
+  \      pixels some; o contorno de fora volta ao lugar.
+  \   2. Preenche os buracos: tudo o que não se alcança a partir da margem (andando pelo lado de fora) fica cheio.
+  \   3. Junta com a silhueta original (nenhum pixel do personagem fica de fora).
+  \ DEVOLVE: a silhueta fechada, 64x64 (1 = dentro, 0 = fora).
+*/
+  const M = 3, L = 64 + 2 * M;
+  let folha = new Uint8Array(L * L);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) folha[(y + M) * L + x + M] = silhueta[y * 64 + x];
+  const passar = (origem, engordar) => {
+    const destino = new Uint8Array(L * L);
+    for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+      let algum = false, todos = true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const vx = x + dx, vy = y + dy;
+        const valor = vx >= 0 && vy >= 0 && vx < L && vy < L ? origem[vy * L + vx] : 0;
+        if (valor) algum = true; else todos = false;
+      }
+      destino[y * L + x] = engordar ? (algum ? 1 : 0) : (todos ? 1 : 0);
+    }
+    return destino;
+  };
+  for (let vez = 0; vez < 2; vez++) folha = passar(passar(folha, true), false);
+  const fora = new Uint8Array(L * L), fila = [0];
+  fora[0] = 1;
+  while (fila.length) {
+    const i = fila.pop(), x = i % L, y = Math.floor(i / L);
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+      const vx = x + dx, vy = y + dy, v = vy * L + vx;
+      if (vx >= 0 && vy >= 0 && vx < L && vy < L && !fora[v] && !folha[v]) { fora[v] = 1; fila.push(v); }
+    });
+  }
+  const fechada = new Uint8Array(64 * 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) fechada[y * 64 + x] = (!fora[(y + M) * L + x + M] || silhueta[y * 64 + x]) ? 1 : 0;
+  return fechada;
+}
+
+function direcaoDaBeirada(fechada) {
+/*
+  \ SERVE PARA: Para cada pixel do plano, para que lado a beirada "olha" (a direção para FORA do personagem), como [x, y]
+  \ de tamanho 1, com o y para CIMA (igual ao ângulo da luz).
+  \ COMO FUNCIONA:
+  \   1. Borra a silhueta fechada (um borrão gaussiano de 2 pixels): perto da beirada, o valor cai suavemente de dentro para fora.
+  \   2. A direção é para onde o valor cai mais rápido (o gradiente ao contrário). Por ser borrado, a direção muda devagar
+  \      ao longo do contorno, e a linha de brilho não fica com degraus soltos.
+*/
+  const raio = 6, sigma = 2;
+  const pesos = [];
+  for (let d = -raio; d <= raio; d++) pesos.push(Math.exp(-(d * d) / (2 * sigma * sigma)));
+  const soma = pesos.reduce((a, b) => a + b, 0);
+  const valor = (folha, x, y) => (x < 0 || y < 0 || x > 63 || y > 63 ? 0 : folha[y * 64 + x]);
+  const deitado = new Float64Array(64 * 64), borrado = new Float64Array(64 * 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    let total = 0;
+    for (let d = -raio; d <= raio; d++) total += pesos[d + raio] * valor(fechada, x + d, y);
+    deitado[y * 64 + x] = total / soma;
+  }
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    let total = 0;
+    for (let d = -raio; d <= raio; d++) total += pesos[d + raio] * valor(deitado, x, y + d);
+    borrado[y * 64 + x] = total / soma;
+  }
+  const direcoes = new Array(64 * 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const paraDireita = valor(borrado, x + 1, y) - valor(borrado, x - 1, y);
+    const paraBaixo = valor(borrado, x, y + 1) - valor(borrado, x, y - 1);
+    const foraX = -paraDireita, foraY = paraBaixo;   // para fora = contra o gradiente; o y da tela desce, o da luz sobe
+    const tamanho = Math.hypot(foraX, foraY) || 1;
+    direcoes[y * 64 + x] = [foraX / tamanho, foraY / tamanho];
+  }
+  return direcoes;
 }
 
 function editorAberto() {
@@ -1507,6 +1710,7 @@ function recomecar() {
     Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
     forcaDaTemperatura = TEMPERATURA_PADRAO;
     aplicarTom('cinza');   // de novo, agora com a temperatura padrão
+    definirLuzSemHistorico(LUZ_PADRAO);
   });
 }
 
@@ -1515,7 +1719,7 @@ function recomecar() {
 
 function estadoEmTexto() {
 /* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
-  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, luz: luz, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
 }
 
 const PARES_DO_ROSTO_TROCADOS = [['olhoEsq', 'olhoDir'], ['sobrancelhaEsq', 'sobrancelhaDir']];
@@ -1546,7 +1750,7 @@ function carregarEstadoDeTexto(texto) {
   \      e os lados do rosto antigos: veja traduzirFotoAntiga).
   \   2. Copia as formas (só de partes que existem, dentro dos níveis desenhados).
   \   3. Troca os comprimentos, os lados separados e os estilos pelos da foto e copia o comprimento para os seguidores.
-  \      A temperatura das sombras também vem da foto (foto antiga, sem ela = 0, as cores de sempre).
+  \      A temperatura das sombras e a luz também vêm da foto (foto antiga, sem elas = as cores de sempre, sem contraluz).
   \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores e as opacidades das partes e dos itens
   \      (sem elas = tudo no padrão), a opacidade do personagem inteiro (sem ela = 1, normal) e o tom de pele.
   \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
@@ -1567,6 +1771,7 @@ function carregarEstadoDeTexto(texto) {
   Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
   Object.keys(foto.estilos || {}).forEach(nome => { if (idsDosEstilos(nome).includes(foto.estilos[nome]) && foto.estilos[nome] !== 'natural') estilosEscolhidos[nome] = foto.estilos[nome]; });
   forcaDaTemperatura = FORCAS_DA_TEMPERATURA.includes(foto.temperatura) ? foto.temperatura : 0;   // foto antiga: 0, para não mudar de cor
+  definirLuzSemHistorico(foto.luz || LUZ_PADRAO);   // foto antiga: sem efeito de luz
   Object.keys(coresDasPartes).forEach(nome => delete coresDasPartes[nome]);
   Object.keys(foto.cores || {}).forEach(dono => {
     const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;   // uma parte do corpo ou um item
@@ -1939,7 +2144,7 @@ function iconeSvg(linhas) {
 
 function guardarEstadoRapido() {
 /* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, estilos, corpo-base, cores, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
-  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, luz: Object.assign({}, luz), sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
 }
 
 function voltarEstadoRapido(copia) {
@@ -1950,6 +2155,7 @@ function voltarEstadoRapido(copia) {
   Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
   Object.assign(estilosEscolhidos, copia.estilos);
   forcaDaTemperatura = copia.temperatura;
+  definirLuzSemHistorico(copia.luz);
   sexoAtual = copia.sexo;
   copia.paleta.forEach((cor, i) => { PALETA[i] = cor; });
   itensVestidos.clear();
@@ -2019,13 +2225,13 @@ function renderizarIdentificacao(identificacao) {
   \ cartões do Corpo, da Cabeça e da Cor mostram o personagem sem rosto, e o cartão Olhos mostra só o olho.
   \ PARTES PEQUENAS: o quadrado mínimo é de 8x8 (e não 14x14, como nas fileiras), para a parte encher a miniatura.
   \ ETAPAS:
-  \   1. Se nada que muda a foto mudou (gênero, tons, temperatura, cores, opacidades, original/neutro), não faz nada (economiza tempo).
+  \   1. Se nada que muda a foto mudou (gênero, tons, temperatura, cores, opacidades, original/neutro, contraluz), não faz nada (economiza tempo).
   \   2. Guarda o estado de agora e monta o personagem padrão, escondendo as partes do rosto que não são do cartão;
   \      'preparar' acrescenta o que o cartão pedir (ex.: vestir um modelo).
   \   3. Recorta um quadrado em volta das partes (2 pixels de folga, no mínimo 8x8) e copia para a miniatura.
   \   4. Volta o estado de agora.
 */
-  const chave = [sexoAtual, PALETA.join(), forcaDaTemperatura, JSON.stringify(coresDasPartes), JSON.stringify(opacidadesEscolhidas), mostrandoNeutro].join('|');
+  const chave = [sexoAtual, PALETA.join(), forcaDaTemperatura, JSON.stringify(coresDasPartes), JSON.stringify(opacidadesEscolhidas), mostrandoNeutro, luz.efeito ? luz.angulo : 'sem luz'].join('|');
   if (identificacao.chave === chave) return;
   identificacao.chave = chave;
   const estadoReal = guardarEstadoRapido();
@@ -2504,6 +2710,82 @@ function criarCartaoAltura() {
   return cartao;
 }
 
+function criarCartaoLuz() {
+/*
+  \ SERVE PARA: O cartão 'Luz' da guia Cenário.
+  \   - Fileira "Contraluz": 'Sem' (o desenho exatamente como foi pintado; o padrão) ou 'Com' (a beirada do lado da luz
+  \     brilha e a do lado oposto escurece; veja aplicarContraluz). As fotos mostram o personagem de cada jeito.
+  \   - Com a contraluz: o CÍRCULO DA LUZ (criarCirculoDaLuz), onde se escolhe de onde a luz vem, e a dica do clique no quadro.
+  \     Sem a contraluz eles somem (e o clique no quadro não muda nada).
+*/
+  return criarCartao({
+    id: 'luz',
+    titulo: 'Luz',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Contraluz', partesFoco: null,
+        valores: [false, true], rotulos: ['Sem', 'Com'],
+        lerValor: () => luz.efeito,
+        escolher: definirEfeitoDaLuz,
+        simular: ligado => { luz.efeito = ligado; }
+      });
+      const circulo = criarCirculoDaLuz();
+      const dica = criarElemento('p', { className: 'dica', textContent: 'Arraste o sol (ou clique no quadro) para dizer de onde a luz vem. 135° = de cima e da esquerda, como nos desenhos.' });
+      atualizadoresDoPainel.push(() => { circulo.hidden = dica.hidden = !luz.efeito; });
+      caixa.append(fileira, circulo, dica);
+      return fileira;
+    },
+    resumo: () => (luz.efeito ? 'Contraluz · ' + luz.angulo + '°' : 'Sem efeito')
+  });
+}
+
+function criarCirculoDaLuz() {
+/*
+  \ SERVE PARA: O controle do ângulo da luz (pedido do dono, 10/12): um círculo com um SOL no contorno, na posição de onde
+  \ a luz vem, um traço do centro até o sol e, embaixo, o número do ângulo. Arrastar o sol, ou clicar em qualquer ponto
+  \ do círculo, escolhe o ângulo (0 a 359, sem pular). O teclado também funciona: setas giram de 1 em 1 (com Shift, de 15 em 15).
+  \ ETAPAS:
+  \   1. Monta o círculo, o traço, o sol e o número (o sol é um botão, para o leitor de tela e o teclado).
+  \   2. Ao apertar o mouse (ou o dedo) no círculo, o ângulo vai para o ponto e segue o arraste até soltar.
+  \   3. A cada atualização do painel, o sol e o traço vão para o ângulo de agora.
+  \ DEVOLVE: a caixa do controle.
+*/
+  const tamanho = 150, raio = 60;
+  const traco = criarElemento('div', { className: 'luz-traco' });
+  const sol = criarElemento('button', { type: 'button', className: 'luz-sol', ariaLabel: 'Sol: de onde a luz vem', innerHTML: iconeSvg(ICONES_BOTOES.sol) })   // o mesmo sol do botão de tema;
+  const numero = criarElemento('span', { className: 'luz-numero' });
+  const circulo = criarElemento('div', { className: 'luz-circulo', role: 'slider', ariaLabel: 'Ângulo da luz' }, [traco, numero, sol]);
+  circulo.style.setProperty('--tamanho', tamanho + 'px');
+  const anguloDoPonteiro = evento => {
+    const caixa = circulo.getBoundingClientRect();
+    return Math.atan2((caixa.top + caixa.height / 2) - evento.clientY, evento.clientX - (caixa.left + caixa.width / 2)) * 180 / Math.PI;
+  };
+  circulo.addEventListener('pointerdown', evento => {
+    evento.preventDefault();
+    circulo.setPointerCapture(evento.pointerId);
+    circulo.classList.add('girando');
+    definirAnguloDaLuz(anguloDoPonteiro(evento), false);
+  });
+  circulo.addEventListener('pointermove', evento => { if (circulo.classList.contains('girando')) definirAnguloDaLuz(anguloDoPonteiro(evento), true); });
+  ['pointerup', 'pointercancel'].forEach(tipo => circulo.addEventListener(tipo, () => circulo.classList.remove('girando')));
+  sol.addEventListener('keydown', evento => {
+    const passo = evento.shiftKey ? 15 : 1;
+    if (evento.key === 'ArrowLeft' || evento.key === 'ArrowUp') { evento.preventDefault(); definirAnguloDaLuz(luz.angulo + passo, true); }
+    if (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') { evento.preventDefault(); definirAnguloDaLuz(luz.angulo - passo, true); }
+  });
+  atualizadoresDoPainel.push(() => {
+    const angulo = luz.angulo * Math.PI / 180;
+    sol.style.left = (tamanho / 2 + raio * Math.cos(angulo)) + 'px';
+    sol.style.top = (tamanho / 2 - raio * Math.sin(angulo)) + 'px';
+    traco.style.width = raio + 'px';
+    traco.style.transform = 'rotate(' + (-luz.angulo) + 'deg)';
+    numero.textContent = luz.angulo + '°';
+    circulo.setAttribute('aria-valuenow', luz.angulo);
+  });
+  return circulo;
+}
+
 function criarCartaoTemperatura() {
 /*
   \ SERVE PARA: O cartão 'Temperatura das sombras' da guia Cor: a força (0 a 4) com que as sombras ficam frias
@@ -2818,6 +3100,7 @@ function renderizarPainel() {
 
   if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
   else if (categoria.tipo === 'cor') caixa.append(painelCor(), criarCartaoTemperatura(), criarCartaoOpacidade());
+  else if (categoria.tipo === 'cenario') caixa.append(criarCartaoLuz());
   else if (categoria.tipo === 'sexo') caixa.append(painelSexo());
   else if (categoria.tipo === 'itens') caixa.append(painelItens(categoria));
   else {
@@ -2992,6 +3275,7 @@ function comecarArraste(evento) {
   arraste.ativo = true;
   arraste.ultimoX = evento.clientX;
   arraste.ultimoY = evento.clientY;
+  arraste.andou = 0;
 }
 
 function moverArraste(evento) {
@@ -3005,6 +3289,7 @@ function moverArraste(evento) {
   const quadro = canvasTela.getBoundingClientRect();
   camera.focoX -= (evento.clientX - arraste.ultimoX) / (quadro.width / 64) / camera.zoom;
   camera.focoY -= (evento.clientY - arraste.ultimoY) / (quadro.height / 64) / camera.zoom;
+  arraste.andou += Math.hypot(evento.clientX - arraste.ultimoX, evento.clientY - arraste.ultimoY);
   arraste.ultimoX = evento.clientX;
   arraste.ultimoY = evento.clientY;
   desenharTudo();
@@ -3365,6 +3650,7 @@ function ligarInterface() {
   window.addEventListener('pointerup', () => { arraste.ativo = false; });
   canvasTela.addEventListener('wheel', zoomPelaRodinha, { passive: false });   // passive: false deixa cancelar a rolagem da página
   canvasTela.addEventListener('dblclick', resetarCamera);
+  canvasTela.addEventListener('click', apontarLuzPeloClique);   // com a contraluz ligada, o clique diz de onde a luz vem
   $('barraZoom').oninput = () => definirZoom($('barraZoom').value);
   $('btZoomMenos').onclick = () => definirZoom(camera.zoom - 1);
   $('btZoomMais').onclick = () => definirZoom(camera.zoom + 1);
