@@ -3337,8 +3337,8 @@ const CABECA_DO_DW = {
   \ é só o apresentador. Cada linha é uma fileira de pixels e cada dígito é uma cor de 'cores'.
   \   cores : 0 = transparente; 1 = olhos (preto); 2 = boca (escuro); 3 = sombra; 4 = contorno; 5 = pele cinza; 6 = brilho do olho.
   \   bocas : a mesma cabeça com 4 bocas e mais o 'sorriso' (com os olhos para cima). Todas têm o mesmo tamanho (17 x 19),
-  \           então trocar de uma para outra não pula. Enquanto o Dw fala, a boca alterna entre as 4 primeiras
-  \           (função animarFalaDoDw); quando termina, fica 'fechada' ou, na pergunta e na última fala, com o 'sorriso'.
+  \           então trocar de uma para outra não pula. Enquanto o Dw fala, a boca alterna entre 'fechada', 'pequena' e 'aberta'
+  \           (função animarFalaDoDw); quando termina, fica com a 'meia' ou, na pergunta e na última fala, com o 'sorriso'.
 */
   cores: { 1: '#000000', 2: '#333333', 3: '#595652', 4: '#696a6a', 5: '#847e87', 6: '#ffffff' },
   bocas: {
@@ -3451,22 +3451,38 @@ const CABECA_DO_DW = {
 };
 
 const PASSOS_DO_TUTORIAL = [
-  { alvo: '#trilho',       texto: 'Aqui ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Clique em uma para abrir.' },
-  { alvo: '#painel',       texto: 'Cada categoria tem os seus cartões. Clique nas miniaturas para mudar o formato e o comprimento de cada parte.' },
-  { alvo: '#quadro',       texto: 'Este é o seu personagem! Arraste para mover, use a rodinha para dar zoom e dê dois cliques para centralizar.' },
-  { alvo: '.barra-palco',  texto: 'Aqui embaixo você muda o zoom e o fundo: tirinha, verde ou transparente.' },
-  { alvo: '#btAleatorio',  texto: 'Sem ideia? O Surpreenda-me sorteia um personagem novo para você.' },
-  { alvo: '#btDesfazer',   texto: 'Errou? Desfaça e refaça por aqui (ou com Ctrl+Z e Ctrl+Y).' },
-  { alvo: '#btExportar',   texto: 'Quando terminar, exporte o seu personagem em PNG.' },
-  { alvo: '#btTutorial',   texto: 'É isso! Se quiser me ouvir de novo, é só clicar aqui. Divirta-se!' }
+  { alvo: '#trilho',      texto: 'Aqui ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Clique em uma para abrir.',
+                          textoCelular: 'Aqui em cima ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Toque em uma para abrir.' },
+  { alvo: '#painel',      texto: 'Cada categoria tem os seus cartões. Clique nas miniaturas para mudar o formato e o comprimento de cada parte.',
+                          textoCelular: 'Cada categoria tem os seus cartões. Toque nas miniaturas para mudar o formato e o comprimento de cada parte.' },
+  { alvo: '#quadro',      texto: 'Este é o seu personagem! Arraste para mover, use a rodinha do mouse para dar zoom e dê dois cliques para centralizar.',
+                          textoCelular: 'Este é o seu personagem! Arraste com o dedo para mover e toque duas vezes para centralizar.' },
+  { alvo: '.barra-palco', texto: 'Aqui embaixo você muda o zoom e o fundo: tirinha, verde ou transparente.',
+                          textoCelular: 'Aqui embaixo você muda o zoom, nos botões de mais e menos, e o fundo: tirinha, verde ou transparente.' },
+  { alvo: '#btAleatorio', texto: 'Sem ideia? O Surpreenda-me sorteia um personagem novo para você.',
+                          textoCelular: 'Sem ideia? Toque no dado e ele sorteia um personagem novo para você.' },
+  { alvo: '#btDesfazer',  texto: 'Errou? Use estas setas para desfazer e refazer. No teclado também dá: Ctrl Z desfaz e Ctrl Y refaz.',
+                          textoCelular: 'Errou? Use estas setas para desfazer e refazer.' },
+  { alvo: '#btExportar',  texto: 'Quando terminar, exporte o seu personagem em PNG.',
+                          textoCelular: 'Quando terminar, toque na setinha de baixar para salvar o seu personagem em PNG.' },
+  { alvo: '#btTutorial',  texto: 'É isso! Se quiser me ouvir de novo, é só clicar aqui. Divirta-se!',
+                          textoCelular: 'É isso! Se quiser me ouvir de novo, é só tocar aqui. Divirta-se!' }
 ];
 /*
   \ SERVE PARA: O roteiro do tutorial. Cada passo é uma fala do Dw e a parte da tela que ele aponta.
-  \   alvo  : o seletor CSS do elemento que fica destacado (ex.: '#btExportar').
-  \   texto : o que o Dw fala no balão. Curto e na voz dele.
+  \   alvo         : o seletor CSS do elemento que fica destacado (ex.: '#btExportar').
+  \   texto        : o que o Dw fala no balão, no computador. Curto e na voz dele.
+  \   textoCelular : a mesma fala para o celular (tela estreita): lá não há mouse nem teclado, e alguns botões
+  \                  mostram só o ícone (o Surpreenda-me vira o dado). Veja textoDoPasso.
+  \ Evite parênteses e o sinal + nas falas: na letra em pixel do balão eles ficam confusos.
   \ Passo cujo alvo não está à mostra (ex.: um botão escondido no celular) é pulado sozinho.
   \ Para acrescentar um passo, acrescente uma linha na ordem em que ele deve aparecer.
 */
+
+function textoDoPasso(passo) {
+/* \ SERVE PARA: A fala certa do passo para esta tela: a do celular (se existir) quando a tela é estreita, senão a do computador. */
+  return (TELA_CELULAR.matches && passo.textoCelular) || passo.texto;
+}
 
 const tutorial = { passo: -1, alvoAtual: null, relogioDaBoca: 0 };
 /*
@@ -3509,27 +3525,51 @@ function desenharCabecaDoDw(boca) {
   }));
 }
 
-const SEQUENCIA_DA_FALA = ['meia', 'aberta', 'meia', 'pequena', 'aberta', 'pequena', 'meia', 'fechada'];
-/* \ SERVE PARA: A ordem em que a boca do Dw se mexe enquanto ele fala (a sequência se repete até a fala acabar). */
+const SEQUENCIA_DA_FALA = ['pequena', 'aberta', 'fechada', 'aberta', 'pequena', 'fechada'];
+/*
+  \ SERVE PARA: A ordem em que a boca do Dw se mexe enquanto ele fala (a sequência se repete até a fala acabar).
+  \ A boca 'meia' não entra aqui: ela é a cara de quando ele termina de falar (pedido do dono).
+*/
+
+const RITMO_DA_FALA = { letra: 35, letrasPorBoca: 3 };
+/*
+  \ SERVE PARA: A velocidade da fala do Dw.
+  \   letra         : milésimos de segundo entre uma letra e a próxima aparecer no balão (35 = umas 28 letras por segundo).
+  \   letrasPorBoca : a cada quantas letras a boca muda e toca um 'blip' (como nos jogos antigos).
+*/
 
 function animarFalaDoDw(texto, caraNoFim) {
 /*
-  \ SERVE PARA: Mexer a boca do Dw enquanto ele "fala" uma frase, como num desenho animado.
-  \ COMO FUNCIONA: a cada 0,11 s troca a boca pela próxima de SEQUENCIA_DA_FALA. A fala dura uns 45 milésimos por letra
-  \ (no máximo 3 segundos); no fim, ele fica com a 'caraNoFim' (sem ela, a boca fechada). Uma fala nova cancela a anterior.
-  \ Quem pediu ao sistema "reduzir movimento" vê o Dw direto com a cara do fim, sem animação.
+  \ SERVE PARA: Fazer o Dw "falar" uma frase, como num jogo antigo: as letras aparecem uma a uma no balão, a boca mexe
+  \ e cada sílaba faz um 'blip'.
+  \ COMO FUNCIONA: o texto inteiro já fica no balão desde o começo, mas a parte ainda não falada fica invisível
+  \ (#tutorialFalta). Assim o balão nasce do tamanho certo e não fica crescendo. A cada RITMO_DA_FALA.letra uma letra
+  \ passa para a parte visível (#tutorialDito); a cada RITMO_DA_FALA.letrasPorBoca letras, a boca muda e toca o blip
+  \ (só se a letra não for espaço, e só com o som ligado). No fim, ele fica com a 'caraNoFim' (sem ela, a boca 'meia').
+  \ Uma fala nova cancela a anterior. Quem pediu ao sistema "reduzir movimento" vê o texto inteiro de uma vez, sem animação.
 */
-  const fimDaFala = caraNoFim || 'fechada';
+  const fimDaFala = caraNoFim || 'meia';
+  const dito = $('tutorialDito'), falta = $('tutorialFalta');
   clearInterval(tutorial.relogioDaBoca);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    dito.textContent = texto; falta.textContent = '';
+    desenharCabecaDoDw(fimDaFala);
+    return;
+  }
+  let letras = 0, quadro = 0;
+  dito.textContent = ''; falta.textContent = texto;
   desenharCabecaDoDw('fechada');
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { desenharCabecaDoDw(fimDaFala); return; }
-  const fim = Date.now() + Math.min(3000, texto.length * 45);
-  let quadro = 0;
   tutorial.relogioDaBoca = setInterval(() => {
-    if (Date.now() > fim) { clearInterval(tutorial.relogioDaBoca); desenharCabecaDoDw(fimDaFala); return; }
-    desenharCabecaDoDw(SEQUENCIA_DA_FALA[quadro % SEQUENCIA_DA_FALA.length]);
-    quadro++;
-  }, 110);
+    letras++;
+    dito.textContent = texto.slice(0, letras);
+    falta.textContent = texto.slice(letras);
+    if (letras >= texto.length) { clearInterval(tutorial.relogioDaBoca); desenharCabecaDoDw(fimDaFala); return; }
+    if (letras % RITMO_DA_FALA.letrasPorBoca === 0 && texto[letras - 1] !== ' ') {
+      desenharCabecaDoDw(SEQUENCIA_DA_FALA[quadro % SEQUENCIA_DA_FALA.length]);
+      tocarBip(-6 + (quadro * 5) % 4, 'square');   // um blip grave, variando um pouco o tom para parecer fala
+      quadro++;
+    }
+  }, RITMO_DA_FALA.letra);
 }
 
 function botaoDoTutorial(texto, acao, verde) {
@@ -3540,10 +3580,10 @@ function botaoDoTutorial(texto, acao, verde) {
 function mostrarFalaDoDw(texto, contagem, botoes, caraNoFim) {
 /*
   \ SERVE PARA: Escrever uma fala no balão do Dw, com a contagem de passos (ex.: '2 de 8') e os botões embaixo.
-  \ ETAPAS: troca o texto e a contagem, troca os botões, reinicia a animação de entrada do balão (o mesmo 'boing' da fala
-  \ do personagem) e mexe a boca do Dw (animarFalaDoDw), que termina com a 'caraNoFim'.
+  \ ETAPAS: entrega o texto inteiro ao leitor de tela, troca a contagem e os botões, reinicia a animação de entrada do balão (o mesmo 'boing' da fala
+  \ do personagem) e faz o Dw falar letra por letra (animarFalaDoDw), terminando com a 'caraNoFim'.
 */
-  $('tutorialTexto').textContent = texto;
+  $('tutorialLeitor').textContent = texto;   // o texto inteiro, de uma vez, para o leitor de tela
   $('tutorialPasso').textContent = contagem;
   $('tutorialAcoes').replaceChildren(...botoes);
   const balao = document.querySelector('.tutorial-balao');
@@ -3607,7 +3647,7 @@ function irParaPasso(indice, sentido) {
   const botoes = [botaoDoTutorial('Pular', () => fecharTutorial('visto'))];
   if (indice > 0) botoes.push(botaoDoTutorial('Voltar', () => irParaPasso(indice - 1, -1)));
   botoes.push(botaoDoTutorial(ultimo ? 'Concluir' : 'Próximo', () => irParaPasso(indice + 1, 1), true));
-  mostrarFalaDoDw(passo.texto, (indice + 1) + ' de ' + PASSOS_DO_TUTORIAL.length, botoes, ultimo ? 'sorriso' : 'fechada');
+  mostrarFalaDoDw(textoDoPasso(passo), (indice + 1) + ' de ' + PASSOS_DO_TUTORIAL.length, botoes, ultimo ? 'sorriso' : 'meia');
   tocarBip(3, 'triangle');
 }
 

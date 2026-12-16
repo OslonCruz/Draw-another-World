@@ -37,8 +37,13 @@
     \ wght@500;600;700 = quais "pesos" (espessuras) baixar. display=swap = mostra uma fonte comum enquanto a bonita carrega.
   -->
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=0-06-012">
   <!-- \ SERVE PARA: Ligar o arquivo de estilos (cores, tamanhos, posições). Todo o visual está lá. -->
+  <!--
+    \ O "?v=0-06-012" no fim dos arquivos (aqui e nos <script> lá embaixo) é a versão. O navegador guarda cópias dos
+    \ arquivos (cache) e às vezes continua usando a antiga depois de uma atualização. Com a versão no endereço, ele
+    \ entende que é um arquivo novo e baixa de novo. A cada commit, troque o número nos 5 lugares pela versão nova.
+  -->
 </head>
 <body>
 
@@ -238,8 +243,14 @@
       <canvas id="tutorialCabeca" class="tutorial-cabeca" width="17" height="19" aria-hidden="true"></canvas>
       <!-- \ A folha onde o script desenha a cabeça do Dw, o ETzinho das tirinhas (função desenharCabecaDoDw, desenho em CABECA_DO_DW). -->
       <div class="tutorial-balao">
-        <p id="tutorialTexto" class="tutorial-texto" aria-live="polite"></p>
-        <!-- \ aria-live="polite": o leitor de tela lê cada fala nova do Dw. -->
+        <p class="tutorial-texto" aria-hidden="true"><span id="tutorialDito"></span><span id="tutorialFalta" class="tutorial-falta"></span></p>
+        <!--
+          \ A fala aparece letra por letra (função animarFalaDoDw): #tutorialDito é o que o Dw já falou e #tutorialFalta
+          \ é o resto, invisível mas ocupando o lugar (assim o balão já nasce do tamanho certo).
+          \ aria-hidden: o leitor de tela não lê essa parte, que muda a cada letra; ele lê a fala inteira de baixo.
+        -->
+        <p id="tutorialLeitor" class="so-leitor" aria-live="polite"></p>
+        <!-- \ A fala inteira, só para o leitor de tela (a classe so-leitor esconde da vista). aria-live="polite": lê cada fala nova. -->
         <div class="tutorial-rodape">
           <span id="tutorialPasso" class="tutorial-passo"></span>
           <!-- \ A contagem dos passos (ex.: "2 de 8"). -->
@@ -250,25 +261,25 @@
     </div>
   </div>
 
-  <script src="partes.js"></script>
+  <script src="partes.js?v=0-06-012"></script>
   <!--
     \ SERVE PARA: Carregar os desenhos ORIGINAIS das partes do corpo (a lista PARTES). Só dados, nada para rodar.
     \ Vem primeiro: o itens.js e o script.js usam as PARTES.
   -->
 
-  <script src="partes-neutras.js"></script>
+  <script src="partes-neutras.js?v=0-06-012"></script>
   <!--
     \ SERVE PARA: Carregar o personagem NEUTRO (a lista PARTES_NEUTRAS): as mesmas partes sem a luz pintada, base da luz em 360°.
     \ Por enquanto o programa não desenha com ele; só o editor do modo Desenvolvedor abre (chave Original/Neutro).
   -->
 
-  <script src="itens.js"></script>
+  <script src="itens.js?v=0-06-012"></script>
   <!--
     \ SERVE PARA: Carregar o catálogo de roupas e acessórios (a lista ITENS). É só uma lista de dados, sem nada para rodar.
     \ Vem ANTES do script.js porque o script.js usa a lista ITENS assim que começa (para pôr as peças dentro das PARTES).
   -->
 
-  <script src="script.js"></script>
+  <script src="script.js?v=0-06-012"></script>
   <!--
     \ O script vem por ÚLTIMO, antes de fechar o <body>: assim, quando ele roda, todos os elementos acima já existem
     \ e o getElementById consegue encontrá-los.

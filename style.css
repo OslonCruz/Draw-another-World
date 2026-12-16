@@ -1155,11 +1155,11 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   image-rendering: pixelated;         /* cada pixel vira um quadradinho nítido */
   /* \ Sem contorno nem sombra: o Dw aparece exatamente como foi desenhado (pedido do dono). */
   box-sizing: content-box;            /* a largura acima é só do desenho; o espaço abaixo fica em volta dele */
-  padding: 22px;                      /* espaço em volta da cabeça para o fundo redondo aparecer */
-  background: radial-gradient(circle 64px at 44% 50%, light-dark(#ffffff, #4a4763) 62%, transparent);
+  padding: 34px;                      /* espaço em volta da cabeça para o fundo redondo aparecer */
+  background: radial-gradient(circle 82px at 44% 50%, light-dark(#ffffff, #4a4763) 62%, transparent);
   /* \ 'at 44% 50%': o centro do círculo fica um pouco à esquerda, no meio do rosto (a nuca do Dw puxa o desenho para a direita). */
   /* \ O fundo redondo: um degradê em círculo que começa numa cor e vai sumindo até a beirada.
-     \ circle 64px = um círculo de 64px de raio. light-dark(dia, noite): branco no modo diurno e um cinza-arroxeado
+     \ circle 82px = um círculo de 82px de raio. light-dark(dia, noite): branco no modo diurno e um cinza-arroxeado
      \ no noturno (escuro o bastante para combinar com a noite, mas claro o bastante para a cabeça cinza aparecer). */
 }
 .tutorial-balao {
@@ -1195,6 +1195,11 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   letter-spacing: .5px;
 }
 .tutorial-rodape { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tutorial-falta { visibility: hidden; }   /* o resto da fala que o Dw ainda não disse: ocupa o lugar, mas não aparece */
+.so-leitor {
+  /* \ Esconde da vista, mas não do leitor de tela (display: none esconderia dos dois). Um quadradinho de 1px, recortado. */
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 .tutorial-passo { font-size: 13px; font-weight: 700; color: #5b5870; }   /* "2 de 8" */
 .tutorial-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }   /* margin-left: auto empurra os botões para a direita */
 .tutorial-balao .bt { color: #1d1b2e; background-color: #ffffff; border-color: #1d1b2e; box-shadow: 0 2px 0 #1d1b2e; }
@@ -1222,7 +1227,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 @media (max-width: 720px) {
   /* \ No celular, a cabeça diminui e a letra do balão também, para sobrar tela para o que está sendo explicado. */
   .tutorial-caixa { gap: 4px; }
-  .tutorial-cabeca { padding: 14px; background-size: auto; background-image: radial-gradient(circle 44px at 44% 50%, light-dark(#ffffff, #4a4763) 62%, transparent); }
+  .tutorial-cabeca { padding: 22px; background-size: auto; background-image: radial-gradient(circle 56px at 44% 50%, light-dark(#ffffff, #4a4763) 62%, transparent); }
   .tutorial-cabeca { width: 68px; }
   .tutorial-texto { font-size: 16px; }
 }
