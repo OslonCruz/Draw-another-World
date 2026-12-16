@@ -1,0 +1,1416 @@
+// =============================================================================
+// DRAW'ANOTHER WORLD — motor.js: O MOTOR DE DESENHO E O HISTÓRICO
+// =============================================================================
+/*
+  \ SERVE PARA: Transformar as PARTES (partes.js) e os ITENS (itens.js) no personagem montado, e guardar as mudanças:
+  \   1. a paleta e o estado: o que está escolhido agora (ETAPAS 1 e 3);
+  \   2. o motor: como cada parte vira pixels e se pendura nas outras pelas âncoras (ETAPA 4);
+  \   3. as regras de forma, comprimento e altura geral (ETAPA 5);
+  \   4. o caminho único de toda mudança (função mudar), o desfazer/refazer e a memória do navegador (ETAPA 6).
+
+  \ ORDEM: é o 5º arquivo carregado pelo index.html, depois de interface.js e antes de cor.js.
+  \ Os arquivos .js dividem as mesmas variáveis e funções: o que está num pode ser usado nos outros.
+  \ Só o que RODA NA HORA em que o arquivo carrega precisa vir de um arquivo carregado antes; as funções
+  \ chamadas depois (por um botão, por exemplo) podem estar em qualquer arquivo. Por isso a página só
+  \ começa (função iniciarPagina, no fim do interface.js) quando TODOS os arquivos terminaram de carregar.
+
+  \ PALAVRAS QUE APARECEM MUITO:
+  \   parte        : um pedaço do corpo com nome (testa, peito, bracoEsq...). Fica em PARTES.
+  \   nível        : qual desenho da parte está em uso, de -2 a +2 (0 = o desenho padrão).
+  \   forma        : o nível de desenho escolhido para a parte (mais magra, mais larga...).
+  \   comprimento  : quantas linhas a parte ganha (+) ou perde (-), repetindo ou tirando as linhas elásticas.
+  \   altura geral : põe o mesmo comprimento em todas as partes do CORPO de uma vez.
+  \   grupo        : o que vira um cartão no painel (ex.: Braços = bracoEsq + bracoDir).
+  \   plano 64x64  : o "papel quadriculado" do personagem: x de 0 a 63 (esquerda para direita), y de 0 a 63 (cima para baixo).
+  \   item         : uma roupa ou um acessório do catálogo ITENS (arquivo itens.js). Vestido ou não.
+  \   peça         : o pedaço do item que veste UMA parte do corpo (a calça tem 3: quadril e as duas pernas).
+  \                  Dentro de PARTES ela se chama 'item.parte' (ex.: 'calcaJeansEdu.quadril') e anda junto com a parte que veste.
+*/
+
+
+// =============================================================================
+// ETAPA 1: A PALETA E AS PARTES (os desenhos estão em partes.js)
+// =============================================================================
+
+const PALETA = [null, '#000000', '#2b2b2b', '#555555', '#808080', '#aaaaaa', '#d5d5d5', '#ffffff'];
+/*
+  \ SERVE PARA: Traduzir cada TOM (dígito 0 a 7) dos pixels com Z (ex.: Z4) numa cor da pele. O tom é a posição na lista:
+  \   0 = transparente (não pinta nada), 1 = preto, 2 a 6 = os tons da pele (2 o mais escuro, 6 a luz), 7 = branco.
+  \ As cores 2 a 6 são trocadas pela aba Cor (função aplicarTom); por isso esta lista não é "const" por dentro.
+*/
+
+/*
+  \ AS PARTES DO CORPO moram no arquivo partes.js (a lista PARTES, com o manual do formato de uma parte).
+  \ Ele é carregado antes deste arquivo (veja o index.html). Os desenhos ficam fora daqui para a frente Arte
+  \ trabalhar neles sem esbarrar no motor e na interface (decisão 48).
+*/
+
+Object.keys(ITENS).forEach(registrarPecasDoItem);
+/*
+  \ SERVE PARA: Pôr as PEÇAS dos itens (roupas e acessórios, do arquivo itens.js) dentro de PARTES, com o nome 'item.parte'
+  \ (ex.: 'calcaJeansEdu.quadril'). Assim o motor de desenho, as cores por letra e o editor tratam a peça como
+  \ qualquer outra parte, sem precisar de um segundo mecanismo. O desenho das partes do corpo continua intocado.
+  \ Veja registrarPecasDoItem (ETAPA 4) para saber o que cada peça ganha.
+*/
+
+const PARTES_ORIGINAIS = JSON.parse(JSON.stringify(PARTES));
+/*
+  \ SERVE PARA: Uma cópia intacta das PARTES, feita antes de qualquer edição.
+  \ O editor grava as suas mudanças direto em PARTES; o botão 'Restaurar este nível' busca o desenho original aqui.
+  \ COMO FUNCIONA: JSON.stringify transforma tudo em texto e JSON.parse monta de volta: o resultado é uma cópia
+  \ independente (mexer numa não mexe na outra).
+*/
+
+const CORES_ANCORA = ['#ff3b30', '#ff9500', '#ffd60a', '#34c759', '#00c7be', '#32ade6', '#5e5ce6', '#bf5af2', '#ff2d95'];
+/* \ SERVE PARA: Uma cor para cada âncora (1 a 9), usada no editor e nos pixels coloridos sobre o desenho. */
+
+const CHAO_Y = 50;
+/* \ SERVE PARA: A linha onde começa o chão cinza do fundo 'Tirinha' (os pés terminam na linha 53, então pisam no chão). */
+
+
+// =============================================================================
+// ETAPA 3: O ESTADO E AS FOLHAS DE DESENHO
+// =============================================================================
+
+// ---------- O personagem (é isto que o histórico e a memória do navegador guardam) ----------
+
+const formas = {};
+/* \ SERVE PARA: O nível de FORMA de cada parte (-2 a +2). Ex.: formas.testa = 1. Começa tudo em 0 (preenchido logo abaixo). */
+
+const comprimentos = {};
+/* \ SERVE PARA: O COMPRIMENTO de cada parte com linhas elásticas: quantas linhas ela ganha (+) ou perde (-). Ex.: comprimentos.peito = 2. */
+
+partesDoCorpo().forEach(nome => { formas[nome] = 0; });   // as peças não têm forma própria: usam a da parte que vestem
+
+const ladosSeparados = {};
+/* \ SERVE PARA: Quais grupos estão com o interruptor 'Separar' ligado. Ex.: ladosSeparados.bracos === true. */
+
+const estilosEscolhidos = {};
+/*
+  \ SERVE PARA: O ESTILO escolhido de cada parte que tem 'estilos' em partes.js. Ex.: estilosEscolhidos.abdomen = 'liso'.
+  \ Sem entrada = o estilo NATURAL (os desenhos de 'niveis' da parte, os de sempre). O estilo não muda o tamanho:
+  \ o nível continua em 'formas'. Veja desenhoDoEstilo.
+*/
+
+const coresDasPartes = {};
+/*
+  \ SERVE PARA: As cores escolhidas pelo usuário, por parte e por letra (ex.: coresDasPartes.olhoEsq = { A: '#3f6f3a' }). Sem entrada = o 'padrao' do código.
+  \ Nos itens a cor é do ITEM inteiro, não de cada peça: coresDasPartes.calcaJeansEdu = { A: '#2b2b2b' } (veja donoDaCor).
+*/
+
+const partesOcultas = new Set(partesOpcionais());
+/*
+  \ SERVE PARA: As partes que o personagem está SEM agora (a opção 'Sem' dos grupos com 'opcional'). Ex.: Set { 'olhoEsq', 'olhoDir' }.
+  \ Começa com todas as partes opcionais: o personagem novo nasce sem rosto. A parte continua com a forma e a cor dela guardadas:
+  \ escolher um formato de novo faz ela voltar como estava.
+*/
+
+const opacidadesEscolhidas = {};
+/*
+  \ SERVE PARA: A opacidade escolhida pelo usuário, por dono da cor e por letra, de 0 a 1 (ex.: opacidadesEscolhidas.oculos = { B: 0.5 }).
+  \ Sem entrada = a do código ('alfa' da área; sem 'alfa' = 1, opaca). Igual à cor: no item vale para todas as peças.
+*/
+
+let opacidadeDoPersonagem = 1;
+/* \ SERVE PARA: A opacidade do personagem inteiro, de 0,1 a 1 (cartão "Opacidade" da guia Cor). Aplicada sobre o personagem já montado (veja carimbarPersonagem). */
+
+const itensPorDentro = new Set();
+/*
+  \ SERVE PARA: As roupas de cima que estão POR DENTRO da roupa de baixo (a chave "Por dentro da calça" do cartão).
+  \ Ex.: Set { 'camisaMangaLonga' }. Com a camisa aqui, o cós da calça é pintado por cima da barra da camisa (veja zDaParte).
+*/
+
+const itensVestidos = new Set();
+/* \ SERVE PARA: Os ids dos itens (de ITENS) que o personagem está vestindo agora. Ex.: Set { 'calcaJeansEdu', 'tenisEdu' }. */
+
+let sexoAtual = 'masculino';
+/* \ SERVE PARA: O corpo-base escolhido na guia Gênero: o id de um item de SEXOS. Muda qual desenho cada parte usa (veja desenhoDoNivel). */
+
+let tomAtual = 'cinza';
+/* \ SERVE PARA: O tom de pele escolhido: 'cinza' (molde), um id de TONS_PELE ('pele1'...) ou uma cor '#rrggbb' (tom livre). */
+
+
+// ---------- A tela (não entra no histórico) ----------
+
+let categoriaAtual = 'corpo';   // a categoria aberta no painel
+let fundoAtual = 'tirinha';     // um dos FUNDOS
+let horarioAtual = 'meiodia';   // o id de um dos HORARIOS (o horário do dia escolhido no Cenário)
+let pintandoNoHorario = false;  // true só enquanto montarPersonagem pinta: aí corDoPixel usa as cores do horário
+let somLigado = true;
+
+const camera = { zoom: 1, focoX: 32, focoY: 32 };
+/*
+  \ SERVE PARA: A câmera do quadro.
+  \   zoom         : 1x a 6x (sempre inteiro, para os pixels não deformarem).
+  \   focoX, focoY : o ponto do plano 64x64 que fica no MEIO do quadro (começa no centro, 32 e 32).
+*/
+
+const arraste = { ativo: false, ultimoX: 0, ultimoY: 0 };
+/* \ SERVE PARA: O arraste da câmera com o mouse: se o botão está apertado e onde o mouse estava no último movimento. */
+
+let atualizadoresDoPainel = [];
+/* \ SERVE PARA: Uma função por pedaço do painel que precisa se atualizar quando o personagem muda (valores, botões ativos...). */
+
+let fileirasDeMiniaturas = [];
+/* \ SERVE PARA: As fileiras de miniaturas visíveis. Cada uma sabe fotografar as suas opções (função renderizarFileira). */
+
+let identificacoesDoPainel = [];
+/*
+  \ SERVE PARA: As miniaturas de IDENTIFICAÇÃO dos títulos dos cartões (o quadradinho ao lado do nome). Cada uma é
+  \ { canvas, partes, preparar, chave } e é fotografada por renderizarIdentificacao.
+*/
+
+const cartoesAbertos = new Set(['altura', 'tom', 'sexo', 'expressoes']);
+/* \ SERVE PARA: Quais cartões estão com as variações à mostra. Começa com a Altura (Corpo), o Tom (Cor) o Gênero e as Expressões. */
+
+const historico = { passado: [], futuro: [] };
+/* \ SERVE PARA: O desfazer e o refazer. Cada item é uma "foto" do personagem em texto (função estadoEmTexto). */
+
+const editor = { painel: null, destaque: null };
+/*
+  \ SERVE PARA: O estado do editor de partes (modo Desenvolvedor). O resto dos campos é criado em criarEditor.
+  \   painel   : a caixa do editor no HTML (ou null se a página não tiver uma).
+  \   destaque : o retângulo azul que marca a parte em edição sobre o desenho (ou null).
+  \ Fica aqui em cima porque o desenho (desenharTudo) também consulta o editor.
+*/
+
+
+// ---------- As folhas de desenho (canvas) ----------
+
+function criarFolha64() {
+/*
+  \ SERVE PARA: Criar uma folha de desenho invisível de 64x64 (só existe na memória, não aparece na página).
+  \ COMO FUNCIONA: cria um <canvas> que nunca é posto no HTML, pega o pincel 2D e desliga a suavização
+  \ (sem suavização, ampliar não borra os pixels).
+  \ DEVOLVE: { folha, pincel }.
+*/
+  const folha = document.createElement('canvas');
+  folha.width = folha.height = 64;
+  const pincel = folha.getContext('2d');
+  pincel.imageSmoothingEnabled = false;
+  return { folha: folha, pincel: pincel };
+}
+
+const canvasTela = document.getElementById('meuCanvas');
+const ctxTela = canvasTela.getContext('2d');
+ctxTela.imageSmoothingEnabled = false;
+/*
+  \ A folha VISÍVEL (o <canvas id="meuCanvas"> do quadro) e o seu pincel ('ctx' = contexto de desenho).
+  \ É nela que a câmera mostra o resultado final, com zoom e arraste.
+*/
+
+const { folha: canvasMontagem, pincel: ctxMontagem } = criarFolha64();
+/*
+  \ A folha de MONTAGEM: o personagem é montado aqui, parte por parte, no tamanho real (64x64).
+  \ Depois a câmera copia esta folha para a tela. As miniaturas e o PNG exportado também saem daqui.
+  \ (A escrita "const { folha: a, pincel: b } = ..." pega os dois campos do objeto e dá nomes novos para eles.)
+*/
+
+const { folha: canvasRealce, pincel: ctxRealce } = criarFolha64();
+const { folha: canvasMascara, pincel: ctxMascara } = criarFolha64();
+/* \ Duas folhas de rascunho para o efeito de realce (a parte que mudou pisca em verde). Veja prepararRealce. */
+
+
+// =============================================================================
+// ETAPA 4: O MOTOR DE DESENHO
+// =============================================================================
+
+// ---------- Itens: as peças de roupa e acessório dentro de PARTES ----------
+
+function idDaPeca(idItem, nomeParte) {
+/* \ SERVE PARA: O nome da peça dentro de PARTES: o id do item + ponto + a parte que ela veste. Ex.: ('tenisEdu', 'peEsq') -> 'tenisEdu.peEsq'. */
+  return idItem + '.' + nomeParte;
+}
+
+function registrarPecasDoItem(idItem) {
+/*
+  \ SERVE PARA: Pôr as peças de UM item de ITENS dentro de PARTES (roda ao abrir a página e quando o editor cria um item novo).
+  \ COMO FUNCIONA: a peça que entra em PARTES é o MESMO objeto que está em ITENS (não é uma cópia). Por isso o que o
+  \ editor pinta numa peça já fica no item, e o código do item sai sempre atualizado (veja codigoDoItem).
+  \ ETAPAS:
+  \   1. Garante que o item tem 'cores' (mesmo vazio) e cada peça tem 'niveis' (mesmo vazio).
+  \   2. Para cada peça, anota três coisas que o script usa (elas NÃO vão para o código do item):
+  \        item  : o id do item (para achar o nome, a guia e as cores);
+  \        veste : a parte do corpo que a peça veste (é ela que dita nível, posição e comprimento);
+  \        cores : as cores do item (a peça pinta 'A4' com a mesma cor A que o item inteiro).
+  \   3. Peça de uma parte que não existe é ignorada (um erro de digitação em itens.js não quebra a página).
+*/
+  const item = ITENS[idItem];
+  item.cores = item.cores || {};
+  Object.keys(item.pecas).forEach(nomeParte => {
+    if (!PARTES[nomeParte]) return;
+    const peca = item.pecas[nomeParte];
+    peca.niveis = peca.niveis || {};
+    Object.defineProperties(peca, {   // 'enumerable: false' = o campo existe, mas não aparece ao copiar ou escrever o objeto
+      item:  { value: idItem, configurable: true },
+      veste: { value: nomeParte, configurable: true },
+      cores: { value: item.cores, configurable: true }
+    });
+    PARTES[idDaPeca(idItem, nomeParte)] = peca;
+  });
+}
+
+const CAMADAS = [
+/*
+  \ SERVE PARA: As camadas de roupa, de dentro para fora. Cada item diz a sua em 'camada' (sem 'camada' = 'principal').
+  \ DUAS REGRAS usam a camada:
+  \   1. Quem se tira: vestir um item só tira os itens da MESMA camada que cobrem o MESMO lugar (mesma parte e mesmas linhas).
+  \      Ex.: o macacão (principal) tira a calça (principal); a camiseta por baixo (interna) fica, embaixo do macacão.
+  \   2. Quem fica por cima: na mesma parte do corpo, a camada de fora é pintada por cima da de dentro.
+  \ Para criar mais uma camada, acrescente aqui na posição certa (a ordem da lista é a ordem de dentro para fora).
+*/
+  { id: 'interna',   nome: 'Por baixo', exemplo: 'camiseta por baixo, meia' },
+  { id: 'principal', nome: 'Principal', exemplo: 'calça, camiseta, macacão, tênis' },
+  { id: 'externa',   nome: 'Por cima',  exemplo: 'casaco, colete, capa' }
+];
+
+function camadaDoItem(idItem) {
+/* \ SERVE PARA: A posição da camada do item na lista CAMADAS (0 = a de dentro). Item sem 'camada' (ou com uma que não existe) fica na 'principal'. */
+  const posicao = CAMADAS.findIndex(camada => camada.id === ITENS[idItem].camada);
+  return posicao >= 0 ? posicao : CAMADAS.findIndex(camada => camada.id === 'principal');
+}
+
+function linhasCobertas(nomePeca) {
+/*
+  \ SERVE PARA: Quais linhas do desenho da parte do corpo (no nível em uso) a peça cobre: uma lista de posições (0 = a de cima).
+  \ COMO FUNCIONA: sem 'faixa', todas. Com faixa: { de: 'cima' | 'baixo', linhas: N }, só as N primeiras (cima) ou as N
+  \ últimas (baixo). Ex.: a calça que sobe 2 linhas no abdômen cobre as 2 de BAIXO dele: abdomen: { cobre: 'A', faixa: { de: 'baixo', linhas: 2 } }.
+  \ As linhas contam no DESENHO (antes de esticar): se o comprimento repete uma linha coberta, a cópia também fica coberta.
+*/
+  const peca = PARTES[nomePeca];
+  const total = figurinhaDoNivel(PARTES[peca.veste], nivelEmUso(nomePeca)).linhas.length;
+  const todas = Array.from({ length: total }, (_, i) => i);
+  if (!peca.faixa) return todas;
+  const quantas = Math.max(0, Math.min(total, peca.faixa.linhas));
+  return peca.faixa.de === 'baixo' ? todas.slice(total - quantas) : todas.slice(0, quantas);
+}
+
+const GENEROS_DE_ITEM = { unissex: 'Unissex', masculino: 'Masculina', feminino: 'Feminina' };
+/* \ SERVE PARA: Os valores de 'genero' de um item e o nome que aparece no cartão. Sem 'genero' = unissex. */
+
+function generoPermite(idItem) {
+/* \ SERVE PARA: Saber se o item serve no corpo-base de agora: unissex serve sempre; masculino e feminino, só no seu. */
+  const genero = ITENS[idItem].genero || 'unissex';
+  return genero === 'unissex' || genero === sexoAtual;
+}
+
+function ehRoupaDeCima(idItem) {
+/*
+  \ SERVE PARA: Saber se o item pode ir "por dentro" de uma roupa de baixo: ele veste o abdômen (desce até a cintura)
+  \ até embaixo e não veste o quadril (não é calça, saia nem macacão). Ex.: camiseta, camisa, blusa.
+*/
+  const pecas = ITENS[idItem].pecas;
+  const barra = pecas.abdomen;
+  return !!barra && !pecas.quadril && !barra.cos && !(barra.faixa && barra.faixa.de === 'cima');   // o top, que cobre só o alto do abdômen, não desce até a calça
+}
+
+function temCosVestido(camada) {
+/* \ SERVE PARA: Saber se há uma roupa de baixo vestida com cós, na camada dada (é aí que a chave "Por dentro" faz sentido). */
+  return [...itensVestidos].some(idItem => camadaDoItem(idItem) === camada && Object.values(ITENS[idItem].pecas).some(peca => peca.cos));
+}
+
+function itensSeCobrem(idItem, outro) {
+/*
+  \ SERVE PARA: Saber se dois itens disputam o mesmo lugar: mesma camada E alguma parte do corpo em comum com linhas em comum.
+  \ Peça sem 'cobre' (formato próprio, como um chapéu) conta como cobrindo a parte inteira.
+  \ O CÓS não conta: é a faixa da cintura da roupa de baixo, que divide o lugar com a barra da camisa (por dentro ou por fora).
+*/
+  if (camadaDoItem(idItem) !== camadaDoItem(outro)) return false;
+  return Object.keys(ITENS[idItem].pecas).some(parte => {
+    if (!ITENS[outro].pecas[parte] || !PARTES[parte]) return false;
+    if (ITENS[idItem].pecas[parte].cos || ITENS[outro].pecas[parte].cos) return false;
+    const minhas = linhasCobertas(idDaPeca(idItem, parte));
+    const dele = linhasCobertas(idDaPeca(outro, parte));
+    return minhas.some(linha => dele.includes(linha));
+  });
+}
+
+function ehPeca(nome) {
+/* \ SERVE PARA: Saber se um nome de PARTES é uma peça de item (true) ou uma parte do corpo (false). */
+  return !!(PARTES[nome] && PARTES[nome].veste);
+}
+
+function parteGuia(nome) {
+/* \ SERVE PARA: A parte do corpo que manda na posição e no nível: para uma peça, a parte que ela veste; para uma parte do corpo, ela mesma. */
+  return ehPeca(nome) ? PARTES[nome].veste : nome;
+}
+
+function nivelEmUso(nome) {
+/* \ SERVE PARA: O nível de forma que a parte (ou a peça) mostra agora. A peça sempre usa o nível da parte que veste. */
+  return formas[parteGuia(nome)] || 0;
+}
+
+function donoDaCor(nome) {
+/* \ SERVE PARA: Onde a cor escolhida fica guardada em coresDasPartes: no ITEM, para as peças (a calça muda inteira); na própria parte, para o corpo. */
+  return ehPeca(nome) ? PARTES[nome].item : nome;
+}
+
+function partesDoCorpo() {
+/* \ SERVE PARA: Os nomes de PARTES que são do corpo (sem as peças dos itens). */
+  return Object.keys(PARTES).filter(nome => !ehPeca(nome));
+}
+
+function pecasDoItem(idItem) {
+/* \ SERVE PARA: Os nomes (em PARTES) das peças de um item. Ex.: 'tenisEdu' -> ['tenisEdu.peEsq', 'tenisEdu.peDir']. */
+  return Object.keys(ITENS[idItem].pecas).map(nomeParte => idDaPeca(idItem, nomeParte)).filter(nome => PARTES[nome]);
+}
+
+function partesNaTela() {
+/*
+  \ SERVE PARA: Tudo o que aparece no personagem agora: as partes do corpo e as peças dos itens vestidos,
+  \ menos as partes que estão SEM (partesOcultas) e as peças que vestem uma delas.
+*/
+  return partesDoCorpo().concat(...[...itensVestidos].map(pecasDoItem)).filter(nome => !partesOcultas.has(parteGuia(nome)));
+}
+
+function partesOpcionais() {
+/* \ SERVE PARA: As partes dos grupos com 'opcional' (as do rosto): são as que podem ficar SEM, e as que um personagem novo não tem. */
+  return GRUPOS.filter(grupo => grupo.opcional).flatMap(grupo => grupo.partes);
+}
+
+function zDaParte(nome) {
+/*
+  \ SERVE PARA: A ordem de empilhamento. A peça sem 'z' próprio fica logo acima da parte que veste:
+  \ o z da parte + 0,05, mais 0,01 por camada (a camada de fora fica por cima da de dentro, na mesma parte).
+  \ O CÓS (a faixa da cintura da calça) fica um pouquinho abaixo ou acima das outras peças da camada: veja o fim da função.
+  \ Limite: entre partes DIFERENTES manda o z do corpo (a roupa do peito fica por cima da roupa do abdômen, como a pele).
+  \ Se uma peça precisar furar essa ordem, ela pode ter 'z' próprio em itens.js.
+*/
+  const parte = PARTES[nome];
+  if (parte.z !== undefined) return parte.z;
+  if (!ehPeca(nome)) return 0;
+  const z = PARTES[parte.veste].z + 0.05 + 0.01 * camadaDoItem(parte.item);
+  if (!parte.cos) return z;
+  // O cós fica logo ABAIXO das outras peças da mesma camada (a camisa por fora cobre a cintura da calça)
+  // ou logo ACIMA delas, quando alguma roupa de cima vestida está por dentro.
+  const camada = camadaDoItem(parte.item);
+  const temCamisaPorDentro = [...itensPorDentro].some(idItem => itensVestidos.has(idItem) && camadaDoItem(idItem) === camada);
+  return z + (temCamisaPorDentro ? 0.004 : -0.004);
+}
+
+
+// ---------- Os desenhos de cada nível ----------
+
+function niveisDoSexo(parte, criar) {
+/*
+  \ SERVE PARA: A caixa onde ficam os desenhos PRÓPRIOS da parte no corpo-base de agora (sexoAtual).
+  \ No masculino é o 'niveis' da parte. Nos outros é 'sexos[<id>].niveis' (criado só se 'criar' for true; senão devolve null).
+*/
+  if (sexoAtual === SEXOS[0].id) return parte.niveis;
+  if (!parte.sexos || !parte.sexos[sexoAtual] || !parte.sexos[sexoAtual].niveis) {
+    if (!criar) return null;
+    parte.sexos = parte.sexos || {};
+    parte.sexos[sexoAtual] = parte.sexos[sexoAtual] || {};
+    parte.sexos[sexoAtual].niveis = {};
+  }
+  return parte.sexos[sexoAtual].niveis;
+}
+
+function nivelDeEmprestimo(parte, nivel) {
+/*
+  \ SERVE PARA: Quando a parte não tem desenho próprio neste corpo-base, de qual nível do MASCULINO ela empresta o desenho
+  \ (a regra 'usa' de 'sexos'). Sem regra, é o mesmo nível. Isso é o rascunho: depois você desenha o próprio.
+*/
+  const regra = sexoAtual !== SEXOS[0].id && parte.sexos && parte.sexos[sexoAtual] && parte.sexos[sexoAtual].usa;
+  return (regra && regra[nivel] !== undefined) ? regra[nivel] : nivel;
+}
+
+function desenhoDoNivel(parte, nivel) {
+/*
+  \ SERVE PARA: O desenho bruto de uma parte num nível, no corpo-base de agora. A ordem de busca:
+  \   1. o desenho próprio deste corpo-base;  2. o nível emprestado do masculino (regra 'usa');
+  \   3. o nível pedido no masculino;  4. o nível '0' do masculino (todo nível que falta "herda" o padrão).
+  \ As peças dos itens têm a busca delas (desenhoDaPeca). Um ESTILO escolhido (ex.: abdômen liso) passa na
+  \ frente, se ele tiver desenho para este nível (veja desenhoDoEstilo).
+  \ A âncora que o desenho do estilo não tiver vem do original.
+*/
+  if (parte.veste) return desenhoDaPeca(parte, nivel);
+  const proprios = niveisDoSexo(parte, false);
+  const emprestado = parte.niveis[nivelDeEmprestimo(parte, nivel)];
+  const original = (proprios && proprios[nivel] !== undefined) ? proprios[nivel] : emprestado !== undefined ? emprestado : parte.niveis['0'];
+  const daFrente = desenhoDoEstilo(parte, nivel);
+  if (daFrente) return Object.assign({}, daFrente, { ancoras: Object.assign({}, original.ancoras, daFrente.ancoras) });
+  return original;
+}
+
+function desenhoDoEstilo(parte, nivel) {
+/*
+  \ SERVE PARA: O desenho do ESTILO escolhido para a parte, neste nível (ou null: aí vale o desenho natural).
+  \ COMO FUNCIONA: um estilo mora em partes.js, dentro da parte: estilos: { liso: { rotulo: 'Liso', niveis: { ... }, sexos: { ... } } }.
+  \ A busca é igual à dos desenhos naturais: o próprio do corpo-base de agora; no feminino sem desenho próprio neste
+  \ nível (que está mostrando o masculino), o estilo masculino do nível emprestado. Não herda o nível 0: um estilo que
+  \ não foi desenhado num nível mostra o desenho natural desse nível (assim nenhum tamanho fica sem desenho).
+*/
+  if (!parte.estilos) return null;
+  const estilo = parte.estilos[estilosEscolhidos[nomeDaParte(parte)]];
+  if (!estilo) return null;
+  const proprios = niveisDoSexo(estilo, false);
+  if (proprios && proprios[nivel] !== undefined) return proprios[nivel];
+  if (sexoAtual !== SEXOS[0].id && !temDesenhoProprio(parte, nivel)) {
+    const doMasculino = (estilo.niveis || {})[nivelDeEmprestimo(parte, nivel)];
+    if (doMasculino !== undefined) return doMasculino;
+  }
+  return null;
+}
+
+function idsDosEstilos(nome) {
+/* \ SERVE PARA: Os estilos que a parte tem, em ordem: sempre 'natural' (os desenhos de 'niveis') e depois os de 'estilos'. Ex.: ['natural', 'liso', 'sarado']. */
+  return ['natural'].concat(Object.keys((PARTES[nome] && PARTES[nome].estilos) || {}));
+}
+
+function rotuloDoEstilo(nome, id) {
+/* \ SERVE PARA: O nome de um estilo na tela: 'Natural' ou o 'rotulo' que o estilo tem em partes.js (sem rótulo, o próprio id). */
+  if (id === 'natural') return 'Natural';
+  const estilo = PARTES[nome].estilos[id];
+  return estilo.rotulo || id;
+}
+
+function nomeDaParte(parte) {
+/* \ SERVE PARA: O nome (a chave em PARTES) de um objeto de parte. Ex.: o objeto do peito -> 'peito'. */
+  return Object.keys(PARTES).find(nome => PARTES[nome] === parte) || null;
+}
+
+function desenhoDaPeca(peca, nivel) {
+/*
+  \ SERVE PARA: Os DETALHES de uma peça num nível (o que ela desenha por cima da silhueta). A ordem de busca:
+  \   1. os detalhes próprios do corpo-base de agora (no masculino, o 'niveis' da peça; no feminino, 'sexos.feminino.niveis');
+  \   2. se o corpo, neste nível, está mostrando um desenho do MASCULINO (o feminino ainda não tem o próprio, ou o nível falta),
+  \      os detalhes masculinos desse mesmo desenho: eles encaixam, porque o corpo por baixo é o mesmo;
+  \   3. senão, nenhum detalhe: um desenho vazio (só 'Z0') do tamanho da parte do corpo naquele nível.
+  \      Ele serve de ponto de partida no editor: a grade já abre do tamanho e no lugar certo.
+  \ Não existe "herdar o nível 0" aqui: um detalhe do nível 0 não encaixaria num corpo de outro formato.
+*/
+  const proprios = niveisDoSexo(peca, false);
+  if (proprios && proprios[nivel] !== undefined) return proprios[nivel];
+  const corpo = PARTES[peca.veste];
+  const nivelDoMasculino = nivelDeEmprestimo(corpo, nivel);
+  const desenhoMostrado = corpo.niveis[nivelDoMasculino] !== undefined ? nivelDoMasculino : 0;   // o corpo também cai no 0 quando o nível falta
+  const corpoMostraOMasculino = sexoAtual === SEXOS[0].id || !temDesenhoProprio(corpo, nivel);
+  if (corpoMostraOMasculino && peca.niveis[desenhoMostrado] !== undefined) return peca.niveis[desenhoMostrado];
+  const molde = desenhoDoNivel(corpo, nivel);
+  return { x: molde.x, y: molde.y, linhas: molde.linhas.map(linha => PIXEL_VAZIO.repeat(celulasDaLinha(linha).length)) };
+}
+
+function temDesenhoProprio(parte, nivel) {
+/* \ SERVE PARA: Saber se o nível tem desenho gravado para o corpo-base de agora (sem contar os emprestados nem o nível 0 herdado). */
+  const proprios = niveisDoSexo(parte, false);
+  return !!proprios && proprios[nivel] !== undefined;
+}
+
+function figurinhaDoNivel(parte, nivel) {
+/*
+  \ SERVE PARA: Pegar o desenho de uma parte num nível: { x, y, linhas, ancoras } (veja desenhoDoNivel para saber de onde vem).
+*/
+  const desenho = desenhoDoNivel(parte, nivel);
+  return { x: desenho.x, y: desenho.y, linhas: desenho.linhas, ancoras: desenho.ancoras || null };
+}
+
+const memoriaDeCelulas = new Map();
+const LETRA_DO_CORPO = 'Z';
+/*
+  \ SERVE PARA: A letra dos pixels que usam a cor do CORPO (a pele, da PALETA): 'Z4' = tom 4 da pele (0-06-013).
+  \ As letras A a D são as áreas de cor escolhidas pelo usuário. Todo pixel leva letra, até o vazio: 'Z0'.
+  \ Um número sozinho (ex.: '4', o formato de antes) continua valendo como pele (e '0' como vazio).
+*/
+
+const PIXEL_VAZIO = LETRA_DO_CORPO + '0';
+/* \ SERVE PARA: O pixel vazio (transparente) que o código cria sozinho (linhas novas, peças novas, molde): 'Z0'. */
+
+function pixelVazio(pixel) {
+/* \ SERVE PARA: Saber se um pixel é vazio (tom 0), com qualquer letra ou sem letra: 'Z0', 'A0' e '0' são vazios. */
+  return pixel.slice(-1) === '0';
+}
+
+function celulasDaLinha(linha) {
+/*
+  \ SERVE PARA: Quebrar uma linha de desenho em pixels. Cada pixel é um tom (0 a 7) com uma LETRA na frente:
+  \ 'Z0' vazio, 'Z4' tom 4 da pele, 'A4' tom 4 da área de cor A. Ex.: 'Z0Z1A5A5Z7' = ['Z0', 'Z1', 'A5', 'A5', 'Z7'].
+  \ A resposta fica guardada (memoriaDeCelulas): as mesmas linhas são lidas a cada quadro.
+*/
+  let celulas = memoriaDeCelulas.get(linha);
+  if (!celulas) { celulas = linha.match(/[A-Z]?[0-7]/g) || []; memoriaDeCelulas.set(linha, celulas); }
+  return celulas;
+}
+
+function larguraDoDesenho(linhas) {
+/* \ SERVE PARA: A largura de um desenho = o número de pixels da linha mais comprida (um pixel como 'A4' conta um só). */
+  return Math.max.apply(null, linhas.map(linha => celulasDaLinha(linha).length));
+}
+
+function idAncora(nomeParte, referencia) {
+/*
+  \ SERVE PARA: Descobrir o número (1 a 9) de uma âncora.
+  \ COMO FUNCIONA: se 'referencia' já é um número, devolve ele; se é um nome ('boca'), procura em 'pontos' da parte.
+  \ DEVOLVE: o número, ou null se não existir.
+*/
+  if (typeof referencia === 'number') return referencia;
+  const pontos = (PARTES[nomeParte] && PARTES[nomeParte].pontos) || {};
+  for (const numero in pontos) if (pontos[numero] === referencia) return Number(numero);
+  return null;
+}
+
+function ancoraDaParte(nome, numero, nivel) {
+/*
+  \ SERVE PARA: Onde está a âncora 'numero' da parte, no nível dado: [x, y] no plano 64x64 (ainda sem deslocamentos).
+  \ ETAPAS:
+  \   1. Procura a âncora no desenho do nível.
+  \   2. Se não achar, usa a do nível 0.
+  \   3. Se nenhum dos dois tiver, devolve null.
+*/
+  const parte = PARTES[nome];
+  if (!parte || !numero) return null;
+  const desenho = figurinhaDoNivel(parte, nivel);
+  if (desenho.ancoras && desenho.ancoras[numero]) return desenho.ancoras[numero];
+  const desenho0 = figurinhaDoNivel(parte, 0);
+  return (desenho0.ancoras && desenho0.ancoras[numero]) || null;
+}
+
+function esticoDaParte(nome) {
+/*
+  \ SERVE PARA: Quantas linhas a parte ganha (+) ou perde (-) agora.
+  \ COMO FUNCIONA: lê o comprimento dela; parte sem 'elasticas' nunca estica (0). O valor fica entre -4 e +4 por segurança.
+*/
+  const parte = PARTES[nome];
+  if (!parte || !parte.elasticas) return 0;
+  return Math.max(-4, Math.min(4, comprimentos[nome] || 0));
+}
+
+function linhasExtrasDaParte(nome) {
+/*
+  \ SERVE PARA: Dizer quais linhas da parte repetem ou somem agora: { y: extra }.
+  \   extra +1 = a linha aparece 1 vez a mais; +2 = 2 vezes a mais; -1 = a linha some.
+  \ COMO FUNCIONA:
+  \   1. Vê quantas linhas mudar (esticoDaParte) e escolhe a lista: 'mais' para esticar, 'menos' para encolher
+  \      (ou 'linhas' quando a lista específica não existe).
+  \   2. Joga fora as linhas que não existem no desenho do nível atual (assim nunca abre um buraco).
+  \   3. Percorre a lista em círculo até completar a quantidade: ao esticar, a mesma linha pode ser escolhida de novo;
+  \      ao encolher, cada linha só pode sumir uma vez (se acabarem as linhas, encolhe menos do que o pedido).
+*/
+  const extras = {};
+  const quantas = esticoDaParte(nome);
+  if (!quantas) return extras;
+  const parte = PARTES[nome];
+  const elasticas = parte.elasticas;
+  const desenho = figurinhaDoNivel(parte, formas[nome] || 0);
+  const primeiraLinha = desenho.y, ultimaLinha = desenho.y + desenho.linhas.length - 1;
+  const listaBruta = quantas > 0 ? (elasticas.mais || elasticas.linhas) : (elasticas.menos || elasticas.linhas);
+  const lista = (listaBruta || []).filter(y => y >= primeiraLinha && y <= ultimaLinha);
+  if (!lista.length) return extras;
+
+  let feitas = 0;
+  for (let i = 0; feitas < Math.abs(quantas) && i < lista.length * 4; i++) {
+    const y = lista[i % lista.length];
+    if (quantas > 0) { extras[y] = (extras[y] || 0) + 1; feitas++; }
+    else if (!extras[y]) { extras[y] = -1; feitas++; }
+  }
+  return extras;
+}
+
+function mapaDaParte(nome, profundidade) {
+/*
+  \ SERVE PARA: Descobrir onde a parte aparece DE FATO no desenho. É o coração das ligações entre partes.
+  \ DEVOLVE: { dx, extras, mapY(y) }
+  \   dx      : quanto a parte anda para os lados.
+  \   extras  : as linhas que repetem ou somem (linhasExtrasDaParte).
+  \   mapY(y) : em que linha da tela a linha 'y' do desenho começa a ser pintada.
+  \ COMO FUNCIONA:
+  \   A parte cresce "para cima": a linha de baixo fica no lugar e o que está acima sobe (ou desce) conforme as linhas
+  \   extras. Por isso S(y) soma as extras da linha y para baixo, e mapY(y) = y + base - S(y).
+  \   A 'base' vem do PAI (regra 'prende'): a âncora 'meu' desta parte vai para onde a âncora 'ponto' do pai aparece
+  \   (o pai já com o seu próprio mapa). Sem pai (ou com âncora faltando) a parte não anda (dx = 0, base = 0).
+  \   'profundidade' conta quantos pais já foram visitados: para em 8, por segurança contra ligações em círculo.
+  \   Uma PEÇA de item usa o mapa da parte que veste: anda, estica e encolhe exatamente como ela.
+*/
+  const parte = PARTES[nome];
+  if (parte && parte.veste) return mapaDaParte(parte.veste, profundidade);
+  const extras = linhasExtrasDaParte(nome);
+  const somaDaquiParaBaixo = y => {
+    let total = 0;
+    for (const linha in extras) if (Number(linha) >= y) total += extras[linha];
+    return total;
+  };
+  const nivelDoPai = profundidade || 0;
+  let dx = 0, base = 0;
+
+  if (parte && parte.prende && nivelDoPai <= 8) {
+    const regra = parte.prende;
+    const ancoraPai = ancoraDaParte(regra.em, idAncora(regra.em, regra.ponto), formas[regra.em] || 0);
+    const minhaAncora = ancoraDaParte(nome, idAncora(nome, regra.meu), formas[nome] || 0);
+    if (ancoraPai && minhaAncora) {
+      const mapaPai = mapaDaParte(regra.em, nivelDoPai + 1);
+      dx = ancoraPai[0] + mapaPai.dx - minhaAncora[0];
+      base = mapaPai.mapY(ancoraPai[1]) - minhaAncora[1] + somaDaquiParaBaixo(minhaAncora[1]);
+    }
+  }
+  return { dx: dx, extras: extras, mapY: y => y + base - somaDaquiParaBaixo(y) };
+}
+
+function deslocamentoDaParte(nome) {
+/* \ SERVE PARA: Quanto a parte anda [dx, dy], medido no topo do desenho do nível atual (o editor mostra isso). */
+  const parte = PARTES[nome];
+  if (!parte) return [0, 0];
+  const mapa = mapaDaParte(nome);
+  const desenho = figurinhaDoNivel(parte, nivelEmUso(nome));
+  return [mapa.dx, mapa.mapY(desenho.y) - desenho.y];
+}
+
+function retanguloDaParte(nome, x, y, largura, altura) {
+/*
+  \ SERVE PARA: Onde um retângulo do desenho da parte aparece de fato: [x, y, largura, altura],
+  \ já com o deslocamento e as linhas esticadas (o topo e a base passam pelo mapa da parte).
+*/
+  const mapa = mapaDaParte(nome);
+  const topo = mapa.mapY(y);
+  return [x + mapa.dx, topo, largura, Math.max(0, mapa.mapY(y + altura) - topo)];
+}
+
+function caixaDasPartes(nomes) {
+/*
+  \ SERVE PARA: O menor retângulo que contém as partes agora: [x1, y1, x2, y2]. Sem lista = tudo o que está na tela.
+  \ As miniaturas usam isso para recortar só a região que interessa.
+*/
+  let x1 = 64, y1 = 64, x2 = 0, y2 = 0;
+  (nomes || partesNaTela()).forEach(nome => {
+    const desenho = figurinhaDoNivel(PARTES[nome], nivelEmUso(nome));
+    const r = retanguloDaParte(nome, desenho.x, desenho.y, larguraDoDesenho(desenho.linhas), desenho.linhas.length);
+    x1 = Math.min(x1, r[0]); y1 = Math.min(y1, r[1]);
+    x2 = Math.max(x2, r[0] + r[2]); y2 = Math.max(y2, r[1] + r[3]);
+  });
+  return [x1, y1, x2, y2];
+}
+
+function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
+/*
+  \ SERVE PARA: Pintar UM desenho ({ x, y, linhas }) na folha de montagem, no lugar que o mapa manda.
+  \ RECEBE:
+  \   nome            : de quem são as cores (a parte, ou a peça: aí as cores são as do item).
+  \   desenho, mapa   : o desenho do nível e o mapa da parte (onde ela fica e quais linhas repetem/somem).
+  \   letraDaSilhueta : (só para as peças com 'cobre') a letra que entra na frente de cada pixel: o '4' do corpo vira 'A4'.
+  \                     Vazio ('') = pinta o desenho como ele é.
+  \ ETAPAS:
+  \   1. Para cada linha do desenho, calcula quantas cópias pintar (0 = some, 1 = normal, 2 = repetida...).
+  \   2. Troca a letra dos pixels, se for uma silhueta (o tom continua o mesmo: a sombra do corpo vira a sombra da roupa).
+  \   3. Pinta cada cópia na linha de destino. Pixels vizinhos iguais (mesma letra e mesmo tom) viram UM retângulo só
+  \      (menos chamadas de pintura = mais rápido). O tom 0 é pulado (transparente). A cor de cada pixel vem de corDoPixel.
+*/
+  desenho.linhas.forEach((linha, i) => {
+    const y = desenho.y + i;
+    const copias = 1 + (mapa.extras[y] || 0);
+    const destino = mapa.mapY(y);
+    const celulas = letraDaSilhueta
+      ? celulasDaLinha(linha).map(pixel => (pixelVazio(pixel) ? pixel : letraDaSilhueta + pixel.slice(-1)))
+      : celulasDaLinha(linha);
+    for (let copia = 0; copia < copias; copia++) {
+      let inicio = 0;
+      while (inicio < celulas.length) {
+        const pixel = celulas[inicio];
+        let fim = inicio;
+        while (fim + 1 < celulas.length && celulas[fim + 1] === pixel) fim++;
+        if (!pixelVazio(pixel)) {
+          ctxMontagem.fillStyle = corDoPixel(nome, pixel);
+          ctxMontagem.fillRect(desenho.x + mapa.dx + inicio, destino + copia, fim - inicio + 1, 1);
+        }
+        inicio = fim + 1;
+      }
+    }
+  });
+}
+
+function desenharParte(nome) {
+/*
+  \ SERVE PARA: Pintar UMA parte (ou UMA peça de item) na folha de montagem.
+  \ ETAPAS:
+  \   1. Pega o nível em uso e o mapa (a peça usa os da parte que veste).
+  \   2. Peça com 'cobre': primeiro pinta a SILHUETA, que é o desenho da parte do corpo com a letra da área na frente.
+  \      Com 'faixa', só as linhas cobertas (linhasCobertas); as outras viram 0 e a pele aparece.
+  \   3. Pinta o desenho do nível: numa parte do corpo é o próprio desenho; numa peça são os detalhes por cima da silhueta.
+*/
+  const parte = PARTES[nome];
+  const nivel = nivelEmUso(nome);
+  const mapa = mapaDaParte(nome);
+  if (parte.cobre) {
+    const corpo = figurinhaDoNivel(PARTES[parte.veste], nivel);
+    const cobertas = linhasCobertas(nome);
+    const silhueta = cobertas.length === corpo.linhas.length ? corpo
+      : { x: corpo.x, y: corpo.y, linhas: corpo.linhas.map((linha, i) => (cobertas.includes(i) ? linha : PIXEL_VAZIO.repeat(celulasDaLinha(linha).length))) };
+    pintarDesenho(nome, silhueta, mapa, parte.cobre);
+  }
+  pintarDesenho(nome, figurinhaDoNivel(parte, nivel), mapa, '');
+}
+
+function desenharPartes(nomes) {
+/* \ SERVE PARA: Pintar as partes (sem lista: tudo o que está na tela, com as peças vestidas) em ordem de z: as de z maior ficam por cima. */
+  (nomes || partesNaTela())
+    .filter(nome => PARTES[nome])
+    .sort((a, b) => zDaParte(a) - zDaParte(b))
+    .forEach(desenharParte);
+}
+
+function desenharAncoras(nome) {
+/* \ SERVE PARA: (modo Desenvolvedor) Pintar um pixel colorido em cada âncora da parte, onde ela aparece de fato. */
+  const mapa = mapaDaParte(nome);
+  for (let numero = 1; numero <= 9; numero++) {
+    const ancora = ancoraDaParte(nome, numero, nivelEmUso(nome));
+    if (!ancora) continue;
+    ctxMontagem.fillStyle = CORES_ANCORA[numero - 1];
+    ctxMontagem.fillRect(ancora[0] + mapa.dx, mapa.mapY(ancora[1]), 1, 1);
+  }
+}
+
+function montarPersonagem() {
+/*
+  \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelo quadro, pelas miniaturas e pelo PNG).
+  \ O personagem sai com as cores do horário do dia escolhido no Cenário (veja paletaNoHorario).
+*/
+  ctxMontagem.clearRect(0, 0, 64, 64);
+  pintandoNoHorario = true;    // só a montagem usa as cores do horário do dia (a grade do editor mostra as cores desenhadas)
+  desenharPartes();
+  pintandoNoHorario = false;
+}
+
+function editorAberto() {
+/* \ SERVE PARA: Saber se o painel do editor (modo Desenvolvedor) está à mostra. */
+  return !!(editor.painel && !editor.painel.hidden);
+}
+
+function desenharTudo() {
+/*
+  \ SERVE PARA: Redesenhar o quadro inteiro, sempre do zero, a partir das matrizes.
+  \ ETAPAS (a ordem de montagem):
+  \   1. Prepara o realce (ele usa a folha de montagem como rascunho, por isso vem antes).
+  \   2. Monta o personagem na folha 64x64.
+  \   3. Modo Desenvolvedor: pinta o retângulo azul da parte em edição e as âncoras dela.
+  \   4. A câmera: leva o ponto (0,0) ao centro, aplica o zoom e recua até o foco.
+  \      Conta da câmera: posição na tela = (ponto - foco) x zoom + 32.
+  \   5. Pinta o fundo (parede e chão da tirinha, ou verde, nas cores do horário do dia), a sombra no chão (só na tirinha),
+  \      carimba o personagem e, se houver, o realce por cima.
+  \   6. Se o balão de fala está aberto, reposiciona o risquinho (o personagem ou a câmera podem ter mudado).
+*/
+  ctxTela.clearRect(0, 0, canvasTela.width, canvasTela.height);
+
+  const forcaRealce = prepararRealce();
+  montarPersonagem();
+  const pes = medirOsPes();   // para a sombra no chão (medida antes das marcas do editor)
+
+  if (editor.destaque) {
+    const d = editor.destaque;
+    const r = retanguloDaParte(d.nome, d.x, d.y, d.largura, d.altura);
+    ctxMontagem.fillStyle = 'rgba(47, 111, 219, 0.30)';   // azul (a cor --azul do CSS) meio transparente
+    ctxMontagem.fillRect(r[0], r[1], r[2], r[3]);
+  }
+  if (editorAberto() && editor.verAncoras) desenharAncoras(editor.seletorParte.value);
+
+  ctxTela.save();                                          // guarda o pincel "limpo" (sem zoom)
+  ctxTela.translate(32, 32);
+  ctxTela.scale(camera.zoom, camera.zoom);
+  ctxTela.translate(-Math.round(camera.focoX), -Math.round(camera.focoY));
+
+  const coresDoFundo = horarioEscolhido().fundos;           // as cores do fundo mudam com o horário do dia
+  if (fundoAtual === 'tirinha') {
+    ctxTela.fillStyle = coresDoFundo.parede;
+    ctxTela.fillRect(-200, -200, 464, 464);
+    ctxTela.fillStyle = coresDoFundo.chao;
+    ctxTela.fillRect(-200, CHAO_Y, 464, 300);
+    pintarSombraNoChao(ctxTela, pes);                         // a sombrinha embaixo dos pés (veja pintarSombraNoChao)
+  } else if (fundoAtual === 'verde') {
+    ctxTela.fillStyle = coresDoFundo.verde;
+    ctxTela.fillRect(-200, -200, 464, 464);
+  }                                                        // 'transparente': não pinta fundo (o CSS mostra o xadrez)
+
+  carimbarPersonagem(ctxTela, { x: 0, y: 0, lado: 64 }, 64);
+  if (forcaRealce > 0) {
+    ctxTela.globalAlpha = forcaRealce;
+    ctxTela.drawImage(canvasRealce, 0, 0);
+    ctxTela.globalAlpha = 1;
+  }
+  ctxTela.restore();                                       // volta ao pincel sem zoom
+
+  if (!$('balao').hidden) posicionarBalao();
+}
+
+
+// =============================================================================
+// ETAPA 5: AS REGRAS DE FORMA, COMPRIMENTO E ALTURA GERAL
+// =============================================================================
+
+function niveisDaParte(nome) {
+/*
+  \ SERVE PARA: A lista dos níveis que a parte TEM desenhados, em ordem. Ex.: testa -> [-2, -1, 0, 1, 2].
+  \ COMO FUNCIONA: lê as chaves de 'niveis' e os níveis próprios do corpo-base de agora (respeitando 'min' e 'max', se a parte tiver) e garante o 0.
+  \ Se você desenhar um nível '3', ele aparece sozinho no menu (a fileira de miniaturas passa a deslizar).
+  \ Uma peça de item tem os níveis da parte que veste.
+*/
+  const parte = PARTES[nome];
+  if (!parte) return [0];
+  if (parte.veste) return niveisDaParte(parte.veste);   // a peça tem os mesmos níveis da parte que veste
+  const proprios = niveisDoSexo(parte, false) || {};
+  const lista = [...new Set(Object.keys(parte.niveis).concat(Object.keys(proprios)))].map(Number).filter(n => !isNaN(n)
+    && (parte.min === undefined || n >= parte.min) && (parte.max === undefined || n <= parte.max));
+  if (!lista.includes(0)) lista.push(0);
+  return lista.sort((a, b) => a - b);
+}
+
+function niveisDoGrupo(nomes) {
+/* \ SERVE PARA: Os níveis de um grupo = todos os níveis que ALGUMA das partes tem, sem repetir. */
+  const todos = new Set();
+  nomes.forEach(nome => niveisDaParte(nome).forEach(nivel => todos.add(nivel)));
+  return [...todos].sort((a, b) => a - b);
+}
+
+function limitarNivel(nivel, nome) {
+/* \ SERVE PARA: Manter o nível dentro dos que a parte tem (do menor ao maior desenhado). */
+  const lista = niveisDaParte(nome);
+  return Math.max(lista[0], Math.min(lista[lista.length - 1], nivel));
+}
+
+function temFormas(nome) {
+/* \ SERVE PARA: Saber se a parte já tem mais de um desenho (senão não há o que escolher no 'Formato'). */
+  return niveisDaParte(nome).length > 1;
+}
+
+function temComprimentoProprio(nome) {
+/* \ SERVE PARA: Saber se a parte ganha seletor 'Comprimento': tem linhas elásticas e não copia o comprimento de outra. Peça de item nunca: ela usa o da parte que veste. */
+  const parte = PARTES[nome];
+  return !!(parte && parte.elasticas && !parte.comprimentoDe && !parte.veste);
+}
+
+function seguidoresDe(nome) {
+/* \ SERVE PARA: As partes que copiam o comprimento desta (as que têm comprimentoDe: nome). Ex.: peito -> os dois ombros. */
+  return Object.keys(PARTES).filter(outro => PARTES[outro].comprimentoDe === nome);
+}
+
+function comSeguidores(nomes) {
+/* \ SERVE PARA: A lista de partes mais as que acompanham o comprimento delas (para o realce e as miniaturas). */
+  return nomes.concat(...nomes.map(seguidoresDe));
+}
+
+function sincronizarSeguidores() {
+/* \ SERVE PARA: Copiar o comprimento para as partes com 'comprimentoDe' (os ombros recebem o do peito). */
+  Object.keys(PARTES).forEach(nome => {
+    const lider = PARTES[nome].comprimentoDe;
+    if (lider) comprimentos[nome] = comprimentos[lider] || 0;
+  });
+}
+
+function partesDaAlturaGeral() {
+/*
+  \ SERVE PARA: Quais partes a ALTURA GERAL controla.
+  \ REGRA: toda parte com comprimento próprio, menos as marcadas com 'foraDaAlturaGeral' (a cabeça).
+  \ Assim a altura geral mexe só no corpo (peito, braços, abdômen, pernas), e uma parte nova com 'elasticas'
+  \ entra sozinha, sem precisar mudar esta função.
+*/
+  return Object.keys(PARTES).filter(nome => temComprimentoProprio(nome) && !PARTES[nome].foraDaAlturaGeral);
+}
+
+function aplicarAlturaGeral(nivel) {
+/* \ SERVE PARA: Pôr o mesmo comprimento em todas as partes da altura geral (e copiar para os seguidores). */
+  partesDaAlturaGeral().forEach(nome => { comprimentos[nome] = nivel; });
+  sincronizarSeguidores();
+}
+
+function alturaGeralAtual() {
+/*
+  \ SERVE PARA: Descobrir o nível da altura geral olhando as partes do corpo.
+  \ COMO FUNCIONA: se todas têm o mesmo comprimento (e ele está entre -2 e +2), esse é o nível.
+  \ Se alguma foi mexida sozinha e ficou diferente, devolve null (a tela mostra '--').
+*/
+  const valores = partesDaAlturaGeral().map(nome => comprimentos[nome] || 0);
+  if (!valores.length) return 0;
+  const primeiro = valores[0];
+  return (valores.every(v => v === primeiro) && NIVEIS.includes(primeiro)) ? primeiro : null;
+}
+
+
+// =============================================================================
+// ETAPA 6: AS MUDANÇAS NO PERSONAGEM, O HISTÓRICO E A MEMÓRIA DO NAVEGADOR
+// =============================================================================
+/*
+  \ REGRA DE OURO: toda mudança que o usuário faz passa pela função 'mudar'. Assim, com uma única porta de entrada,
+  \ nenhuma mudança esquece de entrar no histórico, redesenhar, atualizar o painel ou fazer o personagem reagir.
+*/
+
+function mudar(tipo, sentido, fazerMudanca) {
+/*
+  \ SERVE PARA: A porta de entrada de toda mudança no personagem.
+  \ ETAPAS:
+  \   1. Guarda a foto de ANTES no histórico (para o Ctrl+Z).
+  \   2. Faz a mudança (a função recebida em 'fazerMudanca').
+  \   3. Atualiza o painel, redesenha o quadro e o editor (se estiver aberto).
+  \   4. O personagem reage: pulinho, bip e, às vezes, uma fala. 'tipo' e 'sentido' (+ cresceu, - diminuiu) escolhem a fala.
+*/
+  registrarHistorico();
+  fazerMudanca();
+  atualizarTela();
+  desenharTudo();
+  sincronizarEditor();
+  reagir(tipo, sentido);
+}
+
+function definirForma(nomes, nivel) {
+/*
+  \ SERVE PARA: Escolher o nível de FORMA de uma ou mais partes (o grupo inteiro ou um lado só).
+  \ ETAPAS:
+  \   1. Se todas já estão nesse nível (e aparecendo), não faz nada (não enche o histórico à toa).
+  \   2. Muda (cada parte fica dentro dos níveis que tem desenhados). Uma parte que estava SEM volta a aparecer.
+  \   3. Faz as partes piscarem no desenho.
+*/
+  if (nomes.every(nome => formas[nome] === limitarNivel(nivel, nome) && !partesOcultas.has(nome))) return;
+  const antes = formas[nomes[0]];
+  mudar('forma', nivel - antes, () => nomes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); partesOcultas.delete(nome); }));
+  realcar(nomes);
+}
+
+function definirSem(nomes) {
+/*
+  \ SERVE PARA: A opção 'Sem' das fileiras de formato (grupos com 'opcional'): o personagem fica sem essas partes.
+  \ A forma e a cor de cada parte ficam guardadas para quando ela voltar. Não pisca: não há mais nada para mostrar ali.
+*/
+  if (nomes.every(nome => partesOcultas.has(nome))) return;
+  mudar('sem', -1, () => nomes.forEach(nome => partesOcultas.add(nome)));
+}
+
+function textoDoNivel(nome, nivel) {
+/*
+  \ SERVE PARA: O texto que a tela mostra para um nível de uma parte.
+  \   - parte de NÍVEL (tamanho): o nível com sinal: -2, -1, 0, +1, +2;
+  \   - parte de SEQUÊNCIA (grupo com 'sequencia', ex.: olhos): a posição do modelo, contando de 1: 1, 2, 3...
+  \ COMO FUNCIONA: na sequência, procura o nível na lista dos níveis desenhados do grupo inteiro (os dois lados contam
+  \ igual), para o 'Olho 2' ser o mesmo modelo nos dois olhos.
+*/
+  const grupo = grupoDaParte(nome);
+  if (grupo && grupo.sequencia) return String(niveisDoGrupo(grupo.partes).indexOf(nivel) + 1);
+  return comSinal(nivel);
+}
+
+function grupoDaParte(nome) {
+/* \ SERVE PARA: O grupo (de GRUPOS) a que a parte pertence, ou undefined (mãos, faixaOlhos e peças de item não têm grupo). */
+  return GRUPOS.find(grupo => grupo.partes.includes(nome));
+}
+
+function valorDaFileira(nomes) {
+/* \ SERVE PARA: O que uma fileira de formato mostra como escolhido: 'sem' se as partes estão todas SEM; senão o nível da primeira. */
+  return nomes.every(nome => partesOcultas.has(nome)) ? 'sem' : formas[nomes[0]];
+}
+
+function definirEstilo(nomes, id) {
+/*
+  \ SERVE PARA: Escolher o ESTILO de uma ou mais partes (a fileira 'Estilo' do cartão), com histórico. 'natural' = os desenhos de sempre.
+  \ O tamanho (nível) não muda: só o desenho troca pelo do estilo, nos níveis em que ele foi desenhado.
+*/
+  if (nomes.every(nome => (estilosEscolhidos[nome] || 'natural') === id)) return;
+  mudar('estilo', 0, () => nomes.forEach(nome => { if (id === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = id; }));
+  realcar(nomes);
+}
+
+function definirComprimento(nomes, nivel) {
+/*
+  \ SERVE PARA: Escolher o COMPRIMENTO de uma ou mais partes (o seletor 'Comprimento' de qualquer cartão).
+  \ ETAPAS: igual a definirForma; no fim, os seguidores (ombros) copiam o novo comprimento e piscam junto.
+  \ Mexer numa parte do corpo sozinha pode deixar a altura geral em '--' (as partes deixam de combinar).
+*/
+  if (nomes.every(nome => (comprimentos[nome] || 0) === nivel)) return;
+  const antes = comprimentos[nomes[0]] || 0;
+  mudar('comprimento', nivel - antes, () => {
+    nomes.forEach(nome => { comprimentos[nome] = nivel; });
+    sincronizarSeguidores();
+  });
+  realcar(comSeguidores(nomes));
+}
+
+function definirSexo(id) {
+/*
+  \ SERVE PARA: Escolher o corpo-base (cartão da guia Gênero).
+  \ ETAPAS: muda o corpo-base, mantém cada forma dentro dos níveis que a parte tem nele e faz o corpo todo piscar.
+  \ As alturas, a cor e as formas escolhidas ficam como estavam. As roupas que não servem no gênero novo saem
+  \ (ex.: a saia, ao passar para o masculino); dá para desfazer.
+*/
+  if (id === sexoAtual) return;
+  mudar('sexo', 0, () => {
+    sexoAtual = id;
+    Object.keys(formas).forEach(nome => { formas[nome] = limitarNivel(formas[nome], nome); });
+    [...itensVestidos].forEach(idItem => { if (!generoPermite(idItem)) itensVestidos.delete(idItem); });
+  });
+  realcar(null);
+}
+
+const ultimoArraste = {};
+/* \ SERVE PARA: A hora (em ms) da última mudança de cada controle de arrastar (cor livre, tom livre, opacidades). Veja mudarArrastando. */
+
+function mudarArrastando(controle, tipo, aplicar, arrastando) {
+/*
+  \ SERVE PARA: Mudar algo que o usuário arrasta (seletor de cor, deslizante), sem encher o histórico.
+  \ COMO FUNCIONA: arrastando, o valor muda dezenas de vezes por segundo. Mudanças com menos de 0,4 s de intervalo
+  \ NÃO entram no histórico (senão o Ctrl+Z teria que voltar passo por passo): só aplicam e redesenham.
+  \ A primeira de cada arrastada entra (com mudar). 'controle' separa os controles (cada um tem o seu relógio).
+  \ É usada pela cor livre das áreas, pelo tom livre da pele, pela opacidade das áreas e pela do personagem inteiro.
+*/
+  if (arrastando && Date.now() - (ultimoArraste[controle] || 0) < 400) { aplicar(); atualizarTela(); desenharTudo(); }
+  else mudar(tipo, 0, aplicar);
+  ultimoArraste[controle] = Date.now();
+}
+
+function guardarCor(nome, letra, cor) {
+/*
+  \ SERVE PARA: Gravar a cor de uma área. Escolher a cor padrão do código apaga a escolha (só guarda o que é diferente do código).
+  \ A cor fica no 'dono' (donoDaCor): na parte do corpo, ou no item inteiro quando 'nome' é uma peça.
+*/
+  const dono = donoDaCor(nome);
+  if (cor && cor.toLowerCase() !== PARTES[nome].cores[letra].padrao.toLowerCase()) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = cor;
+  else esquecerCor(dono, letra);
+}
+
+function esquecerCor(dono, letra) {
+/* \ SERVE PARA: Apagar a cor escolhida pelo usuário numa área (volta a valer o 'padrao' do código). Dono sem nenhuma cor escolhida sai da lista. */
+  if (!coresDasPartes[dono]) return;
+  delete coresDasPartes[dono][letra];
+  if (!Object.keys(coresDasPartes[dono]).length) delete coresDasPartes[dono];
+}
+
+function definirCor(nomes, letra, cor, veioDoSeletorLivre) {
+/*
+  \ SERVE PARA: Escolher a cor de uma área (letra) em uma ou mais partes (o grupo unido ou um lado só). cor = null volta ao padrão do código.
+  \ Arrastando o seletor livre, quem cuida do histórico é mudarArrastando.
+*/
+  const igual = nome => (cor || PARTES[nome].cores[letra].padrao).toLowerCase() === corDaArea(nome, letra).toLowerCase();
+  if (nomes.every(igual)) return;
+  mudarArrastando('cor', 'cor', () => nomes.forEach(nome => guardarCor(nome, letra, cor)), veioDoSeletorLivre);
+  if (editorAberto()) renderizarGrade();
+}
+
+function definirOpacidade(nomes, letra, opacidade, arrastando) {
+/*
+  \ SERVE PARA: Escolher a opacidade de uma área (letra): 1 = opaca, 0,5 = metade transparente, 0 = invisível.
+  \ Vale para o dono da cor (o item inteiro, ou a parte), como a cor. A opacidade igual à do código apaga a escolha.
+*/
+  const alvo = Math.max(0, Math.min(1, Math.round(opacidade * 100) / 100));
+  if (nomes.every(nome => alfaDaArea(nome, letra) === alvo)) return;
+  mudarArrastando('opacidade', 'cor', () => nomes.forEach(nome => {
+    const dono = donoDaCor(nome), doCodigo = PARTES[nome].cores[letra].alfa !== undefined ? PARTES[nome].cores[letra].alfa : 1;
+    if (alvo === doCodigo) { if (opacidadesEscolhidas[dono]) { delete opacidadesEscolhidas[dono][letra]; if (!Object.keys(opacidadesEscolhidas[dono]).length) delete opacidadesEscolhidas[dono]; } }
+    else (opacidadesEscolhidas[dono] = opacidadesEscolhidas[dono] || {})[letra] = alvo;
+  }), arrastando);
+  if (editorAberto()) renderizarGrade();
+}
+
+function definirOpacidadeDoPersonagem(opacidade, arrastando) {
+/* \ SERVE PARA: A opacidade do personagem INTEIRO (de 0,1 a 1; 1 = normal). É aplicada uma vez só, sobre o personagem já montado. */
+  const alvo = Math.max(0.1, Math.min(1, Math.round(opacidade * 100) / 100));
+  if (alvo === opacidadeDoPersonagem) return;
+  mudarArrastando('personagem', 'opacidade', () => { opacidadeDoPersonagem = alvo; }, arrastando);
+}
+
+function definirExpressao(expressao) {
+/* \ SERVE PARA: Aplicar uma receita de EXPRESSOES: cada grupo citado vai para o nível dela (os dois lados) e aparece (sai do 'Sem'), e as partes piscam. */
+  const partes = [];
+  mudar('expressao', 0, () => {
+    Object.keys(expressao.formas).forEach(idGrupo => {
+      const grupo = GRUPOS.find(g => g.id === idGrupo);
+      grupo.partes.forEach(nome => { formas[nome] = limitarNivel(expressao.formas[idGrupo], nome); partesOcultas.delete(nome); partes.push(nome); });
+    });
+  });
+  realcar(partes);
+}
+
+function aplicarItem(idItem, vestir) {
+/*
+  \ SERVE PARA: Vestir ou tirar um item no estado (sem histórico e sem redesenhar: quem chama cuida disso).
+  \ REGRA: vestir um item tira antes o outro modelo do MESMO TIPO (ex.: outra calça) e os itens da MESMA camada que cobrem
+  \ o mesmo lugar (itensSeCobrem). Uma calça nova
+  \ tira a calça velha; o tênis (pés) continua; a camiseta por baixo (camada interna) continua debaixo do macacão.
+  \ Quem chama: definirItem (o clique) e as miniaturas (para a foto).
+*/
+  if (!vestir) { itensVestidos.delete(idItem); return; }
+  const mesmoTipo = outro => ITENS[idItem].tipo && ITENS[outro].tipo === ITENS[idItem].tipo;
+  [...itensVestidos].forEach(outro => { if (outro !== idItem && (mesmoTipo(outro) || itensSeCobrem(idItem, outro))) itensVestidos.delete(outro); });
+  itensVestidos.add(idItem);
+}
+
+function definirPorDentro(idItem, dentro) {
+/* \ SERVE PARA: A chave "Por dentro da calça" do cartão de uma roupa de cima: põe ou tira a roupa da lista itensPorDentro (com histórico). */
+  if (itensPorDentro.has(idItem) === dentro) return;
+  mudar('dentro', 0, () => { if (dentro) itensPorDentro.add(idItem); else itensPorDentro.delete(idItem); });
+  realcar(pecasDoItem(idItem));
+}
+
+function definirItem(idItem, vestir) {
+/*
+  \ SERVE PARA: Vestir (vestir = true) ou tirar (false) um item pelo painel.
+  \ ETAPAS: se já está assim, não faz nada; senão muda (com histórico) e faz piscar as partes do corpo que o item veste.
+*/
+  if (itensVestidos.has(idItem) === vestir) return;
+  mudar(vestir ? 'vestir' : 'tirar', 0, () => aplicarItem(idItem, vestir));
+  realcar(vestir ? pecasDoItem(idItem) : Object.keys(ITENS[idItem].pecas).filter(nome => PARTES[nome]));
+}
+
+function expressaoAtual() {
+/* \ SERVE PARA: O id da expressão em que o rosto está agora (todas as partes da receita no nível dela) ou null. */
+  const achada = EXPRESSOES.find(e => Object.keys(e.formas).every(idGrupo =>
+    GRUPOS.find(g => g.id === idGrupo).partes.every(nome => formas[nome] === limitarNivel(e.formas[idGrupo], nome) && !partesOcultas.has(nome))));
+  return achada ? achada.id : null;
+}
+
+function estiloDoPerfil(perfil, idGrupo, nome) {
+/* \ SERVE PARA: O estilo que um perfil dá a uma parte: o da receita, se a parte já tem esse estilo desenhado; senão 'natural'. */
+  const id = (perfil.estilos || {})[idGrupo];
+  return id && idsDosEstilos(nome).includes(id) ? id : 'natural';
+}
+
+function aplicarPerfil(perfil) {
+/*
+  \ SERVE PARA: Pôr o corpo num PERFIL (sem histórico e sem redesenhar: quem chama cuida disso; as miniaturas também usam).
+  \ Para cada grupo da receita: une os lados, põe o nível de cada parte (dentro dos desenhados) e o estilo (estiloDoPerfil).
+*/
+  Object.keys(perfil.formas).forEach(idGrupo => {
+    const grupo = GRUPOS.find(g => g.id === idGrupo);
+    ladosSeparados[idGrupo] = false;
+    grupo.partes.forEach(nome => {
+      formas[nome] = limitarNivel(perfil.formas[idGrupo], nome);
+      const estilo = estiloDoPerfil(perfil, idGrupo, nome);
+      if (estilo === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = estilo;
+    });
+  });
+}
+
+function definirPerfil(perfil) {
+/* \ SERVE PARA: O clique num perfil do cartão 'Perfis': aplica a receita com histórico, e as partes do corpo piscam. */
+  mudar('perfil', 0, () => aplicarPerfil(perfil));
+  realcar(Object.keys(perfil.formas).flatMap(idGrupo => GRUPOS.find(g => g.id === idGrupo).partes));
+}
+
+function perfilAtual() {
+/* \ SERVE PARA: O id do perfil em que o corpo está agora (todas as partes da receita no nível e no estilo dela, lados unidos) ou null. */
+  const achado = perfisDoSexo().find(perfil => Object.keys(perfil.formas).every(idGrupo =>
+    GRUPOS.find(g => g.id === idGrupo).partes.every(nome => formas[nome] === limitarNivel(perfil.formas[idGrupo], nome)
+      && (estilosEscolhidos[nome] || 'natural') === estiloDoPerfil(perfil, idGrupo, nome))));
+  return achado ? achado.id : null;
+}
+
+function perfisDoSexo() {
+/* \ SERVE PARA: Os perfis que servem no corpo-base de agora (os sem 'sexo' servem em todos). */
+  return PERFIS.filter(perfil => !perfil.sexo || perfil.sexo === sexoAtual);
+}
+
+function definirAlturaGeral(nivel) {
+/* \ SERVE PARA: O cartão 'Altura': põe o comprimento de todo o corpo no nível escolhido (veja aplicarAlturaGeral). */
+  const antes = alturaGeralAtual();
+  if (antes === nivel) return;
+  mudar('altura', nivel - (antes === null ? 0 : antes), () => aplicarAlturaGeral(nivel));
+  realcar(comSeguidores(partesDaAlturaGeral()));
+}
+
+function alternarSeparacao(grupo, separar) {
+/*
+  \ SERVE PARA: O interruptor 'Separar esquerda e direita' de um grupo.
+  \ COMO FUNCIONA: ao SEPARAR, cada lado ganha a sua fileira. Ao UNIR, todos os lados copiam o nível do primeiro (a esquerda), a cor e o 'Sem'.
+*/
+  mudar(separar ? 'separar' : 'unir', 0, () => {
+    ladosSeparados[grupo.id] = separar;
+    if (!separar) {
+      const nivel = formas[grupo.partes[0]];
+      const semOPrimeiro = partesOcultas.has(grupo.partes[0]);
+      grupo.partes.forEach(nome => { formas[nome] = limitarNivel(nivel, nome); if (semOPrimeiro) partesOcultas.add(nome); else partesOcultas.delete(nome); });
+      areasDaParte(grupo.partes[0]).forEach(letra => {   // as cores também copiam as do primeiro lado
+        const cor = corDaArea(grupo.partes[0], letra);
+        grupo.partes.forEach(nome => guardarCor(nome, letra, cor));
+      });
+    }
+  });
+}
+
+function surpreender() {
+/*
+  \ SERVE PARA: O botão 'Surpreenda-me': um personagem sorteado.
+  \ ETAPAS:
+  \   1. Sorteia a altura geral (o corpo todo).
+  \   2. Para cada grupo: une os lados, sorteia uma forma, um estilo (se o grupo tem estilos), uma cor (se o grupo tem cor) e,
+  \      nas partes fora da altura geral (a testa), também o comprimento.
+  \   3. O sorteado sempre tem rosto: as partes que estavam SEM voltam a aparecer.
+*/
+  mudar('aleatorio', 0, () => {
+    aplicarAlturaGeral(sortear(NIVEIS));
+    partesOcultas.clear();
+    GRUPOS.forEach(grupo => {
+      ladosSeparados[grupo.id] = false;
+      const nivel = sortear(niveisDoGrupo(grupo.partes));
+      grupo.partes.forEach(nome => {
+        formas[nome] = limitarNivel(nivel, nome);
+        if (temComprimentoProprio(nome) && PARTES[nome].foraDaAlturaGeral) comprimentos[nome] = sortear(NIVEIS);
+      });
+      const estilos = idsDosEstilos(grupo.partes[0]);
+      if (estilos.length > 1) {   // um estilo sorteado, se o grupo tem mais de um (o natural sempre conta)
+        const estilo = sortear(estilos);
+        grupo.partes.forEach(nome => { if (estilo === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = estilo; });
+      }
+      areasDaParte(grupo.partes[0]).forEach(letra => {   // um sorteio de cor por área para o grupo (os lados ficam unidos)
+        const cor = sortear(PARTES[grupo.partes[0]].cores[letra].opcoes);
+        grupo.partes.forEach(nome => guardarCor(nome, letra, cor));
+      });
+    });
+    sincronizarSeguidores();
+  });
+}
+
+function recomecar() {
+/*
+  \ SERVE PARA: O botão 'Recomeçar': volta a um personagem novo. Todas as formas e comprimentos em 0, todos os estilos no natural, todos os lados unidos,
+  \ SEM as partes opcionais (sem rosto), sem roupas, no molde cinza, com as cores e opacidades no padrão do código e o personagem opaco.
+  \ Só o Gênero (Ele/Ela) fica como está: é a base escolhida, não um ajuste. Dá para desfazer (botão Desfazer).
+*/
+  mudar('padrao', 0, () => {
+    itensVestidos.clear();
+    itensPorDentro.clear();
+    Object.keys(opacidadesEscolhidas).forEach(dono => { delete opacidadesEscolhidas[dono]; });
+    opacidadeDoPersonagem = 1;
+    Object.keys(coresDasPartes).forEach(dono => { delete coresDasPartes[dono]; });
+    aplicarTom('cinza');
+    partesOcultas.clear();
+    partesOpcionais().forEach(nome => partesOcultas.add(nome));
+    Object.keys(formas).forEach(nome => { formas[nome] = 0; });
+    Object.keys(comprimentos).forEach(nome => { comprimentos[nome] = 0; });
+    Object.keys(ladosSeparados).forEach(id => { ladosSeparados[id] = false; });
+    Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
+    forcaDaTemperatura = TEMPERATURA_PADRAO;
+    aplicarTom('cinza');   // de novo, agora com a temperatura padrão
+  });
+}
+
+
+// ---------- Histórico (desfazer / refazer) ----------
+
+function estadoEmTexto() {
+/* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
+}
+
+const PARES_DO_ROSTO_TROCADOS = [['olhoEsq', 'olhoDir'], ['sobrancelhaEsq', 'sobrancelhaDir']];
+/*
+  \ SERVE PARA: Os nomes que trocaram de lado na 0-06-009. Até a 0-06-008, 'olhoEsq' era o olho da ESQUERDA DA TELA;
+  \ agora esquerda e direita são do CORPO do personagem (o olho esquerdo dele fica à direita da tela), como nos braços e pernas.
+*/
+
+function traduzirFotoAntiga(foto) {
+/*
+  \ SERVE PARA: Ler fotos salvas antes da 0-06-009 (sem 'ladosDoCorpo') sem o personagem mudar: troca os nomes do rosto
+  \ (olhoEsq <-> olhoDir, sobrancelhaEsq <-> sobrancelhaDir) nas formas, comprimentos, cores, opacidades e partes SEM.
+  \ Assim quem tinha um olho de cada cor continua com a mesma cor no mesmo lugar da tela.
+*/
+  if (foto.ladosDoCorpo) return foto;
+  const trocarNome = nome => { for (const [a, b] of PARES_DO_ROSTO_TROCADOS) { if (nome === a) return b; if (nome === b) return a; } return nome; };
+  const trocarChaves = objeto => { const novo = {}; Object.keys(objeto || {}).forEach(nome => { novo[trocarNome(nome)] = objeto[nome]; }); return novo; };
+  ['formas', 'niveis', 'comprimentos', 'alturaInd', 'cores', 'opacidades'].forEach(campo => { if (foto[campo]) foto[campo] = trocarChaves(foto[campo]); });
+  if (foto.sem) foto.sem = foto.sem.map(trocarNome);
+  return foto;
+}
+
+function carregarEstadoDeTexto(texto) {
+/*
+  \ SERVE PARA: Voltar o personagem para uma foto em texto.
+  \ ETAPAS:
+  \   1. Lê o texto. Aceita também fotos de versões anteriores (com os nomes antigos 'niveis', 'alturaInd' e 'separado',
+  \      e os lados do rosto antigos: veja traduzirFotoAntiga).
+  \   2. Copia as formas (só de partes que existem, dentro dos níveis desenhados).
+  \   3. Troca os comprimentos, os lados separados e os estilos pelos da foto e copia o comprimento para os seguidores.
+  \      A temperatura das sombras também vem da foto (foto antiga, sem ela = 0, as cores de sempre).
+  \   4. Aplica o corpo-base (fotos antigas, sem 'sexo', ficam no masculino), as cores e as opacidades das partes e dos itens
+  \      (sem elas = tudo no padrão), a opacidade do personagem inteiro (sem ela = 1, normal) e o tom de pele.
+  \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
+  \   5. Veste os itens da foto (só os que ainda existem em ITENS e servem no gênero; fotos antigas, sem 'itens', ficam sem roupa)
+  \      e lembra quais roupas de cima estão por dentro.
+  \   6. As partes SEM (opção 'Sem'). Foto antiga, sem essa lista, começa como um personagem novo: sem rosto.
+*/
+  const foto = traduzirFotoAntiga(JSON.parse(texto));
+  sexoAtual = SEXOS.some(sexo => sexo.id === foto.sexo) ? foto.sexo : SEXOS[0].id;
+  const formasFoto = foto.formas || foto.niveis || {};
+  const comprimentosFoto = foto.comprimentos || foto.alturaInd || {};
+  Object.keys(formasFoto).forEach(nome => { if (nome in formas) formas[nome] = limitarNivel(Number(formasFoto[nome]) || 0, nome); });
+  Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
+  Object.keys(comprimentosFoto).forEach(nome => { if (PARTES[nome]) comprimentos[nome] = Number(comprimentosFoto[nome]) || 0; });
+  sincronizarSeguidores();
+  Object.keys(ladosSeparados).forEach(id => delete ladosSeparados[id]);
+  Object.assign(ladosSeparados, foto.ladosSeparados || foto.separado || {});
+  Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
+  Object.keys(foto.estilos || {}).forEach(nome => { if (idsDosEstilos(nome).includes(foto.estilos[nome]) && foto.estilos[nome] !== 'natural') estilosEscolhidos[nome] = foto.estilos[nome]; });
+  forcaDaTemperatura = FORCAS_DA_TEMPERATURA.includes(foto.temperatura) ? foto.temperatura : 0;   // foto antiga: 0, para não mudar de cor
+  Object.keys(coresDasPartes).forEach(nome => delete coresDasPartes[nome]);
+  Object.keys(foto.cores || {}).forEach(dono => {
+    const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;   // uma parte do corpo ou um item
+    Object.keys(areas || {}).forEach(letra => { if (ehCorLivre((foto.cores[dono] || {})[letra])) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = foto.cores[dono][letra]; });
+  });
+  Object.keys(opacidadesEscolhidas).forEach(dono => { delete opacidadesEscolhidas[dono]; });
+  Object.keys(foto.opacidades || {}).forEach(dono => {
+    const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;
+    Object.keys(areas || {}).forEach(letra => {
+      const valor = (foto.opacidades[dono] || {})[letra];
+      if (typeof valor === 'number' && valor >= 0 && valor <= 1) (opacidadesEscolhidas[dono] = opacidadesEscolhidas[dono] || {})[letra] = valor;
+    });
+  });
+  opacidadeDoPersonagem = (typeof foto.opacidade === 'number' && foto.opacidade >= 0.1 && foto.opacidade <= 1) ? foto.opacidade : 1;
+  aplicarTom(foto.tom || 'cinza');
+  itensVestidos.clear();
+  (foto.itens || []).forEach(idItem => { if (ITENS[idItem] && generoPermite(idItem)) itensVestidos.add(idItem); });
+  itensPorDentro.clear();
+  (foto.porDentro || []).forEach(idItem => { if (ITENS[idItem]) itensPorDentro.add(idItem); });
+  partesOcultas.clear();
+  (foto.sem || partesOpcionais()).forEach(nome => { if (PARTES[nome]) partesOcultas.add(nome); });
+}
+
+function registrarHistorico() {
+/* \ SERVE PARA: Guardar a foto de agora no passado (no máximo 80) e esquecer o futuro (uma mudança nova apaga o "refazer"). */
+  historico.passado.push(estadoEmTexto());
+  if (historico.passado.length > 80) historico.passado.shift();
+  historico.futuro = [];
+}
+
+function andarHistorico(origem, destino) {
+/*
+  \ SERVE PARA: Desfazer ou refazer (é a mesma conta, só trocando as pilhas de lugar).
+  \ ETAPAS:
+  \   1. Se a pilha de origem está vazia, o personagem avisa.
+  \   2. Guarda a foto de agora na pilha de destino e volta para a última foto da origem.
+  \   3. Atualiza o painel, o desenho e o editor; pulinho e bip.
+*/
+  if (!origem.length) { falar(sortearFala(FALAS.vazio), true); return; }
+  destino.push(estadoEmTexto());
+  carregarEstadoDeTexto(origem.pop());
+  atualizarTela();
+  desenharTudo();
+  sincronizarEditor();
+  pular();
+  tocarBip(1, 'triangle');
+}
+function desfazerPersonagem() { andarHistorico(historico.passado, historico.futuro); }
+function refazerPersonagem() { andarHistorico(historico.futuro, historico.passado); }
+
+
+// ---------- Memória do navegador (localStorage) ----------
+
+function salvarLocal() {
+/*
+  \ SERVE PARA: Lembrar o personagem, o fundo, o horário do dia e o som neste navegador.
+  \ O 'try' existe porque alguns navegadores bloqueiam a memória (aba anônima, por exemplo): aí só não salva.
+*/
+  try {
+    localStorage.setItem('dw-personagem', estadoEmTexto());
+    localStorage.setItem('dw-fundo', fundoAtual);
+    localStorage.setItem('dw-horario', horarioAtual);
+    localStorage.setItem('dw-som', somLigado ? '1' : '0');
+  } catch (erro) { /* sem memória: tudo bem */ }
+}
+
+function carregarLocal() {
+/*
+  \ SERVE PARA: Recuperar o último personagem deste navegador ao abrir a página.
+  \ Os nomes antigos de fundo ('grama' e 'xadrez') são traduzidos para os atuais ('verde' e 'transparente').
+*/
+  try {
+    const texto = localStorage.getItem('dw-personagem');
+    if (texto) carregarEstadoDeTexto(texto);
+    const nomesAntigos = { grama: 'verde', xadrez: 'transparente' };
+    const fundo = localStorage.getItem('dw-fundo');
+    const fundoTraduzido = nomesAntigos[fundo] || fundo;
+    if (FUNDOS.includes(fundoTraduzido)) fundoAtual = fundoTraduzido;
+    const horario = localStorage.getItem('dw-horario');
+    if (HORARIOS.some(h => h.id === horario)) horarioAtual = horario;
+    somLigado = localStorage.getItem('dw-som') !== '0';
+  } catch (erro) { /* começa do zero */ }
+}

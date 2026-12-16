@@ -2,15 +2,15 @@
 // DRAW'ANOTHER WORLD — CATÁLOGO DE ITENS (itens.js): roupas e acessórios
 // =============================================================================
 /*
-  \ Este arquivo só guarda DADOS: a lista ITENS. Quem desenha, veste e mostra no painel é o script.js.
-  \ Ele é carregado ANTES do script.js (veja o index.html), então o script.js já encontra a lista pronta.
+  \ Este arquivo só guarda DADOS: a lista ITENS. Quem desenha, veste e mostra no painel é o código (motor.js e interface.js).
+  \ Ele é carregado ANTES dos arquivos do código (veja o index.html), então o motor.js já encontra a lista pronta.
   \ Fica num arquivo separado de propósito: o catálogo vai crescer muito, e assim quem mexe nas roupas não esbarra
-  \ em quem mexe nas partes do corpo (script.js).
+  \ em quem mexe nas partes do corpo (motor.js).
 
   \ A IDEIA (decisão 39 do painel do projeto): a roupa funciona como uma SKIN de jogo.
   \   Ela parte do desenho do corpo que está na tela e acrescenta coisas por cima.
   \   - 'cobre' : a peça pinta a silhueta da parte do corpo na cor de uma área (ex.: 'A'). O tom de cada pixel do corpo
-  \               continua o mesmo (a sombra do corpo vira a sombra da roupa): o '4' da perna vira 'A4' da calça.
+  \               continua o mesmo (a sombra do corpo vira a sombra da roupa): o 'Z4' da perna vira 'A4' da calça.
   \               Como o desenho vem do corpo, a peça já serve nos 5 níveis, em qualquer comprimento e nos dois gêneros.
   \   - 'niveis': (opcional) os DETALHES da peça, desenhados por cima da silhueta: bainha, costura, bolso, cadarço...
   \               Usam o mesmo plano 64x64 e o mesmo formato das PARTES (x, y, linhas). Cada nível tem o seu desenho;
@@ -28,7 +28,7 @@
           etiquetas: ['calça', 'jeans', 'edu'], palavras para a busca. Aparecem como balõezinhos no cartão: é assim que
                                                   um modelo fica identificado (ex.: 'edu' = a roupa do Edu das tirinhas).
           camada: 'principal',                  (opcional) de dentro para fora: 'interna' (por baixo), 'principal' ou 'externa' (por cima).
-                                                  Sem 'camada' = 'principal'. Veja CAMADAS no script.js.
+                                                  Sem 'camada' = 'principal'. Veja CAMADAS no motor.js.
           genero: 'feminino',                   (opcional) 'unissex', 'masculino' ou 'feminino'. Sem 'genero' = unissex.
                                                   O painel só mostra o que serve no gênero escolhido (nada de saia no masculino).
           cores: { A: { rotulo: 'Calça',        as ÁREAS DE COR do item, iguais às das PARTES: um pixel 'A4' usa o tom 4
@@ -281,46 +281,46 @@ const ITENS = {
           '0': {
             x: 30, y: 46,
             linhas: [
-              'A4000000',   // linha 46
-              'A4000000',   // linha 47
-              'A4000000',   // linha 48
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 46
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 47
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 48
               'A2A2A2A2A2A2A2'    // linha 49
             ]
           },
           '1': {
             x: 30, y: 46,
             linhas: [
-              'A40000000',   // linha 46
-              'A40000000',   // linha 47
-              'A40000000',   // linha 48
+              'A4Z0Z0Z0Z0Z0Z0Z0',   // linha 46
+              'A4Z0Z0Z0Z0Z0Z0Z0',   // linha 47
+              'A4Z0Z0Z0Z0Z0Z0Z0',   // linha 48
               'A2A2A2A2A2A2A2A2'    // linha 49
             ]
           },
           '2': {
             x: 30, y: 46,
             linhas: [
-              'A400000000',   // linha 46
-              'A400000000',   // linha 47
-              'A400000000',   // linha 48
-              'A2A2A2A2A2A2A2A20'    // linha 49
+              'A4Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 46
+              'A4Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 47
+              'A4Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 48
+              'A2A2A2A2A2A2A2A2Z0'    // linha 49
             ]
           },
           '-2': {
             x: 30, y: 46,
             linhas: [
-              'A4000000',   // linha 46
-              'A4000000',   // linha 47
-              '0A400000',   // linha 48
-              '0A2A2A2A2A20'    // linha 49
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 46
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 47
+              'Z0A4Z0Z0Z0Z0Z0',   // linha 48
+              'Z0A2A2A2A2A2Z0'    // linha 49
             ]
           },
           '-1': {
             x: 30, y: 46,
             linhas: [
-              'A4000000',   // linha 46
-              'A4000000',   // linha 47
-              'A4000000',   // linha 48
-              'A2A2A2A2A2A20'    // linha 49
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 46
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 47
+              'A4Z0Z0Z0Z0Z0Z0',   // linha 48
+              'A2A2A2A2A2A2Z0'    // linha 49
             ]
           }
         },
@@ -329,10 +329,10 @@ const ITENS = {
             '0': {
               x: 30, y: 46,
               linhas: [
-                'A40000000',   // linha 46
-                'A40000000',   // linha 47
-                'A40000000',   // linha 48
-                'A2A2A2A2A2A200'    // linha 49
+                'A4Z0Z0Z0Z0Z0Z0Z0',   // linha 46
+                'A4Z0Z0Z0Z0Z0Z0Z0',   // linha 47
+                'A4Z0Z0Z0Z0Z0Z0Z0',   // linha 48
+                'A2A2A2A2A2A2Z0Z0'    // linha 49
               ]
             }
           }
@@ -345,46 +345,46 @@ const ITENS = {
           '0': {
             x: 23, y: 46,
             linhas: [
-              '000000A4',   // linha 46
-              '000000A4',   // linha 47
-              '000000A4',   // linha 48
+              'Z0Z0Z0Z0Z0Z0A4',   // linha 46
+              'Z0Z0Z0Z0Z0Z0A4',   // linha 47
+              'Z0Z0Z0Z0Z0Z0A4',   // linha 48
               'A2A2A2A2A2A2A2'    // linha 49
             ]
           },
           '1': {
             x: 22, y: 46,
             linhas: [
-              '0000000A4',   // linha 46
-              '0000000A4',   // linha 47
-              '0000000A4',   // linha 48
+              'Z0Z0Z0Z0Z0Z0Z0A4',   // linha 46
+              'Z0Z0Z0Z0Z0Z0Z0A4',   // linha 47
+              'Z0Z0Z0Z0Z0Z0Z0A4',   // linha 48
               'A2A2A2A2A2A2A2A2'    // linha 49
             ]
           },
           '2': {
             x: 21, y: 46,
             linhas: [
-              '00000000A4',   // linha 46
-              '00000000A4',   // linha 47
-              '00000000A4',   // linha 48
-              '0A2A2A2A2A2A2A2A2'    // linha 49
+              'Z0Z0Z0Z0Z0Z0Z0Z0A4',   // linha 46
+              'Z0Z0Z0Z0Z0Z0Z0Z0A4',   // linha 47
+              'Z0Z0Z0Z0Z0Z0Z0Z0A4',   // linha 48
+              'Z0A2A2A2A2A2A2A2A2'    // linha 49
             ]
           },
           '-2': {
             x: 24, y: 46,
             linhas: [
-              '00000A4',   // linha 46
-              '00000A4',   // linha 47
-              '0000A40',   // linha 48
-              'A2A2A2A2A20'    // linha 49
+              'Z0Z0Z0Z0Z0A4',   // linha 46
+              'Z0Z0Z0Z0Z0A4',   // linha 47
+              'Z0Z0Z0Z0A4Z0',   // linha 48
+              'A2A2A2A2A2Z0'    // linha 49
             ]
           },
           '-1': {
             x: 23, y: 46,
             linhas: [
-              '000000A4',   // linha 46
-              '000000A4',   // linha 47
-              '00000A40',   // linha 48
-              'A2A2A2A2A2A20'    // linha 49
+              'Z0Z0Z0Z0Z0Z0A4',   // linha 46
+              'Z0Z0Z0Z0Z0Z0A4',   // linha 47
+              'Z0Z0Z0Z0Z0A4Z0',   // linha 48
+              'A2A2A2A2A2A2Z0'    // linha 49
             ]
           }
         },
@@ -393,10 +393,10 @@ const ITENS = {
             '0': {
               x: 22, y: 46,
               linhas: [
-                '0000000A4',   // linha 46
-                '0000000A4',   // linha 47
-                '0000000A4',   // linha 48
-                '0A2A2A2A2A2A2A2'    // linha 49
+                'Z0Z0Z0Z0Z0Z0Z0A4',   // linha 46
+                'Z0Z0Z0Z0Z0Z0Z0A4',   // linha 47
+                'Z0Z0Z0Z0Z0Z0Z0A4',   // linha 48
+                'Z0A2A2A2A2A2A2A2'    // linha 49
               ]
             }
           }
@@ -671,7 +671,7 @@ const ITENS = {
           '0': {
             x: 30, y: 51,
             linhas: [
-              '00A2A2A2A200',   // linha 51
+              'Z0Z0A2A2A2A2Z0Z0',   // linha 51
               'A2A2A2A2A2A2A2A2',   // linha 52
               'A2A2A2A2A2A7A7A2'    // linha 53
             ]
@@ -684,7 +684,7 @@ const ITENS = {
           '0': {
             x: 24, y: 51,
             linhas: [
-              '0A3A3A3A30',   // linha 51
+              'Z0A3A3A3A3Z0',   // linha 51
               'A3A3A3A3A3A3',   // linha 52
               'A3A3A7A7A3A3'    // linha 53
             ]
@@ -726,10 +726,10 @@ const ITENS = {
           '0': {
             x: 25, y: 22,
             linhas: [
-              '0A2A2A2A2A2A20A2A2A2A2A2A20',   // linha 22
+              'Z0A2A2A2A2A2A2Z0A2A2A2A2A2A2Z0',   // linha 22
               'A2A2B5B5B5B5A2A2A2B5B5B5B5A2A2',   // linha 23
-              '0A2B5B5B5B5A20A2B5B5B5B5A20',   // linha 24
-              '00A2A2A2A2000A2A2A2A200'    // linha 25
+              'Z0A2B5B5B5B5A2Z0A2B5B5B5B5A2Z0',   // linha 24
+              'Z0Z0A2A2A2A2Z0Z0Z0A2A2A2A2Z0Z0'    // linha 25
             ]
           }
         }
@@ -801,50 +801,50 @@ const ITENS = {
           '0': {
             x: 22, y: 12,
             linhas: [
-              '00000A4A4A4A4A4A400000',   // linha 12
-              '0000A3A3A3A3A3A3A3A30000',   // linha 13
-              '0000000000000000',   // linha 14
-              '0000000000000000',   // linha 15
+              'Z0Z0Z0Z0Z0A4A4A4A4A4A4Z0Z0Z0Z0Z0',   // linha 12
+              'Z0Z0Z0Z0A3A3A3A3A3A3A3A3Z0Z0Z0Z0',   // linha 13
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 14
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 15
               'A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2'    // linha 16
             ]
           },
           '1': {
             x: 21, y: 12,
             linhas: [
-              '000000A4A4A4A4A4A4000000',   // linha 12
-              '00000A3A3A3A3A3A3A3A300000',   // linha 13
-              '000000000000000000',   // linha 14
-              '000000000000000000',   // linha 15
+              'Z0Z0Z0Z0Z0Z0A4A4A4A4A4A4Z0Z0Z0Z0Z0Z0',   // linha 12
+              'Z0Z0Z0Z0Z0A3A3A3A3A3A3A3A3Z0Z0Z0Z0Z0',   // linha 13
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 14
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 15
               'A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2'    // linha 16
             ]
           },
           '2': {
             x: 21, y: 12,
             linhas: [
-              '00000A4A4A4A4A4A4A4A4A400000',   // linha 12
-              '0000A3A3A3A3A3A3A3A3A3A3A30000',   // linha 13
-              '0000000000000000000',   // linha 14
-              '0000000000000000000',   // linha 15
+              'Z0Z0Z0Z0Z0A4A4A4A4A4A4A4A4A4Z0Z0Z0Z0Z0',   // linha 12
+              'Z0Z0Z0Z0A3A3A3A3A3A3A3A3A3A3A3Z0Z0Z0Z0',   // linha 13
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 14
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 15
               'A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2'    // linha 16
             ]
           },
           '-2': {
             x: 23, y: 12,
             linhas: [
-              '00000000000000',   // linha 12
-              '00000000000000',   // linha 13
-              '00000000000000',   // linha 14
-              '00000000000000',   // linha 15
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 12
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 13
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 14
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 15
               'A2A2A2A2A2A2A2A2A2A2A2A2A2A2'    // linha 16
             ]
           },
           '-1': {
             x: 22, y: 12,
             linhas: [
-              '000000A4A4A4A4000000',   // linha 12
-              '00000A3A3A3A3A3A300000',   // linha 13
-              '0000000000000000',   // linha 14
-              '0000000000000000',   // linha 15
+              'Z0Z0Z0Z0Z0Z0A4A4A4A4Z0Z0Z0Z0Z0Z0',   // linha 12
+              'Z0Z0Z0Z0Z0A3A3A3A3A3A3Z0Z0Z0Z0Z0',   // linha 13
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 14
+              'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 15
               'A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2'    // linha 16
             ]
           }

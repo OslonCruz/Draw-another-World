@@ -37,12 +37,13 @@
     \ wght@500;600;700 = quais "pesos" (espessuras) baixar. display=swap = mostra uma fonte comum enquanto a bonita carrega.
   -->
 
-  <link rel="stylesheet" href="style.css?v=0-06-012">
+  <link rel="stylesheet" href="style.css?v=0-06-013">
   <!-- \ SERVE PARA: Ligar o arquivo de estilos (cores, tamanhos, posições). Todo o visual está lá. -->
   <!--
-    \ O "?v=0-06-012" no fim dos arquivos (aqui e nos <script> lá embaixo) é a versão. O navegador guarda cópias dos
+    \ O "?v=0-06-013" no fim dos arquivos (aqui e nos <script> lá embaixo) é a versão. O navegador guarda cópias dos
     \ arquivos (cache) e às vezes continua usando a antiga depois de uma atualização. Com a versão no endereço, ele
-    \ entende que é um arquivo novo e baixa de novo. A cada commit, troque o número nos 5 lugares pela versão nova.
+    \ entende que é um arquivo novo e baixa de novo. A cada commit, troque o número nos 7 lugares pela versão nova
+    \ (dica: no editor de texto, use "Substituir tudo" trocando ?v=0-06-013 pela versão nova).
   -->
 </head>
 <body>
@@ -67,7 +68,7 @@
         \ type="button": diz que o botão não envia formulário (só roda o que o script mandar).
         \ title: o texto que aparece quando o mouse para em cima. aria-label: o nome lido pelo leitor de tela
         \ (útil em botões que só têm um símbolo, como ↶).
-        \ Os "id" são os nomes que o script.js usa para achar cada botão (ex.: $('btDesfazer')).
+        \ Os "id" são os nomes que o código (arquivos .js) usa para achar cada botão (ex.: $('btDesfazer')).
       -->
       <button id="btDesfazer" class="bt bt-icone" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"></button>
       <button id="btRefazer" class="bt bt-icone" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer"></button>
@@ -89,8 +90,8 @@
         \ O botão Desenvolvedor não aparece no celular: o editor de pixels precisa de tela grande.
       -->
       <!--
-        \ Nenhum botão tem onclick aqui no HTML: TODOS são ligados pelo script, num lugar só (função ligarInterface).
-        \ Assim, para saber o que um botão faz, basta procurar o id dele no script.js.
+        \ Nenhum botão tem onclick aqui no HTML: TODOS são ligados pelo código, num lugar só (função ligarInterface, no interface.js).
+        \ Assim, para saber o que um botão faz, basta procurar o id dele no interface.js.
       -->
     </nav>
   </header>
@@ -107,7 +108,7 @@
   -->
   <main id="app" class="app">
 
-    <!-- COLUNA 1: categorias. Fica vazia aqui: o script.js cria um botão para cada item da lista CATEGORIAS (função criarTrilho). -->
+    <!-- COLUNA 1: categorias. Fica vazia aqui: o interface.js cria um botão para cada item da lista CATEGORIAS (função criarTrilho). -->
     <nav id="trilho" class="trilho" aria-label="Categorias"></nav>
 
 
@@ -261,28 +262,33 @@
     </div>
   </div>
 
-  <script src="partes.js?v=0-06-012"></script>
+  <script src="partes.js?v=0-06-013"></script>
   <!--
     \ SERVE PARA: Carregar os desenhos ORIGINAIS das partes do corpo (a lista PARTES). Só dados, nada para rodar.
-    \ Vem primeiro: o itens.js e o script.js usam as PARTES.
+    \ Vem primeiro: o itens.js e os arquivos do código usam as PARTES.
   -->
 
-  <script src="partes-neutras.js?v=0-06-012"></script>
-  <!--
-    \ SERVE PARA: Carregar o personagem NEUTRO (a lista PARTES_NEUTRAS): as mesmas partes sem a luz pintada, base da luz em 360°.
-    \ Por enquanto o programa não desenha com ele; só o editor do modo Desenvolvedor abre (chave Original/Neutro).
-  -->
-
-  <script src="itens.js?v=0-06-012"></script>
+  <script src="itens.js?v=0-06-013"></script>
   <!--
     \ SERVE PARA: Carregar o catálogo de roupas e acessórios (a lista ITENS). É só uma lista de dados, sem nada para rodar.
-    \ Vem ANTES do script.js porque o script.js usa a lista ITENS assim que começa (para pôr as peças dentro das PARTES).
+    \ Vem ANTES do código porque o motor.js usa a lista ITENS assim que começa (para pôr as peças dentro das PARTES).
   -->
 
-  <script src="script.js?v=0-06-012"></script>
   <!--
-    \ O script vem por ÚLTIMO, antes de fechar o <body>: assim, quando ele roda, todos os elementos acima já existem
+    \ O CÓDIGO: o antigo script.js foi dividido em 4 arquivos (0-06-013), um para cada assunto.
+    \ Todos dividem as mesmas variáveis e funções, como se fossem um arquivo só. A ORDEM IMPORTA:
+    \ o que roda na hora em que um arquivo carrega só pode usar o que veio nos arquivos de cima.
+    \ A página só começa (função iniciarPagina, no fim do interface.js) depois que os 4 terminaram de carregar.
+    \ Eles vêm por ÚLTIMO, antes de fechar o <body>: assim, quando rodam, todos os elementos acima já existem
     \ e o getElementById consegue encontrá-los.
   -->
+  <script src="interface.js?v=0-06-013"></script>
+  <!-- \ Tudo o que a pessoa vê e toca: as listas do painel, os cartões, os botões, os efeitos, o tutorial do Dw e o início da página. -->
+  <script src="motor.js?v=0-06-013"></script>
+  <!-- \ O motor de desenho (como cada parte vira pixels e se pendura nas outras) e o histórico (desfazer, refazer, memória). -->
+  <script src="cor.js?v=0-06-013"></script>
+  <!-- \ As cores: tom da pele, temperatura das sombras e horário do dia. -->
+  <script src="editor.js?v=0-06-013"></script>
+  <!-- \ O editor de partes (modo Desenvolvedor). -->
 </body>
 </html>

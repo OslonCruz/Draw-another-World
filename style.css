@@ -57,7 +57,7 @@
   --topo: 72px;
   --palco: 0px;
   /* \ Altura do palco (quadro + barra de zoom), também medida pelo script. Só o celular usa (seção 11). */
-  /* \ Altura do cabeçalho. O script.js mede o cabeçalho de verdade e troca esse valor (ResizeObserver),
+  /* \ Altura do cabeçalho. O interface.js (função iniciarPagina) mede o cabeçalho de verdade e troca esse valor (ResizeObserver),
      \ para as colunas grudarem logo abaixo dele ao rolar. */
 }
 :root[data-theme=light] { color-scheme: light; }
@@ -818,7 +818,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .editor-linha-parte { flex-wrap: wrap; row-gap: 6px; }
 .editor-linha-parte .editor-rotulo { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; min-width: 170px; }
 .editor-linha-parte .editor-rotulo select { flex: 1; min-width: 0; }   /* só o seletor Parte estica; o Nível fica do tamanho do texto */
-/* \ A linha Parte | Nível | Original/Neutro | Estilo | + Novo: o seletor 'Parte' estica para ocupar o que sobra,
+/* \ A linha Parte | Nível | Estilo | + Novo: o seletor 'Parte' estica para ocupar o que sobra,
    \ mas nunca fica com menos de 170px (o nome da parte tem que dar para ler); quando não cabe tudo, o resto desce para a linha de baixo. */
 .editor-rotulo { font-size: 0.85rem; margin: 6px 0 4px; }
 .painel-editor select,
@@ -983,7 +983,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   /*
     \ CELULAR: uma coluna só, pouco texto e ícones no lugar de nomes.
     \ Ordem na tela: topo > categorias (só ícones) > quadro (grudado no alto ao rolar) > painel (um cartão aberto por vez).
-    \ O limite de 720px é o mesmo da constante TELA_CELULAR do script.js: se mudar um, mude o outro.
+    \ O limite de 720px é o mesmo da constante TELA_CELULAR do interface.js: se mudar um, mude o outro.
   */
 
   /* --- Esconder sem sumir: o texto sai da tela, mas o leitor de tela continua lendo o nome do botão ---
@@ -1106,16 +1106,6 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
    \ SERVE PARA: Numa peça que cobre uma parte do corpo (cobre: 'A'), a célula vazia (0) mostra a cor da silhueta que vai
    \ por baixo, escurecida por uma camada preta de 55%. É só um guia para desenhar os detalhes: o pixel continua sendo 0. */
 .g-cel.silhueta { background-image: linear-gradient(rgba(0, 0, 0, .55), rgba(0, 0, 0, .55)); }
-
-/* --- A chave "Original / Neutro" do editor ---
-   \ SERVE PARA: Os dois botões colados que escolhem qual desenho o editor abre: os originais (partes.js) ou o neutro
-   \ (partes-neutras.js). O aceso fica azul. Função escolherFonteDoEditor no script. */
-.editor-fonte { display: inline-flex; }
-.painel-editor .editor-fonte button { border-radius: 0; }
-.painel-editor .editor-fonte button:first-child { border-radius: 6px 0 0 6px; border-right-width: 1px; }
-.painel-editor .editor-fonte button:last-child { border-radius: 0 6px 6px 0; border-left-width: 1px; }
-.painel-editor .editor-fonte button.ativo { background-color: var(--azul); border-color: var(--azul); color: #ffffff; }
-.painel-editor .editor-fonte button:disabled { opacity: .45; cursor: default; }
 
 /* =============================================================================
    TUTORIAL DO DW

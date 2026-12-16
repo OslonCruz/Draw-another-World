@@ -1,0 +1,2218 @@
+// =============================================================================
+// DRAW'ANOTHER WORLD — interface.js: TUDO O QUE A PESSOA VÊ E TOCA
+// =============================================================================
+/*
+  \ SERVE PARA: A parte da tela, em 5 blocos, nesta ordem:
+  \   1. as LISTAS que montam o painel (ETAPA 2): categorias, cartões, ícones, tons de pele, falas, expressões e perfis;
+  \   2. o PAINEL (ETAPA 8): cartões, fileiras de miniaturas, roupas por tipo;
+  \   3. EXPORTAR o PNG, o tema e a ligação dos botões e do teclado (ETAPA 10, função ligarInterface);
+  \   4. os EFEITOS (ETAPA 9): realce, fundo, câmera, balão de fala, som e pulinho;
+  \   5. o TUTORIAL DO DW (a cabeça dele, os passos e a boca que se mexe);
+  \ e, no fim, a função iniciarPagina, que liga tudo quando a página abre (ETAPA 12).
+
+  \ ORDEM: é o 4º arquivo carregado pelo index.html, depois de itens.js e antes de motor.js.
+  \ Os arquivos .js dividem as mesmas variáveis e funções: o que está num pode ser usado nos outros.
+  \ Só o que RODA NA HORA em que o arquivo carrega precisa vir de um arquivo carregado antes; as funções
+  \ chamadas depois (por um botão, por exemplo) podem estar em qualquer arquivo. Por isso a página só
+  \ começa (função iniciarPagina, no fim do interface.js) quando TODOS os arquivos terminaram de carregar.
+*/
+
+
+// =============================================================================
+// ETAPA 2: AS LISTAS QUE MONTAM A INTERFACE
+// =============================================================================
+/*
+  \ IDEIA: a interface é descrita em listas e o script monta a tela sozinho. Para mudar o menu, mude as listas.
+*/
+
+const GRUPOS = [
+  { id: 'testa',    rotulo: 'Testa',     partes: ['testa'] },
+  { id: 'orelhas',  rotulo: 'Orelhas',   partes: ['orelhas'],  estilo: true },
+  { id: 'bochecha', rotulo: 'Bochechas', partes: ['bochecha'], estilo: true },
+  { id: 'peito',    rotulo: 'Busto',     partes: ['peito'],    estilo: true },
+  { id: 'abdomen',  rotulo: 'Abdomen',   partes: ['abdomen'],  estilo: true },
+  { id: 'quadril',  rotulo: 'Quadril',   partes: ['quadril'] },
+  { id: 'ombros',   rotulo: 'Ombros',    partes: ['ombroEsq', 'ombroDir'], rotulosPartes: ['Ombro esq.', 'Ombro dir.'] },
+  { id: 'bracos',   rotulo: 'Braços',    partes: ['bracoEsq', 'bracoDir'], rotulosPartes: ['Braço esq.', 'Braço dir.'] },
+  { id: 'pernas',   rotulo: 'Pernas',    partes: ['pernaEsq', 'pernaDir'], rotulosPartes: ['Perna esq.', 'Perna dir.'] },
+  { id: 'pes',      rotulo: 'Pés',       partes: ['peEsq', 'peDir'],       rotulosPartes: ['Pé esq.', 'Pé dir.'] },
+  { id: 'olhos',    rotulo: 'Olhos',     partes: ['olhoEsq', 'olhoDir'],   rotulosPartes: ['Olho esq.', 'Olho dir.'], opcional: true, sequencia: true },
+  { id: 'sobrancelhas', rotulo: 'Sobrancelhas', partes: ['sobrancelhaEsq', 'sobrancelhaDir'], rotulosPartes: ['Sobrancelha esq.', 'Sobrancelha dir.'], opcional: true, sequencia: true },
+  { id: 'nariz',    rotulo: 'Nariz',     partes: ['nariz'], opcional: true, sequencia: true },
+  { id: 'boca',     rotulo: 'Boca',      partes: ['boca'],  opcional: true, sequencia: true }
+];
+/*
+  \ SERVE PARA: Cada grupo vira UM cartão no painel. Todos os cartões são feitos pela mesma função (criarCartaoGrupo),
+  \ então um grupo de uma parte só (Testa) e um grupo de duas (Braços) ganham exatamente os mesmos recursos.
+  \   id            : nome interno do grupo (e do cartão).
+  \   rotulo        : título do cartão.
+  \   partes        : nomes das partes (as mesmas chaves de PARTES).
+  \   rotulosPartes : (grupos com 2 partes) o nome de cada lado quando o interruptor 'Separar' está ligado.
+  \   opcional      : o grupo pode ficar SEM a parte: as fileiras de formato ganham a opção 'Sem' antes dos níveis.
+  \                   Um personagem novo começa SEM as partes opcionais (o rosto começa vazio). Veja partesOcultas.
+  \   sequencia     : os desenhos da parte são MODELOS diferentes (Olho 1, Olho 2...), e não tamanhos. A tela numera em sequência
+  \                   (1, 2, 3...) e a fileira se chama 'Modelo'. Por dentro, cada modelo continua sendo um nível de 'niveis'
+  \                   (o modelo 1 é o menor nível desenhado): para criar um modelo novo, desenhe o próximo nível ('3', '4'...).
+  \                   Sem 'sequencia', a parte é de NÍVEL (tamanho): a tela mostra -2 a +2, com o 0 no meio.
+  \   estilo        : a parte tem TAMANHO (nível) e ESTILO (desenhos alternativos, ex.: abdômen liso ou sarado).
+  \                   Os estilos ficam em 'estilos' dentro da parte, em partes.js. A fileira 'Estilo' aparece quando há algum desenhado.
+  \ O cartão descobre sozinho o que mostrar, olhando as PARTES:
+  \   - fileira 'Formato'     : se alguma parte tem mais de um nível desenhado.
+  \   - fileira 'Comprimento' : se as partes têm 'elasticas' (e não copiam o comprimento de outra, como os ombros).
+  \   - linhas de cor         : uma por área de 'cores' das partes (olhos, sobrancelhas, boca). Com 'Separar' ligado, cada lado tem a sua cor.
+  \   - nenhum dos dois       : cartão tracejado 'variações em breve'.
+  \ As mãos (maoEsq e maoDir) não estão aqui de propósito: saíram da criação, mas continuam no editor.
+*/
+
+const SEXOS = [
+  { id: 'masculino', rotulo: 'Masculino', curto: 'Ele', icone: ['00011110', '00000110', '00001010', '00010000', '01111000', '10000100', '10000100', '01111000'] },   // o mesmo círculo 6x4 do feminino
+  { id: 'feminino',  rotulo: 'Feminino',  curto: 'Ela', icone: ['00111100', '01000010', '01000010', '00111100', '00011000', '01111110', '00011000', '00011000'] }
+];
+/*
+  \ SERVE PARA: Os corpos-base que o personagem pode ter. O id é a chave usada em 'sexos' dentro das PARTES.
+  \ O primeiro (masculino) é o desenho principal de cada parte; os outros são variações guardadas em 'sexos'.
+  \ 'curto' é o texto das miniaturas (cabe no botão pequeno) e 'icone' (8x8) é o símbolo do botão Gênero no trilho: ele muda com a escolha.
+  \ Para criar mais um corpo-base: acrescente aqui e dê 'sexos: { <id>: { ... } }' às partes que mudam.
+*/
+
+const CATEGORIAS = [
+  { id: 'sexo',       nome: 'Gênero',     desc: 'O corpo-base do personagem: masculino ou feminino.', tipo: 'sexo' },
+  { id: 'corpo',      nome: 'Corpo',      desc: 'Altura e proporções: tronco, braços e pernas.', grupos: ['peito', 'ombros', 'bracos', 'abdomen', 'quadril', 'pernas', 'pes'], alturaGeral: true, perfis: true },
+  { id: 'cabeca',     nome: 'Cabeça',     desc: 'O formato da cabeça, acima e abaixo dos olhos.', grupos: ['testa', 'orelhas', 'bochecha'] },
+  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele e a opacidade do personagem.', tipo: 'cor' },
+  { id: 'rosto',      nome: 'Rosto',      desc: 'Olhos, sobrancelhas, nariz, boca e expressões.', grupos: ['olhos', 'sobrancelhas', 'nariz', 'boca'], expressoes: true },
+  { id: 'cabelo',     nome: 'Cabelo',     desc: 'Cortes, volumes e franjas.', bloqueado: true },
+  { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
+  { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', tipo: 'itens', busca: true },
+  { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', tipo: 'itens', busca: true },
+  { id: 'cenario',    nome: 'Cenário',    desc: 'A hora do dia da cena: manhã, meio-dia, tarde ou noite.', tipo: 'cenario' },
+  { id: 'animacoes',  nome: 'Animações',  desc: 'Andar, acenar e, quem sabe, um Hadouken.', bloqueado: true }
+];
+/*
+  \ SERVE PARA: Os botões do trilho da esquerda.
+  \   grupos      : quais GRUPOS aparecem na categoria, nesta ordem.
+  \   alturaGeral : true = o cartão 'Altura' aparece primeiro (só no Corpo).
+  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino;
+  \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, um cartão por item;
+  \                  'cenario' = o horário do dia (HORARIOS), que muda as cores do personagem e do fundo.
+  \   expressoes   : a guia ganha o cartão 'Expressões' (receitas prontas de EXPRESSOES) antes dos grupos.
+  \   perfis       : a guia ganha o cartão 'Perfis' (portes físicos prontos de PERFIS) no topo.
+  \   busca        : (roupas e acessórios) a guia tem a caixa de busca e os filtros por etiqueta, por causa da quantidade de itens.
+  \                  É também a lista de guias que o editor oferece ao criar um item novo.
+  \   bloqueado   : ainda não existe (mostra um esboço e o roteiro). Para liberar, tire o 'bloqueado' e dê os grupos.
+  \   selo        : etiqueta pequena no botão (ex.: 'prévia').
+*/
+
+const ROTEIRO = [
+  ['sexo', 'agora'], ['corpo', 'feito'], ['cabeca', 'feito'], ['cor', 'agora'], ['rosto', 'agora'], ['cabelo', 'depois'],
+  ['barba', 'depois'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'agora'], ['animacoes', 'depois']
+];
+/* \ SERVE PARA: A ordem das etapas do projeto (feito / agora / depois), mostrada nas categorias bloqueadas. */
+
+const ICONES_CATEGORIAS = {
+/* \ SERVE PARA: Os ícones do trilho em pixel art (8x8; 1 = pixel pintado, 0 = vazio). */
+  sexo:       SEXOS[0].icone,   // só o começo: atualizarIconeGenero() troca pelo símbolo do corpo-base escolhido
+  corpo:      ['00011000', '00011000', '00111100', '01011010', '00011000', '00111100', '00100100', '00100100'],
+  cabeca:     ['00111100', '01111110', '01111110', '01111110', '00111100', '00011000', '01111110', '11111111'],
+  cor:        ['00011000', '00111100', '01111110', '01111110', '11111011', '11110111', '01111110', '00111100'],
+  rosto:      ['01111110', '10000001', '10100101', '10000001', '10100101', '10011001', '10000001', '01111110'],
+  cabelo:     ['00111100', '01111110', '11111111', '11100111', '11000011', '10000001', '10000001', '00000000'],
+  barba:      ['00000000', '10000001', '10000001', '11000011', '11111111', '01111110', '00111100', '00011000'],
+  roupas:     ['01100110', '11111111', '11111111', '01111110', '00111100', '00111100', '00111100', '00111100'],
+  acessorios: ['00000000', '00000000', '11111111', '11100111', '11100111', '01000010', '00000000', '00000000'],
+  cenario:    ['00000110', '00000110', '00010000', '00111000', '01111100', '11111110', '11111111', '11111111'],
+  animacoes:  ['11111111', '10000001', '10110001', '10111001', '10111101', '10111001', '10110001', '11111111']
+};
+
+const ICONES_BOTOES = {
+/*
+  \ SERVE PARA: Os ícones em pixel art de TODOS os botões pequenos (desfazer, som, zoom, tema...). 1 = pixel pintado.
+  \ O botão de tema mostra para ONDE vai: no modo diurno aparece a lua (ir para o noturno); no noturno, o sol.
+*/
+  desfazer: ['001000000', '011000000', '111111100', '011111110', '001000011', '000000011', '000000011', '000001110', '000001100'],
+  som:      ['000011100', '000011110', '000010011', '000010001', '000010000', '011110000', '111110000', '111110000', '011100000'],
+  semSom:   ['000011100', '000011110', '000010011', '000010000', '000010000', '011110101', '111110010', '111110101', '011100000'],
+  menos:    ['00000000', '00000000', '00000000', '11111111', '11111111', '00000000', '00000000', '00000000'],
+  mais:     ['00011000', '00011000', '00011000', '11111111', '11111111', '00011000', '00011000', '00011000'],
+  centro:   ['000111100', '101000010', '110000001', '111000001', '000000001', '100000001', '010000010', '001111100', '000000000'],
+  lua:      ['000111000', '001110000', '011100000', '011100000', '011100000', '011110001', '001111110', '000111100', '000000000'],
+  sol:      ['000010000', '010000010', '000111000', '001111100', '101111101', '001111100', '000111000', '010000010', '000010000'],
+  recomecar:['000000000', '100010001', '100110011', '101110111', '111111111', '101110111', '100110011', '100010001', '000000000'],
+  aleatorio:['111111111', '100000001', '101000101', '100000001', '100010001', '100000001', '101000101', '100000001', '111111111'],
+  exportar: ['000010000', '000010000', '000010000', '001111100', '000111000', '000010000', '100000001', '100000001', '111111111'],
+  dev:      ['000000000', '000000000', '001000100', '010000010', '100000001', '010000010', '001000100', '000000000', '000000000'],
+  // as ferramentas do editor (coluna da direita da grade, modo Desenvolvedor)
+  pincel:   ['000000110', '000001111', '000011110', '000111100', '001111000', '011110000', '011100000', '110000000', '100000000'],
+  selecao:  ['111010111', '100000001', '100000001', '000000000', '100000001', '000000000', '100000001', '100000001', '111010111'],
+  ancora:   ['000111000', '000101000', '000111000', '000010000', '011111110', '000010000', '100010001', '010010010', '001111100'],
+  elastica: ['000010000', '000111000', '001111100', '000010000', '111111111', '000010000', '001111100', '000111000', '000010000'],
+  olho:     ['000000000', '000111000', '011000110', '100111001', '101111101', '100111001', '011000110', '000111000', '000000000'],
+  alvo:     ['001111100', '010000010', '100111001', '101000101', '101010101', '101000101', '100111001', '010000010', '001111100']
+};
+ICONES_BOTOES.refazer = ICONES_BOTOES.desfazer.map(linha => linha.split('').reverse().join(''));
+/* \ O refazer é o desfazer espelhado: cada linha de texto é lida de trás para frente. */
+
+const TONS_PELE = [
+/*
+  \ SERVE PARA: Os 7 tons de pele, do mais claro (1) ao mais escuro (7). Cada tom troca as cores 2 a 6 da PALETA.
+  \ A tela numera em sequência (1 a 7), porque o tom é uma escolha de cor e não um tamanho (antes era -3 a +3).
+  \   id    : o nome guardado no personagem salvo. Os ids não seguem a ordem dos números (pele0 é o -3, pele6 é o +3) porque
+  \           pele1 a pele5 já existiam: trocar os ids faria personagens salvos mudarem de cor.
+  \   cores : as 5 cores escritas à mão (2 = contorno mais escuro ... 5 = pele ... 6 = luz).
+  \           2 a 6 (antes -2 a +2) foram escolhidos pelo dono (05/12); 1 e 7 (antes -3 e +3) são uma proposta para ele ajustar.
+  \   base  : (opcional, no lugar de 'cores') só a cor da pele (a 5); as outras são calculadas (função rampaDoTom), como no tom livre.
+*/
+  { id: 'pele0', rotulo: '1', cores: ['#8a7a66', '#c4b5a0', '#dcd0bc', '#f2e8d8', '#fdf7ee'] },   // proposta: mais claro que o Edu
+  { id: 'pele1', rotulo: '2', cores: ['#7d6b52', '#b6a684', '#d0bd97', '#ead4aa', '#f7e9cb'] },   // cores do Edu, tiradas da tirinha
+  { id: 'pele2', rotulo: '3', cores: ['#6a5138', '#a08763', '#b89b73', '#d1b084', '#dcc4a2'] },
+  { id: 'pele3', rotulo: '4', cores: ['#53351e', '#846341', '#9b754f', '#b2875d', '#bc9976'] },
+  { id: 'pele4', rotulo: '5', cores: ['#391c0b', '#654428', '#795335', '#8e6241', '#997253'] },
+  { id: 'pele5', rotulo: '6', cores: ['#31180d', '#442815', '#553420', '#67422c', '#724f38'] },   // café
+  { id: 'pele6', rotulo: '7', cores: ['#1e0e07', '#2c180d', '#3a2216', '#4a2e1f', '#553828'] }    // proposta: mais escuro que o café
+];
+
+const CORES_MOLDE = ['#2b2b2b', '#555555', '#808080', '#aaaaaa', '#d5d5d5'];
+/* \ SERVE PARA: As cores 2 a 6 originais (o personagem cinza). É o 'Molde cinza' da aba Cor. */
+
+const FALAS = {
+/*
+  \ SERVE PARA: O que o personagem diz quando você mexe nele. Cada tipo de mudança tem a sua lista, e a frase é sorteada
+  \ (sem repetir a última, veja reagir). Acrescente frases à vontade: curtas (o balão tem 2 linhas) e na voz do personagem, que é humano.
+*/
+  inicio:    ['Oi! Vamos me montar?', 'Pronto para criar alguém novo?', 'Começa por onde?', 'Me deixa com a sua cara.',
+              'Ainda não tenho rosto... socorro!', 'Uma folha em branco, que emoção!'],
+  mais:      ['Opa, gostei!', 'Isso! Mais um pouco?', 'Ficou com mais presença.', 'Agora sim, encorpado!',
+              'Tô me sentindo poderoso.', 'Mais é mais!', 'Cabe mais um pouquinho?'],
+  menos:     ['Mais enxuto.', 'Leve e prático.', 'Hmm, discreto.', 'Menos é mais, né?', 'Sequinho!', 'Elegância é tudo.'],
+  alto:      ['Daqui de cima dá pra ver a TV melhor!', 'Cresci!', 'Cuidado com o batente da porta!', 'O ar aqui em cima é outro.',
+              'Agora alcanço a prateleira de cima.'],
+  baixo:     ['Cabe no sofá com folga.', 'Baixinho, mas estiloso.', 'Tamanho não é documento!', 'Perto do chão, longe dos problemas.',
+              'Agora ninguém me acha no esconde-esconde.'],
+  aleatorio: ['Quem é esse?!', 'Surpresa!', 'Gostei desse aí.', 'Visual novo!', 'Eu nem me reconheço!', 'Sorteio do dia!',
+              'Esse eu não esperava.', 'Roda a roleta de novo?'],
+  cor:       ['Gostei desse tom.', 'Combinou!', 'Pegou um solzinho?', 'Essa cor me caiu bem.', 'Uma cor nova, uma vida nova.'],
+  sexo:      ['Novo corpo, novo estilo!', 'Troca feita.', 'Me sinto outra pessoa!', 'Bora ver como fica.'],
+  estilo:    ['Estilo novo!', 'Mudei o visual.', 'Assim combina mais comigo.', 'Gostei desse jeito.'],
+  perfil:    ['Corpo novo!', 'Que tal esse porte?', 'Andei treinando...', 'Me sinto outra pessoa!', 'Esse é o meu tipo físico.'],
+  expressao: ['Fiz essa cara!', 'Como estou?', 'Hmm, combinou.', 'Treinei no espelho.', 'Essa cara diz tudo.',
+              'Melhor ângulo, né?'],
+  separar:   ['Cada lado com seu estilo.', 'Um pouco de assimetria!', 'Lado A, lado B.', 'Ninguém é perfeitamente simétrico.'],
+  unir:      ['Tudo simétrico de novo.', 'Equilíbrio restaurado.', 'Espelhinho!'],
+  breve:     ['Isso ainda está sendo desenhado...', 'Calma, em breve!', 'O lápis ainda tá na mão.', 'Volta aqui daqui a pouco!'],
+  padrao:    ['De volta ao começo.', 'Tudo zerado!', 'Começar de novo também é bom.', 'Página em branco outra vez.'],
+  opacidade: ['Tô sumindo!', 'Dá pra ver através de mim?', 'Modo discreto.', 'Uuuuh...'],
+  sem:       ['Assim fica mais limpo.', 'Sumiu!', 'Cadê? Cadê?', 'Ué, cadê aquilo que tava aqui?', 'Menos uma coisa pra lavar.'],
+  vestir:    ['Que tal?', 'Ficou bom em mim!', 'Visual novo!', 'Pronto pra sair!', 'Combina com o meu jeito.',
+              'Tá na moda isso?', 'Serviu certinho!'],
+  dentro:    ['Arrumadinho!', 'Pronto pra entrevista.', 'Camisa no lugar.', 'Do jeito que a vó gosta.'],
+  tirar:     ['Mais à vontade.', 'Tirei.', 'Ufa, que alívio.', 'Hora de lavar isso.', 'Ei, tá ventando aqui!'],
+  vazio:     ['Nada para desfazer.', 'Não tem mais volta, foi tudo.', 'Já tô no começo!']
+};
+
+const EXPRESSOES = [
+  { id: 'neutra',   rotulo: 'Neutra',   formas: { olhos: 0,  sobrancelhas: 0,  boca: 0 } },
+  { id: 'feliz',    rotulo: 'Feliz',    formas: { olhos: 0,  sobrancelhas: 1,  boca: 1 } },
+  { id: 'triste',   rotulo: 'Triste',   formas: { olhos: -1, sobrancelhas: 2,  boca: -2 } },
+  { id: 'brava',    rotulo: 'Brava',    formas: { olhos: 0,  sobrancelhas: -2, boca: -1 } },
+  { id: 'surpresa', rotulo: 'Surpresa', formas: { olhos: 2,  sobrancelhas: 1,  boca: 2 } }
+];
+/*
+  \ SERVE PARA: As expressões prontas do cartão 'Expressões'. Cada uma é uma receita: o nível de FORMATO de cada grupo do rosto
+  \ (os dois lados ficam iguais). Para criar outra, acrescente uma linha: serve qualquer grupo de GRUPOS (ex.: nariz: 1).
+  \ O cartão marca a expressão quando todas as partes estão exatamente na receita.
+*/
+
+const PERFIS = [
+  { id: 'magro',      rotulo: 'Magro',      formas: { ombros: -1, bracos: -2, peito: -1, abdomen: -2, quadril: -1, pernas: -2 }, estilos: { abdomen: 'liso' } },
+  { id: 'normal',     rotulo: 'Normal',     formas: { ombros: 0,  bracos: 0,  peito: 0,  abdomen: 0,  quadril: 0,  pernas: 0 },  estilos: { abdomen: 'liso' } },
+  { id: 'sarado',     rotulo: 'Sarado',     formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 0,  quadril: 0,  pernas: 1 },  estilos: { peito: 'definido', abdomen: 'sarado' } },
+  { id: 'gordo',      rotulo: 'Gordo',      formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 2,  quadril: 1,  pernas: 1 },  estilos: { abdomen: 'barriga' } },
+  { id: 'curvilinea', rotulo: 'Curvilínea', formas: { ombros: 0,  bracos: 0,  peito: 1,  abdomen: 0,  quadril: 1,  pernas: 0 },  sexo: 'feminino' }
+];
+/*
+  \ SERVE PARA: Os PERFIS de corpo (porte físico) do cartão 'Perfis' da guia Corpo. Como as Expressões, cada um é uma receita:
+  \   formas  : o nível (tamanho) de cada grupo de GRUPOS (os dois lados ficam iguais);
+  \   estilos : o estilo de cada grupo (ex.: abdomen: 'liso'). Estilo que ainda não foi desenhado em partes.js vale como
+  \             o natural, então a receita já funciona hoje e fica melhor sozinha quando a Arte desenhar o estilo.
+  \             Grupo da receita sem estilo aqui volta para o natural.
+  \   sexo    : (opcional) o perfil só aparece nesse corpo-base (a Curvilínea é só do feminino).
+  \ O comprimento e a altura geral não mudam: o perfil é o porte, não a altura. Para criar outro, acrescente uma linha.
+*/
+
+const NIVEIS = [-2, -1, 0, 1, 2];
+/* \ SERVE PARA: Os níveis padrão de uma fileira de miniaturas (altura e comprimento sempre usam estes cinco). */
+
+const FUNDOS = ['tirinha', 'verde', 'transparente'];
+
+const TELA_CELULAR = window.matchMedia('(max-width: 720px)');
+/*
+  \ SERVE PARA: Saber se a tela é de celular. TELA_CELULAR.matches é true quando a página tem até 720px de largura.
+  \ É o MESMO limite do bloco '@media (max-width: 720px)' do style.css: se mudar um, mude o outro.
+  \ No celular o painel fica "focado": só um cartão aberto por vez (veja criarCartao).
+*/
+/* \ SERVE PARA: Os fundos que existem. O nome é o mesmo usado no HTML (data-fundo) e no CSS. */
+
+
+// =============================================================================
+// ETAPA 8: A INTERFACE
+// =============================================================================
+
+// ---------- Atalhos ----------
+
+const $ = id => document.getElementById(id);
+/* \ SERVE PARA: Atalho: $('balao') é o mesmo que document.getElementById('balao'). */
+
+const comSinal = n => (n > 0 ? '+' + n : String(n));
+/* \ SERVE PARA: Escrever um nível com sinal: 2 -> '+2', -1 -> '-1', 0 -> '0'. */
+
+const sortear = lista => lista[Math.floor(Math.random() * lista.length)];
+/* \ SERVE PARA: Escolher um item qualquer de uma lista. */
+
+function criarElemento(tag, propriedades, filhos) {
+/*
+  \ SERVE PARA: Criar um elemento HTML de uma vez: a etiqueta, as propriedades e o que vai dentro.
+  \ Ex.: criarElemento('span', { className: 'selo', textContent: 'em breve' })
+  \ COMO FUNCIONA: cria o elemento, copia as propriedades (Object.assign) e põe os filhos dentro, na ordem.
+*/
+  const elemento = document.createElement(tag);
+  Object.assign(elemento, propriedades || {});
+  (filhos || []).forEach(filho => elemento.append(filho));
+  return elemento;
+}
+
+function svgPixels(linhas) {
+/* \ SERVE PARA: Transformar uma lista de linhas de '0' e '1' em quadradinhos SVG (um <rect> por pixel pintado). */
+  let svg = '';
+  linhas.forEach((linha, y) => {
+    for (let x = 0; x < linha.length; x++) {
+      if (linha[x] !== '0') svg += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="currentColor"/>';
+    }
+  });
+  return svg;
+}
+
+function porIcone(botao, nomeIcone) {
+/*
+  \ SERVE PARA: Pôr (ou trocar) o ícone em pixel art de um botão, sem apagar o texto dele.
+  \ COMO FUNCIONA: tira o <svg> antigo, se houver, e põe o novo no começo do botão. O <span class="bt-texto">
+  \ (quando existe) continua lá: no computador aparecem ícone + texto; no celular o CSS esconde o texto.
+  \ É a ÚNICA função que desenha ícones nos botões (desfazer, som, tema, recomeçar...).
+*/
+  const antigo = botao.querySelector('svg');
+  if (antigo) antigo.remove();
+  botao.insertAdjacentHTML('afterbegin', iconeSvg(ICONES_BOTOES[nomeIcone]));
+}
+
+function iconeSvg(linhas) {
+/*
+  \ SERVE PARA: Um ícone em pixel art pronto para pôr num botão (<svg> com os quadradinhos).
+  \ shape-rendering="crispEdges" deixa as bordas retas; fill="currentColor" usa a cor do texto do botão (troca no modo noturno).
+*/
+  return '<svg viewBox="0 0 ' + linhas[0].length + ' ' + linhas.length + '" shape-rendering="crispEdges" aria-hidden="true">' + svgPixels(linhas) + '</svg>';
+}
+
+
+// ---------- Miniaturas: o personagem fotografado em cada opção ----------
+
+function guardarEstadoRapido() {
+/* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, estilos, corpo-base, cores, horário do dia, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, horario: horarioAtual, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
+}
+
+function voltarEstadoRapido(copia) {
+/* \ SERVE PARA: Voltar a cópia feita por guardarEstadoRapido (sem histórico, sem redesenhar). */
+  Object.assign(formas, copia.formas);
+  Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
+  Object.assign(comprimentos, copia.comprimentos);
+  Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);
+  Object.assign(estilosEscolhidos, copia.estilos);
+  forcaDaTemperatura = copia.temperatura;
+  horarioAtual = copia.horario;
+  sexoAtual = copia.sexo;
+  copia.paleta.forEach((cor, i) => { PALETA[i] = cor; });
+  itensVestidos.clear();
+  copia.itens.forEach(idItem => itensVestidos.add(idItem));
+  itensPorDentro.clear();
+  copia.porDentro.forEach(idItem => itensPorDentro.add(idItem));
+  partesOcultas.clear();
+  copia.sem.forEach(nome => partesOcultas.add(nome));
+}
+
+function vestirManequim() {
+/*
+  \ SERVE PARA: Deixar o personagem com as cores de MANEQUIM para uma foto do painel (0-06-013): o molde cinza, sem a
+  \ temperatura das sombras, ao meio-dia e, enquanto pintandoManequim estiver ligado, com as roupas na cor padrão do modelo.
+  \ Só para fotos: quem chama guarda o estado antes (guardarEstadoRapido) e volta depois (voltarEstadoRapido).
+*/
+  CORES_MOLDE.forEach((cor, i) => { PALETA[i + 2] = cor; });
+  forcaDaTemperatura = 0;
+  horarioAtual = 'meiodia';
+}
+
+function renderizarFileira(fileira) {
+/*
+  \ SERVE PARA: Fotografar cada opção de uma fileira de miniaturas, todas com o MESMO recorte (para dar para comparar).
+  \ As fotos saem em cinza, como um manequim (vestirManequim), menos nas fileiras de cor (comCor: tom, temperatura e horário),
+  \ que existem justamente para mostrar a cor.
+  \ ETAPAS:
+  \   1. Guarda o estado de agora.
+  \   2. Simula cada opção e mede onde as partes da fileira ficam; junta tudo num retângulo só.
+  \   3. Transforma esse retângulo num quadrado (com 2 pixels de folga, no mínimo 14x14) centralizado nas partes.
+  \   4. Simula cada opção de novo, veste o manequim (se não for fileira de cor), monta o personagem e copia o quadrado para a miniatura dela.
+  \   5. Volta o estado de agora. (A miniatura do título do cartão é outra coisa: veja renderizarIdentificacao.)
+*/
+  const estadoReal = guardarEstadoRapido();
+  let x1 = 64, y1 = 64, x2 = 0, y2 = 0;
+  fileira.valores.forEach(valor => {
+    voltarEstadoRapido(estadoReal);
+    fileira.simular(valor);
+    const caixa = caixaDasPartes(fileira.partesFoco);
+    x1 = Math.min(x1, caixa[0]); y1 = Math.min(y1, caixa[1]);
+    x2 = Math.max(x2, caixa[2]); y2 = Math.max(y2, caixa[3]);
+  });
+
+  const lado = Math.min(64, Math.max(14, Math.max(x2 - x1, y2 - y1) + 4));
+  const recorteX = Math.max(0, Math.min(64 - lado, Math.round((x1 + x2 - lado) / 2)));
+  const recorteY = Math.max(0, Math.min(64 - lado, Math.round((y1 + y2 - lado) / 2)));
+  const fotografar = miniatura => {
+    miniatura.width = miniatura.height = lado;
+    const pincel = miniatura.getContext('2d');
+    pincel.imageSmoothingEnabled = false;
+    pincel.clearRect(0, 0, lado, lado);
+    pincel.drawImage(canvasMontagem, recorteX, recorteY, lado, lado, 0, 0, lado, lado);
+  };
+
+  fileira.valores.forEach((valor, i) => {
+    voltarEstadoRapido(estadoReal);
+    fileira.simular(valor);
+    if (!fileira.comCor) vestirManequim();
+    pintandoManequim = !fileira.comCor;
+    montarPersonagem();
+    pintandoManequim = false;
+    fotografar(fileira.miniaturas[i]);
+  });
+  voltarEstadoRapido(estadoReal);
+}
+
+function partesDeIdentificacao(lista) {
+/*
+  \ SERVE PARA: As partes que a miniatura de identificação recorta. Num par (esquerda e direita), fica só o lado DIREITO
+  \ do corpo (o que aparece à esquerda da tela): ex.: Braços -> só bracoDir. Vale também para as peças das roupas.
+  \ Sem lista (null) = o corpo todo.
+*/
+  if (!lista) return null;
+  return lista.filter(nome => !(/Esq$/.test(nome) && lista.includes(nome.replace(/Esq$/, 'Dir'))));
+}
+
+function renderizarIdentificacao(identificacao) {
+/*
+  \ SERVE PARA: Fotografar a miniatura de identificação do título de um cartão: sempre a ARTE PADRÃO (todas as partes
+  \ no nível 0, estilo natural, sem roupa), no gênero de agora e em cinza, como um MANEQUIM (0-06-013): sem o tom de
+  \ pele, a temperatura e o horário do dia; as roupas na cor padrão do modelo, não na escolhida. Não muda quando você mexe no personagem: ela
+  \ serve para reconhecer o cartão de primeira.
+  \ ROSTO: as partes do rosto (olhos, sobrancelhas, nariz, boca) só aparecem se forem do próprio cartão. Assim os
+  \ cartões do Corpo, da Cabeça e da Cor mostram o personagem sem rosto, e o cartão Olhos mostra só o olho.
+  \ PARTES PEQUENAS: o quadrado mínimo é de 8x8 (e não 14x14, como nas fileiras), para a parte encher a miniatura.
+  \ ETAPAS:
+  \   1. Se nada que muda a foto mudou (gênero e opacidades), não faz nada (economiza tempo).
+  \   2. Guarda o estado de agora e monta o personagem padrão em cinza (vestirManequim e pintandoManequim),
+  \      escondendo as partes do rosto que não são do cartão;
+  \      'preparar' acrescenta o que o cartão pedir (ex.: vestir um modelo).
+  \   3. Recorta um quadrado em volta das partes (2 pixels de folga, no mínimo 8x8) e copia para a miniatura.
+  \   4. Volta o estado de agora.
+*/
+  const chave = [sexoAtual, JSON.stringify(opacidadesEscolhidas)].join('|');
+  if (identificacao.chave === chave) return;
+  identificacao.chave = chave;
+  const estadoReal = guardarEstadoRapido();
+  vestirManequim();
+  partesDoCorpo().forEach(nome => { formas[nome] = limitarNivel(0, nome); });
+  Object.keys(comprimentos).forEach(nome => delete comprimentos[nome]);
+  Object.keys(estilosEscolhidos).forEach(nome => delete estilosEscolhidos[nome]);   // a arte padrão usa o estilo natural
+  partesOcultas.clear();
+  const partesDoCartao = identificacao.partes || [];
+  partesOpcionais().filter(nome => !partesDoCartao.includes(nome)).forEach(nome => partesOcultas.add(nome));   // o rosto só entra se for do cartão
+  itensVestidos.clear();
+  itensPorDentro.clear();
+  if (identificacao.preparar) identificacao.preparar();
+  pintandoManequim = true;
+  montarPersonagem();
+  pintandoManequim = false;
+  const [x1, y1, x2, y2] = caixaDasPartes(identificacao.partes || undefined);
+  const lado = Math.min(64, Math.max(8, Math.max(x2 - x1, y2 - y1) + 4));
+  const recorteX = Math.max(0, Math.min(64 - lado, Math.round((x1 + x2 - lado) / 2)));
+  const recorteY = Math.max(0, Math.min(64 - lado, Math.round((y1 + y2 - lado) / 2)));
+  identificacao.canvas.width = identificacao.canvas.height = lado;
+  const pincel = identificacao.canvas.getContext('2d');
+  pincel.imageSmoothingEnabled = false;
+  pincel.clearRect(0, 0, lado, lado);
+  pincel.drawImage(canvasMontagem, recorteX, recorteY, lado, lado, 0, 0, lado, lado);
+  voltarEstadoRapido(estadoReal);
+}
+
+let pedidoMiniaturas = 0;
+function agendarMiniaturas() {
+/*
+  \ SERVE PARA: Refazer as miniaturas no próximo quadro de animação do navegador.
+  \ COMO FUNCIONA: várias mudanças seguidas pedem várias vezes, mas só a primeira agenda; as fotos saem uma vez só.
+  \ No fim redesenha o quadro, porque as fotos usaram a folha de montagem como rascunho.
+*/
+  if (pedidoMiniaturas) return;
+  pedidoMiniaturas = requestAnimationFrame(() => {
+    pedidoMiniaturas = 0;
+    fileirasDeMiniaturas.forEach(renderizarFileira);
+    identificacoesDoPainel.forEach(renderizarIdentificacao);
+    desenharTudo();
+  });
+}
+
+
+// ---------- Peças do painel ----------
+
+function criarFileira(config) {
+/*
+  \ SERVE PARA: Uma fileira de miniaturas clicáveis (funciona como botões de rádio: só uma fica escolhida).
+  \ RECEBE um objeto com:
+  \   rotulo     : o nome da fileira (ex.: 'Formato').
+  \   valores    : as opções (padrão: os níveis -2 a +2). rotulos: o texto de cada uma (padrão: o nível com sinal).
+  \   lerValor   : função que diz qual opção está escolhida agora.
+  \   escolher   : função que muda de verdade (com histórico), ao clicar.
+  \   simular    : função que muda só para a foto da miniatura (sem histórico).
+  \   partesFoco : as partes que a miniatura recorta (null = o corpo todo).
+  \   comCor     : true nas fileiras que mostram COR (tom, temperatura, horário): as fotos não saem em cinza de manequim.
+  \ A opção de valor 'sem' (partes que podem faltar, como os olhos) ganha a classe .mini-sem: um visual próprio, para ser notada.
+  \ ETAPAS:
+  \   1. Monta o cabeçalho (nome + valor atual) e um botão com <canvas> para cada opção.
+  \   2. Liga as setas do teclado (trocam a opção, como num grupo de rádio).
+  \   3. Registra a fileira para as fotos e um atualizador que marca a opção ativa e rola até ela, se precisar.
+  \ DEVOLVE: a caixa da fileira (com .fileira para o cartão usar a foto dela no título).
+*/
+  const valores = config.valores || NIVEIS;
+  const rotulos = config.rotulos || valores.map(comSinal);
+  const textoValor = criarElemento('span', { className: 'seletor-valor' });
+  const cabecalho = criarElemento('div', { className: 'seletor-cab' }, [criarElemento('span', { className: 'seletor-nome', textContent: config.rotulo }), textoValor]);
+  const fila = criarElemento('div', { className: 'miniaturas' });
+  fila.setAttribute('role', 'radiogroup');
+  fila.style.setProperty('--vistas', Math.max(5, Math.min(7, valores.length)));   // até 7 opções, todas ficam à vista (veja .miniaturas no CSS)
+  fila.setAttribute('aria-label', config.rotulo);
+
+  const miniaturas = [], botoes = [];
+  valores.forEach((valor, i) => {
+    const miniatura = criarElemento('canvas', { width: 16, height: 16 });
+    const botao = criarElemento('button', { type: 'button', className: valor === 'sem' ? 'mini mini-sem' : 'mini', onclick: () => config.escolher(valor) },
+      [miniatura, criarElemento('span', { className: 'mini-num', textContent: rotulos[i] })]);
+    botao.setAttribute('role', 'radio');
+    botao.setAttribute('aria-label', config.rotulo + ': ' + rotulos[i]);
+    fila.append(botao);
+    miniaturas.push(miniatura);
+    botoes.push(botao);
+  });
+
+  fila.addEventListener('keydown', evento => {
+    const passo = (evento.key === 'ArrowRight' || evento.key === 'ArrowUp') ? 1
+      : (evento.key === 'ArrowLeft' || evento.key === 'ArrowDown') ? -1 : 0;
+    if (!passo) return;
+    evento.preventDefault();
+    const atual = valores.indexOf(config.lerValor());
+    const novo = Math.max(0, Math.min(valores.length - 1, (atual < 0 ? Math.floor(valores.length / 2) : atual) + passo));
+    config.escolher(valores[novo]);
+    botoes[novo].focus();
+  });
+
+  const caixa = criarElemento('div', { className: 'seletor' }, [cabecalho, fila]);
+  const fileira = { miniaturas: miniaturas, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, comCor: !!config.comCor };
+  fileirasDeMiniaturas.push(fileira);
+  caixa.fileira = fileira;
+
+  atualizadoresDoPainel.push(() => {
+    const escolhida = valores.indexOf(config.lerValor());
+    textoValor.textContent = escolhida < 0 ? '--' : rotulos[escolhida];
+    botoes.forEach((botao, i) => {
+      const ligado = i === escolhida;
+      botao.classList.toggle('ativo', ligado);
+      botao.setAttribute('aria-checked', ligado ? 'true' : 'false');
+      // Só um botão da fileira recebe o Tab (o escolhido, ou o do meio se nenhum estiver): as setas fazem o resto.
+      botao.tabIndex = (ligado || (escolhida < 0 && i === Math.floor(valores.length / 2))) ? 0 : -1;
+    });
+    if (escolhida >= 0 && fila.scrollWidth > fila.clientWidth) {
+      // Fileira com mais de 7 opções: rola de lado até a escolhida ficar à vista (sem mexer na página).
+      // A posição do botão é medida em relação à própria fileira (getBoundingClientRect), não à página.
+      const botao = botoes[escolhida];
+      const esquerda = botao.getBoundingClientRect().left - fila.getBoundingClientRect().left + fila.scrollLeft;
+      if (esquerda < fila.scrollLeft) fila.scrollLeft = esquerda - 4;
+      else if (esquerda + botao.offsetWidth > fila.scrollLeft + fila.clientWidth) fila.scrollLeft = esquerda + botao.offsetWidth - fila.clientWidth + 8;
+    }
+  });
+  return caixa;
+}
+
+function criarChave(texto, aoMudar) {
+/*
+  \ SERVE PARA: Um interruptor (como o 'Separar esquerda e direita').
+  \ COMO FUNCIONA: por baixo é um checkbox escondido; o trilho com a bolinha é desenhado pelo CSS (.chave-trilho).
+  \ DEVOLVE: { rotulo, caixa } (o rótulo vai para a tela; a caixa é o checkbox, para marcar ou desmarcar).
+*/
+  const caixa = criarElemento('input', { type: 'checkbox', onchange: () => aoMudar(caixa.checked) });
+  const rotulo = criarElemento('label', { className: 'chave' }, [caixa, criarElemento('span', { className: 'chave-trilho' }), document.createTextNode(texto)]);
+  return { rotulo: rotulo, caixa: caixa };
+}
+
+function criarCartao(config) {
+/*
+  \ SERVE PARA: A "casca" de todo cartão que abre e fecha.
+  \ RECEBE: { id, titulo, partesFoco, montarConteudo(caixa), resumo(), identificacao (opcional) }.
+  \   identificacao: { partes, preparar, osDoisLados }. 'osDoisLados: true' mantém os dois lados de um par na foto
+  \   (as Expressões mostram o rosto inteiro); sem ele, num par fica só o lado direito do corpo.
+  \   Fechado: miniatura de identificação + título + resumo + setinha.
+  \   A miniatura do título é FIXA: a arte padrão das partes do cartão (veja renderizarIdentificacao). 'identificacao'
+  \   pode trocar as partes e preparar o personagem da foto ({ partes, preparar() }; ex.: o cartão de um tipo de roupa
+  \   veste o primeiro modelo).
+  \   Aberto : o conteúdo (as fileiras), montado por 'montarConteudo'.
+  \ ETAPAS:
+  \   1. Monta o cabeçalho (um botão do tamanho da linha toda) e a caixa do conteúdo.
+  \   2. Chama montarConteudo e registra a miniatura de identificação do título.
+  \   3. Ao clicar, abre ou fecha. Ao ABRIR, as partes do cartão piscam no desenho e toca um bip.
+  \      No celular, abrir um cartão fecha os outros e rola a tela até ele (o painel fica focado numa parte só).
+  \   4. Registra um atualizador que mantém a classe 'aberto', o aria-expanded e o resumo em dia.
+*/
+  const miniatura = criarElemento('canvas', { className: 'cartao-mini', width: 16, height: 16 });
+  const resumo = criarElemento('span', { className: 'cartao-resumo' });
+  const seta = criarElemento('span', { className: 'seta' });   // a setinha (desenhada no CSS)
+  seta.setAttribute('aria-hidden', 'true');
+  const cabecalho = criarElemento('button', { type: 'button', className: 'cartao-cab' }, [
+    miniatura,
+    criarElemento('span', { className: 'cartao-textos' }, [criarElemento('span', { className: 'cartao-titulo', textContent: config.titulo }), resumo]),
+    seta
+  ]);
+  const conteudo = criarElemento('div', { className: 'cartao-corpo', id: 'corpo-' + config.id });
+  cabecalho.setAttribute('aria-controls', conteudo.id);
+  const cartao = criarElemento('article', { className: 'cartao' }, [cabecalho, conteudo]);
+
+  config.montarConteudo(conteudo);
+  const identificacao = config.identificacao || { partes: config.partesFoco };
+  const partesDaFoto = identificacao.osDoisLados ? identificacao.partes : partesDeIdentificacao(identificacao.partes);
+  identificacoesDoPainel.push({ canvas: miniatura, partes: partesDaFoto, preparar: identificacao.preparar || null, chave: '' });
+
+  const mostrarAbertoOuFechado = () => {
+    const aberto = cartoesAbertos.has(config.id);
+    cartao.classList.toggle('aberto', aberto);
+    conteudo.hidden = !aberto;
+    cabecalho.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    cabecalho.title = aberto ? 'Esconder as variações' : 'Ver as variações';
+  };
+  cabecalho.onclick = () => {
+    const abrir = !cartoesAbertos.has(config.id);
+    if (abrir && TELA_CELULAR.matches) idsDosCartoesQueAbrem().forEach(id => cartoesAbertos.delete(id));   // celular: fecha os outros
+    if (abrir) cartoesAbertos.add(config.id); else cartoesAbertos.delete(config.id);
+    atualizarTela();   // atualiza TODOS os cartões (no celular, os outros acabaram de fechar)
+    if (abrir) {
+      realcar(config.partesFoco, true);
+      tocarBip(3, 'triangle');
+      if (TELA_CELULAR.matches) cartao.scrollIntoView({ block: 'start', behavior: 'smooth' });   // traz o cartão para logo abaixo do quadro
+    }
+  };
+  atualizadoresDoPainel.push(() => { mostrarAbertoOuFechado(); resumo.textContent = config.resumo(); });
+  return cartao;
+}
+
+function cartaoEmBreve(titulo) {
+/* \ SERVE PARA: Um cartão tracejado, que não abre, para partes que ainda não têm variações. */
+  return criarElemento('article', { className: 'cartao cartao-breve' }, [
+    criarElemento('div', { className: 'cartao-cab' }, [
+      criarElemento('span', { className: 'cartao-textos' }, [criarElemento('span', { className: 'cartao-titulo', textContent: titulo })]),
+      criarElemento('span', { className: 'selo', textContent: 'variações em breve' })
+    ])
+  ]);
+}
+
+function criarLinhaDeCor(rotulo, nomes, letra) {
+/*
+  \ SERVE PARA: A linha de cor de uma área (letra) no cartão: amostras (as 'opcoes'), um seletor livre e o botão 'Padrão' (volta à cor do código).
+  \ RECEBE: o nome da linha, as partes que ela pinta de uma vez (o grupo unido) ou só uma (um lado) e a letra da área.
+*/
+  const opcoes = PARTES[nomes[0]].cores[letra].opcoes;
+  const amostras = opcoes.map(hex => criarElemento('button', {
+    type: 'button', className: 'amostra', title: hex, onclick: () => definirCor(nomes, letra, hex)
+  }));
+  amostras.forEach((botao, i) => { botao.style.backgroundColor = opcoes[i]; botao.setAttribute('aria-label', 'Cor ' + opcoes[i]); });
+  const livre = criarElemento('input', { type: 'color', className: 'cor-livre', title: 'Escolher outra cor' });
+  livre.oninput = () => definirCor(nomes, letra, livre.value, true);
+  const padrao = criarElemento('button', { type: 'button', className: 'bt bt-pequeno', textContent: 'Padrão', title: 'Volta à cor padrão do código', onclick: () => definirCor(nomes, letra, null) });
+  const linha = criarElemento('div', { className: 'cor-linha' }, [
+    criarElemento('span', { className: 'seletor-nome', textContent: rotulo }),
+    criarElemento('div', { className: 'amostras' }, amostras.concat([livre, padrao])),
+    criarControleDeOpacidade(nomes, letra)
+  ]);
+  atualizadoresDoPainel.push(() => {
+    const atual = corDaArea(nomes[0], letra).toLowerCase();
+    amostras.forEach((botao, i) => botao.classList.toggle('ativa', opcoes[i].toLowerCase() === atual));
+    livre.value = atual;
+    padrao.disabled = nomes.every(nome => !(coresDasPartes[donoDaCor(nome)] && coresDasPartes[donoDaCor(nome)][letra]));
+  });
+  return linha;
+}
+
+function criarDeslizanteDeOpacidade(rotulo, minimo, lerValor, aoMudar) {
+/*
+  \ SERVE PARA: Um deslizante de opacidade (de 'minimo' a 100%, de 5 em 5), com o número ao lado. É o mesmo para as
+  \ áreas de cor (criarControleDeOpacidade) e para o personagem inteiro (criarCartaoOpacidade).
+  \ RECEBE: o texto da esquerda, o mínimo (%), lerValor() = a opacidade de agora (0 a 1) e aoMudar(valor 0 a 1).
+  \ O deslizante se põe no valor de agora a cada atualização do painel (também depois do Desfazer).
+*/
+  const deslizante = criarElemento('input', { type: 'range', className: 'opacidade-deslizante', min: minimo, max: 100, step: 5, ariaLabel: rotulo });
+  const numero = criarElemento('span', { className: 'opacidade-numero' });
+  deslizante.oninput = () => { numero.textContent = deslizante.value + '%'; aoMudar(Number(deslizante.value) / 100); };
+  atualizadoresDoPainel.push(() => {
+    deslizante.value = Math.round(lerValor() * 100);
+    numero.textContent = deslizante.value + '%';
+  });
+  return criarElemento('div', { className: 'opacidade-linha' }, [criarElemento('span', { className: 'opacidade-rotulo', textContent: rotulo }), deslizante, numero]);
+}
+
+function criarControleDeOpacidade(nomes, letra) {
+/*
+  \ SERVE PARA: A linha "Opacidade" debaixo de cada linha de cor (roupas, acessórios, olhos, sobrancelhas, boca...), de 0 a 100%.
+  \ Vale para o item inteiro (todas as peças), como a cor. A escolha fica salva no personagem e entra no Desfazer.
+*/
+  return criarDeslizanteDeOpacidade('Opacidade', 0, () => alfaDaArea(nomes[0], letra), valor => definirOpacidade(nomes, letra, valor, true));
+}
+
+function criarCartaoOpacidade() {
+/*
+  \ SERVE PARA: O cartão "Opacidade" da guia Cor: deixa o personagem INTEIRO transparente (de 10 a 100%), no quadro e no PNG.
+  \ A transparência é aplicada uma vez só, sobre o personagem já montado (carimbarPersonagem): não aparecem emendas entre as partes.
+*/
+  return criarCartao({
+    id: 'opacidade',
+    titulo: 'Opacidade',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      caixa.append(criarDeslizanteDeOpacidade('Personagem', 10, () => opacidadeDoPersonagem, valor => definirOpacidadeDoPersonagem(valor, true)),
+        criarElemento('p', { className: 'dica', textContent: 'Deixa o personagem inteiro transparente, de uma vez. O PNG exportado sai igual.' }));
+      return null;
+    },
+    resumo: () => Math.round(opacidadeDoPersonagem * 100) + '%'
+  });
+}
+
+function criarCartaoPerfis() {
+/*
+  \ SERVE PARA: O cartão 'Perfis' da guia Corpo: uma foto do corpo inteiro para cada perfil de PERFIS (Magro, Normal...),
+  \ só os que servem no gênero de agora. Um clique muda o porte todo; depois dá para ajustar cada parte no cartão dela.
+*/
+  const perfis = perfisDoSexo();
+  const partes = [...new Set(perfis.flatMap(perfil => Object.keys(perfil.formas)))].flatMap(id => GRUPOS.find(g => g.id === id).partes);
+  return criarCartao({
+    id: 'perfis',
+    titulo: 'Perfis',
+    partesFoco: partes,
+    identificacao: { partes: partes, osDoisLados: true },   // a foto do título mostra o tronco inteiro (os dois braços)
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Porte físico', partesFoco: null,
+        valores: perfis.map(perfil => perfil.id), rotulos: perfis.map(perfil => perfil.rotulo),
+        lerValor: perfilAtual,
+        escolher: id => definirPerfil(PERFIS.find(perfil => perfil.id === id)),
+        simular: id => aplicarPerfil(PERFIS.find(perfil => perfil.id === id))
+      });
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Muda ombros, braços, busto, abdômen, quadril e pernas de uma vez. A altura não muda.' }));
+      return fileira;
+    },
+    resumo: () => { const id = perfilAtual(); return id ? PERFIS.find(perfil => perfil.id === id).rotulo : 'Personalizado'; }
+  });
+}
+
+function criarCartaoExpressoes() {
+/* \ SERVE PARA: O cartão 'Expressões' da guia Rosto: uma miniatura do rosto para cada receita de EXPRESSOES. */
+  const partes = [...new Set(EXPRESSOES.flatMap(e => Object.keys(e.formas)))].flatMap(id => GRUPOS.find(g => g.id === id).partes);
+  const estados = EXPRESSOES.map(() => null);
+  return criarCartao({
+    id: 'expressoes',
+    titulo: 'Expressões',
+    partesFoco: partes,
+    identificacao: { partes: partes, osDoisLados: true },   // a foto do título mostra o rosto inteiro (os dois olhos)
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Receitas prontas', partesFoco: partes,
+        valores: EXPRESSOES.map(e => e.id), rotulos: EXPRESSOES.map(e => e.rotulo),
+        lerValor: expressaoAtual,
+        escolher: id => definirExpressao(EXPRESSOES.find(e => e.id === id)),
+        simular: id => Object.keys(EXPRESSOES.find(e => e.id === id).formas).forEach(idGrupo =>
+          GRUPOS.find(g => g.id === idGrupo).partes.forEach(nome => { formas[nome] = limitarNivel(EXPRESSOES.find(e => e.id === id).formas[idGrupo], nome); partesOcultas.delete(nome); }))
+      });
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Muda olhos, sobrancelhas e boca de uma vez. Depois dá para ajustar cada um no cartão dele.' }));
+      return fileira;
+    },
+    resumo: () => { const id = expressaoAtual(); return id ? EXPRESSOES.find(e => e.id === id).rotulo : 'Personalizada'; }
+  });
+}
+
+function fileiraDeFormato(rotulo, nomes, niveis) {
+/*
+  \ SERVE PARA: A configuração de uma fileira 'Formato' (a do grupo unido ou a de um lado), para criarFileira.
+  \ É uma função só para as duas, de propósito. Num grupo com 'opcional', a fileira começa com a opção 'Sem'
+  \ (o personagem fica sem a parte); escolher um nível traz a parte de volta.
+*/
+  const grupo = grupoDaParte(nomes[0]);
+  const opcional = !!(grupo && grupo.opcional);
+  const valores = (opcional ? ['sem'] : []).concat(niveis);
+  return {
+    rotulo: rotulo, valores: valores, rotulos: valores.map(valor => (valor === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : textoDoNivel(nomes[0], valor))), partesFoco: nomes,
+    lerValor: () => valorDaFileira(nomes),
+    escolher: valor => (valor === 'sem' ? definirSem(nomes) : definirForma(nomes, valor)),
+    simular: valor => nomes.forEach(nome => {
+      if (valor === 'sem') { partesOcultas.add(nome); return; }
+      partesOcultas.delete(nome);
+      formas[nome] = limitarNivel(valor, nome);
+    })
+  };
+}
+
+function criarCartaoGrupo(grupo) {
+/*
+  \ SERVE PARA: O cartão de QUALQUER grupo (Testa, Busto, Braços...). É uma função só para todos, de propósito:
+  \ o que um cartão ganha, todos ganham.
+  \ ETAPAS:
+  \   1. Descobre o que o grupo tem: formas para escolher? comprimento próprio? Nada disso = cartão 'em breve'.
+  \   2. Grupo com 2 partes e formas: interruptor 'Separar' + uma fileira 'Formato' unida + uma fileira por lado.
+  \   3. Grupo com estilos (partes com 'estilos' em partes.js): fileira 'Estilo' (Natural, Liso...), a PRIMEIRA do cartão,
+  \      antes do formato (pedido do dono: primeiro o jeito da parte, depois o tamanho).
+  \      Grupo com comprimento: fileira 'Comprimento' (as partes que copiam o comprimento piscam junto nas fotos).
+  \   4. Registra um atualizador que mostra a fileira unida OU as dos lados, conforme o interruptor.
+  \   5. O resumo do título diz o estilo (se não for o natural), o formato (ou os dois lados) e o comprimento.
+*/
+  const partes = grupo.partes;
+  const temForma = partes.some(temFormas);
+  const temComprimento = partes.every(temComprimentoProprio);
+  const temEstilo = idsDosEstilos(partes[0]).length > 1;   // além do natural, algum estilo desenhado em partes.js
+  if (!temForma && !temComprimento && !temEstilo) return cartaoEmBreve(grupo.rotulo);
+  const podeSeparar = temForma && partes.length > 1;
+  const letras = areasDaParte(partes[0]);   // as áreas de cor do grupo (as partes do grupo têm as mesmas)
+
+  return criarCartao({
+    id: grupo.id,
+    titulo: grupo.rotulo,
+    partesFoco: partes,
+    montarConteudo: caixa => {
+      let primeira = null, chave = null, fileiraUnida = null, fileirasLados = [], coresUnidas = [], coresLados = [];
+
+      if (temEstilo) {
+        const ids = idsDosEstilos(partes[0]);
+        const fileiraEstilo = criarFileira({
+          rotulo: 'Estilo', partesFoco: partes,
+          valores: ids, rotulos: ids.map(id => rotuloDoEstilo(partes[0], id)),
+          lerValor: () => estilosEscolhidos[partes[0]] || 'natural',
+          escolher: id => definirEstilo(partes, id),
+          simular: id => partes.forEach(nome => { if (id === 'natural') delete estilosEscolhidos[nome]; else estilosEscolhidos[nome] = id; })
+        });
+        caixa.append(fileiraEstilo);
+        primeira = fileiraEstilo;
+      }
+      if (podeSeparar) {
+        chave = criarChave('Separar esquerda e direita', marcado => alternarSeparacao(grupo, marcado));
+        caixa.append(chave.rotulo);
+      }
+      if (temForma) {
+        fileiraUnida = criarFileira(fileiraDeFormato(grupo.sequencia ? 'Modelo' : 'Formato', partes, niveisDoGrupo(partes)));
+        caixa.append(fileiraUnida);
+        primeira = primeira || fileiraUnida;
+      }
+      if (podeSeparar) {
+        fileirasLados = partes.map((nome, i) => criarFileira(fileiraDeFormato(grupo.rotulosPartes[i], [nome], niveisDaParte(nome))));
+        fileirasLados.forEach(fileira => caixa.append(fileira));
+      }
+      letras.forEach(letra => {   // a cor segue o interruptor 'Separar', como as formas (uma linha por área)
+        const nomeDaArea = PARTES[partes[0]].cores[letra].rotulo;
+        const unida = criarLinhaDeCor('Cor · ' + nomeDaArea, partes, letra);
+        coresUnidas.push(unida);
+        caixa.append(unida);
+        if (podeSeparar) {
+          partes.forEach((nome, i) => {
+            const linha = criarLinhaDeCor(nomeDaArea + ' · ' + grupo.rotulosPartes[i], [nome], letra);
+            coresLados.push(linha);
+            caixa.append(linha);
+          });
+        }
+      });
+      if (temComprimento) {
+        const fileiraComprimento = criarFileira({
+          rotulo: 'Comprimento', partesFoco: comSeguidores(partes),
+          lerValor: () => comprimentos[partes[0]] || 0,
+          escolher: nivel => definirComprimento(partes, nivel),
+          simular: nivel => { partes.forEach(nome => { comprimentos[nome] = nivel; }); sincronizarSeguidores(); }
+        });
+        caixa.append(fileiraComprimento);
+        if (!temForma) caixa.append(criarElemento('p', { className: 'dica', textContent: 'Os formatos de ' + grupo.rotulo.toLowerCase() + ' chegam em breve.' }));
+        primeira = primeira || fileiraComprimento;
+      }
+
+      if (podeSeparar) {
+        atualizadoresDoPainel.push(() => {
+          const separado = !!ladosSeparados[grupo.id];
+          fileiraUnida.hidden = separado;
+          fileirasLados.forEach(fileira => { fileira.hidden = !separado; });
+          coresUnidas.forEach(linha => { linha.hidden = separado; });
+          coresLados.forEach(linha => { linha.hidden = !separado; });
+          chave.caixa.checked = separado;
+        });
+      }
+      return primeira;
+    },
+    resumo: () => {
+      const textos = [];
+      if (temEstilo && estilosEscolhidos[partes[0]]) textos.push(rotuloDoEstilo(partes[0], estilosEscolhidos[partes[0]]));
+      if (temForma) {
+        const textoDaEscolha = nomes => (valorDaFileira(nomes) === 'sem' ? 'sem' : textoDoNivel(nomes[0], formas[nomes[0]]));
+        textos.push(podeSeparar && ladosSeparados[grupo.id]
+          ? partes.map((nome, i) => grupo.rotulosPartes[i].replace(/ .*/, '').slice(0, 3) + '. ' + textoDaEscolha([nome])).join(' · ')
+          : valorDaFileira(partes) === 'sem' ? 'Sem ' + grupo.rotulo.toLowerCase() : (grupo.sequencia ? 'Modelo ' : 'Formato ') + textoDaEscolha(partes));
+      }
+      if (temComprimento) textos.push((textos.length ? 'comprimento ' : 'Comprimento ') + comSinal(comprimentos[partes[0]] || 0));
+      return textos.join(' · ');
+    }
+  });
+}
+
+function criarCartaoAltura() {
+/*
+  \ SERVE PARA: O cartão da ALTURA GERAL (fotos do corpo inteiro em cada altura).
+  \ A dica embaixo explica o '--', que aparece quando algum comprimento do corpo foi ajustado sozinho.
+*/
+  const cartao = criarCartao({
+    id: 'altura',
+    titulo: 'Altura',
+    partesFoco: comSeguidores(partesDaAlturaGeral()),
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Corpo inteiro', partesFoco: null,
+        lerValor: alturaGeralAtual,
+        escolher: definirAlturaGeral,
+        simular: aplicarAlturaGeral
+      });
+      const dica = criarElemento('p', { className: 'dica' });
+      caixa.append(fileira, dica);
+      atualizadoresDoPainel.push(() => {
+        dica.textContent = alturaGeralAtual() === null
+          ? 'Altura em "--": algum comprimento foi ajustado sozinho. Escolha uma altura para alinhar tudo de novo.'
+          : 'Põe o comprimento do corpo todo neste mesmo nível (peito, braços, barriga e pernas). A cabeça não muda. Depois dá para ajustar cada parte no cartão dela.';
+      });
+      return fileira;
+    },
+    resumo: () => { const nivel = alturaGeralAtual(); return nivel === null ? 'Ajustada por partes (--)' : 'Nível ' + comSinal(nivel); }
+  });
+  cartao.classList.add('cartao-destaque');
+  return cartao;
+}
+
+function criarCartaoTemperatura() {
+/*
+  \ SERVE PARA: O cartão 'Temperatura das sombras' da guia Cor: a força (0 a 4) com que as sombras ficam frias
+  \ (azuladas) e a luz fica quente (amarelada), no personagem inteiro: pele, olhos, roupas e itens. 0 = as cores de sempre.
+  \ As fotos mostram o corpo inteiro em cada força. No molde cinza só as roupas e os olhos mudam (cinza não tem cor para girar).
+*/
+  return criarCartao({
+    id: 'temperatura',
+    titulo: 'Temperatura das sombras',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Força', partesFoco: null, comCor: true,
+        valores: FORCAS_DA_TEMPERATURA, rotulos: FORCAS_DA_TEMPERATURA.map(String),
+        lerValor: () => forcaDaTemperatura,
+        escolher: definirTemperatura,
+        simular: forca => { forcaDaTemperatura = forca; aquecerRampa(coresDoTom(tomAtual), forca).forEach((cor, i) => { PALETA[i + 2] = cor; }); }
+      });
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Sombra fria e luz quente, como na pixel art clássica. 0 deixa as cores como foram desenhadas.' }));
+      return fileira;
+    },
+    resumo: () => (forcaDaTemperatura ? 'Força ' + forcaDaTemperatura : 'Desligada')
+  });
+}
+
+function painelCor() {
+/*
+  \ SERVE PARA: A aba Cor: os 7 tons de pele (com fotos, como as partes), o botão do molde cinza e o tom livre.
+  \ O tom livre é um <input type="color">: você escolhe a pele e as sombras são calculadas (rampaDoTom).
+*/
+  return criarCartao({
+    id: 'tom',
+    titulo: 'Tom de pele',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Do mais claro ao mais escuro', partesFoco: null, comCor: true,
+        valores: TONS_PELE.map(t => t.id), rotulos: TONS_PELE.map(t => t.rotulo),
+        lerValor: () => tomAtual,
+        escolher: id => escolherTom(id),
+        simular: id => aquecerRampa(coresDoTom(id), forcaDaTemperatura).forEach((cor, i) => { PALETA[i + 2] = cor; })
+      });
+      const botaoMolde = criarElemento('button', { type: 'button', className: 'bt bt-pequeno', textContent: 'Molde cinza',
+        title: 'Volta às cores do molde (útil para desenhar no editor)', onclick: () => escolherTom('cinza') });
+      const seletorCor = criarElemento('input', { type: 'color', value: ehCorLivre(tomAtual) ? tomAtual : '#ead4aa' });
+      seletorCor.oninput = () => escolherTom(seletorCor.value, true);
+      const tomLivre = criarElemento('label', { className: 'tom-livre' }, [seletorCor, criarElemento('span', { textContent: 'Tom livre' })]);
+      caixa.append(fileira,
+        criarElemento('div', { className: 'tom-extras' }, [tomLivre, botaoMolde]),
+        criarElemento('p', { className: 'dica', textContent: 'No tom livre você escolhe a cor da pele e as sombras se ajustam sozinhas.' }));
+      atualizadoresDoPainel.push(() => { botaoMolde.classList.toggle('ativo', tomAtual === 'cinza'); });
+      return fileira;
+    },
+    resumo: () => {
+      const tom = TONS_PELE.find(t => t.id === tomAtual);
+      return tom ? 'Tom ' + tom.rotulo : tomAtual === 'cinza' ? 'Molde cinza' : 'Tom livre ' + tomAtual;
+    }
+  });
+}
+
+function painelSexo() {
+/*
+  \ SERVE PARA: A guia Gênero: o corpo-base, masculino ou feminino (fotos do corpo inteiro, como na altura).
+  \ As partes que ainda não têm desenho feminino próprio mostram o rascunho (regra 'usa') ou o masculino.
+*/
+  return criarCartao({
+    id: 'sexo',
+    titulo: 'Corpo-base',
+    partesFoco: null,
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Masculino ou feminino', partesFoco: null,
+        valores: SEXOS.map(sexo => sexo.id), rotulos: SEXOS.map(sexo => sexo.curto),
+        lerValor: () => sexoAtual,
+        escolher: definirSexo,
+        simular: id => { sexoAtual = id; }
+      });
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Troca o desenho-base do corpo. Altura, formas e cor continuam como estão. O feminino ainda é um rascunho: no modo Desenvolvedor, com o feminino escolhido, cada parte pode ganhar o desenho próprio.' }));
+      return fileira;
+    },
+    resumo: () => SEXOS.find(sexo => sexo.id === sexoAtual).rotulo
+  });
+}
+
+// ---------- Roupas e Acessórios: o catálogo de itens no painel ----------
+
+const buscasDeItens = {};
+/*
+  \ SERVE PARA: O que está escrito na caixa de busca de cada guia de itens, enquanto a página está aberta: buscasDeItens.roupas = 'jeans'.
+  \ Fica guardado por guia: trocar de guia e voltar mantém a busca.
+*/
+
+function textoParaBusca(texto) {
+/*
+  \ SERVE PARA: Deixar um texto pronto para comparar numa busca: tudo minúsculo e sem acentos ('Calça' -> 'calca').
+  \ COMO FUNCIONA: normalize('NFD') separa a letra do acento ('ç' vira 'c' + o sinal), e o replace apaga os sinais.
+  \ É usada pelas DUAS buscas: a do painel (itens) e a do editor (partes e peças).
+*/
+  return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function itemPassaNaBusca(idItem, busca) {
+/*
+  \ SERVE PARA: Saber se um item aparece com a busca de agora.
+  \ REGRA: cada palavra digitada precisa aparecer no nome ou nas etiquetas do item (sem ligar para maiúsculas e acentos).
+  \ As etiquetas não aparecem como botões: elas são as palavras extras que a busca conhece. Busca vazia = todos aparecem.
+*/
+  const item = ITENS[idItem];
+  const texto = textoParaBusca([item.nome].concat(item.etiquetas || []).join(' '));
+  return textoParaBusca(busca).split(/\s+/).filter(Boolean).every(palavra => texto.includes(palavra));
+}
+
+function criarDetalhesDoModelo(idItem) {
+/*
+  \ SERVE PARA: O que aparece no cartão do tipo quando ESTE modelo está vestido:
+  \   - a chave "Por dentro da calça", nas roupas de cima (ehRoupaDeCima), quando há um cós vestido;
+  \   - uma linha de cor (com a opacidade) para cada área do modelo (vale para todas as peças dele);
+  \   - os balõezinhos que identificam o modelo: a camada, o gênero e as etiquetas (ex.: 'edu').
+  \ DEVOLVE: a caixa com tudo isso (quem chama esconde a caixa quando o modelo não está vestido).
+*/
+  const item = ITENS[idItem];
+  const pecas = pecasDoItem(idItem);
+  const caixa = criarElemento('div', { className: 'detalhes-do-modelo' });
+  if (ehRoupaDeCima(idItem)) {
+    // A chave "Por dentro": só aparece quando há uma roupa de baixo com cós vestida, na mesma camada.
+    const chave = criarChave('Por dentro da calça (ou saia)', dentro => definirPorDentro(idItem, dentro));
+    caixa.append(chave.rotulo);
+    atualizadoresDoPainel.push(() => {
+      chave.rotulo.hidden = !(itensVestidos.has(idItem) && temCosVestido(camadaDoItem(idItem)));
+      chave.caixa.checked = itensPorDentro.has(idItem);
+    });
+  }
+  if (pecas.length) Object.keys(item.cores).forEach(letra => caixa.append(criarLinhaDeCor('Cor · ' + item.cores[letra].rotulo, [pecas[0]], letra)));
+  const camada = CAMADAS[camadaDoItem(idItem)];
+  caixa.append(criarElemento('div', { className: 'etiquetas' }, [
+    criarElemento('span', { className: 'etiqueta etiqueta-camada', textContent: 'Camada: ' + camada.nome, title: 'Ex.: ' + camada.exemplo }),
+    criarElemento('span', { className: 'etiqueta etiqueta-camada', textContent: GENEROS_DE_ITEM[item.genero || 'unissex'] }),
+    ...(item.etiquetas || []).map(etiqueta => criarElemento('span', { className: 'etiqueta', textContent: etiqueta }))
+  ]));
+  return caixa;
+}
+
+function escolherModelo(ids, valor) {
+/* \ SERVE PARA: O clique numa miniatura do cartão de um tipo: veste o modelo escolhido ('sem' = tira o modelo desse tipo que estiver vestido). */
+  if (valor !== 'sem') { definirItem(valor, true); return; }
+  const vestido = ids.find(idItem => itensVestidos.has(idItem));
+  if (vestido) definirItem(vestido, false);
+}
+
+function criarCartaoTipo(tipo, ids) {
+/*
+  \ SERVE PARA: O cartão de UM TIPO de roupa ou acessório (ex.: "Calça"), com todos os modelos desse tipo dentro.
+  \ ETAPAS:
+  \   1. A fileira 'Modelo': "Sem" e uma miniatura para cada modelo (o clique veste; vestir um tira o outro do mesmo tipo).
+  \   2. Embaixo, os detalhes do modelo vestido (cor, opacidade, "por dentro" e os balõezinhos de identificação).
+  \   3. A miniatura do título mostra o primeiro modelo vestido num personagem padrão (identificação fixa: não muda
+  \      com o personagem de agora, para o usuário achar o tipo de roupa de primeira).
+*/
+  const pecasDoTipo = [...new Set(ids.flatMap(pecasDoItem))];
+  const vestidoDoTipo = () => ids.find(idItem => itensVestidos.has(idItem)) || null;
+  return criarCartao({
+    id: 'tipo-' + tipo.id,
+    titulo: tipo.nome,
+    partesFoco: pecasDoTipo,
+    identificacao: { partes: pecasDoItem(ids[0]), preparar: () => aplicarItem(ids[0], true) },
+    montarConteudo: caixa => {
+      const fileira = criarFileira({
+        rotulo: 'Modelo', partesFoco: pecasDoTipo,
+        valores: ['sem'].concat(ids), rotulos: ['Sem'].concat(ids.map(idItem => ITENS[idItem].nome)),
+        lerValor: () => vestidoDoTipo() || 'sem',
+        escolher: valor => escolherModelo(ids, valor),
+        simular: valor => { itensVestidos.clear(); itensPorDentro.clear(); if (valor !== 'sem') aplicarItem(valor, true); }   // o modelo sozinho, sem as outras roupas por cima
+      });
+      caixa.append(fileira);
+      const dica = criarElemento('p', { className: 'dica', textContent: 'Escolha um modelo para ver as cores dele.' });
+      caixa.append(dica);
+      ids.forEach(idItem => {
+        const detalhes = criarDetalhesDoModelo(idItem);
+        caixa.append(detalhes);
+        atualizadoresDoPainel.push(() => { detalhes.hidden = vestidoDoTipo() !== idItem; });
+      });
+      atualizadoresDoPainel.push(() => { dica.hidden = !!vestidoDoTipo(); });
+      return fileira;
+    },
+    resumo: () => (vestidoDoTipo() ? ITENS[vestidoDoTipo()].nome : 'Sem')
+  });
+}
+
+function tiposDaGuia(idGuia) {
+/*
+  \ SERVE PARA: Os tipos de uma guia (TIPOS_DE_ITEM, do itens.js) com os modelos que servem no gênero de agora:
+  \ [{ tipo, ids }]. Tipo sem nenhum modelo que sirva não aparece. Item com 'tipo' que não existe na lista entra em "Outros".
+*/
+  const ids = Object.keys(ITENS).filter(idItem => ITENS[idItem].guia === idGuia && generoPermite(idItem));
+  const conhecidos = TIPOS_DE_ITEM.filter(tipo => tipo.guia === idGuia);
+  const grupos = conhecidos.map(tipo => ({ tipo: tipo, ids: ids.filter(idItem => ITENS[idItem].tipo === tipo.id) }));
+  const soltos = ids.filter(idItem => !conhecidos.some(tipo => tipo.id === ITENS[idItem].tipo));
+  if (soltos.length) grupos.push({ tipo: { id: 'outros-' + idGuia, nome: 'Outros', guia: idGuia }, ids: soltos });
+  return grupos.filter(grupo => grupo.ids.length);
+}
+
+function painelItens(categoria) {
+/*
+  \ SERVE PARA: As guias Roupas e Acessórios: a caixa de busca e um cartão para cada TIPO (Camiseta, Calça...),
+  \ com os modelos daquele tipo dentro (criarCartaoTipo).
+  \ ETAPAS:
+  \   1. Pega os tipos da guia com os modelos que servem no gênero de agora (tiposDaGuia) e a busca guardada da guia.
+  \   2. Monta TODOS os cartões de uma vez; a busca só esconde os que não passam (assim ela não fecha o que você abriu
+  \      e o cursor não sai da caixa enquanto você digita). Um cartão passa se o nome do tipo ou algum modelo dele passa.
+  \   3. Mostra um aviso quando a guia não tem itens ou quando nada passa na busca.
+  \ DEVOLVE: os pedaços do painel, prontos para pôr na caixa.
+*/
+  const grupos = tiposDaGuia(categoria.id);
+  const busca = criarElemento('input', { type: 'search', className: 'busca-itens', value: buscasDeItens[categoria.id] || '',
+    placeholder: 'Buscar em ' + categoria.nome.toLowerCase() + '… (ex.: calça, jeans, edu)', ariaLabel: 'Buscar em ' + categoria.nome });
+  const cartoes = grupos.map(grupo => ({ grupo: grupo, cartao: criarCartaoTipo(grupo.tipo, grupo.ids) }));
+  const aviso = criarElemento('p', { className: 'aviso-itens' });
+
+  const aplicarBusca = () => {
+    let visiveis = 0;
+    cartoes.forEach(({ grupo, cartao }) => {
+      const nomeDoTipo = textoParaBusca(grupo.tipo.nome);
+      const palavras = textoParaBusca(busca.value).split(/\s+/).filter(Boolean);
+      const aparece = palavras.every(palavra => nomeDoTipo.includes(palavra)) || grupo.ids.some(idItem => itemPassaNaBusca(idItem, busca.value));
+      cartao.hidden = !aparece;
+      if (aparece) visiveis++;
+    });
+    aviso.textContent = !grupos.length ? 'Ainda não há itens em ' + categoria.nome.toLowerCase() + '. Eles chegam em breve!'
+      : visiveis ? '' : 'Nenhum item com essa busca.';
+    aviso.hidden = !aviso.textContent;
+  };
+  busca.oninput = () => { buscasDeItens[categoria.id] = busca.value; aplicarBusca(); };
+  aplicarBusca();
+
+  const pedacos = document.createDocumentFragment();
+  pedacos.append(busca, ...cartoes.map(c => c.cartao), aviso,
+    criarElemento('p', { className: 'painel-rodape', textContent: 'Dica: cada cartão é um tipo de roupa, com os modelos dentro. Vestir um modelo tira o outro do mesmo tipo e o que estiver na mesma camada e no mesmo lugar.' }));
+  return pedacos;
+}
+
+function painelEmBreve(categoria) {
+/* \ SERVE PARA: Categoria que ainda não existe: um esboço de como vai ficar e o roteiro do projeto (ROTEIRO). */
+  const vagas = criarElemento('div', { className: 'vagas' });
+  for (let i = 0; i < 6; i++) vagas.append(criarElemento('div', { className: 'vaga', textContent: '?' }));
+  const esboco = criarElemento('article', { className: 'cartao cartao-aviso' }, [
+    criarElemento('header', { className: 'cartao-cab' }, [criarElemento('h3', { textContent: 'Em construção' }), criarElemento('span', { className: 'selo', textContent: 'em breve' })]),
+    criarElemento('p', { className: 'dica', textContent: 'As variações de ' + categoria.nome.toLowerCase() + ' vão aparecer aqui como miniaturas, no mesmo jeito do Corpo: clicou, vestiu.' }),
+    vagas
+  ]);
+
+
+  const estados = { feito: 'pronto', agora: 'em andamento', depois: 'depois' };
+  const lista = criarElemento('ol', { className: 'roteiro' });
+  ROTEIRO.forEach(([id, estado]) => {
+    const nome = CATEGORIAS.find(c => c.id === id).nome;
+    lista.append(criarElemento('li', { className: estado + (id === categoria.id ? ' aqui' : '') }, [
+      criarElemento('span', { className: 'ponto' }), criarElemento('span', { textContent: nome }), criarElemento('small', { textContent: estados[estado] })
+    ]));
+  });
+  const roteiro = criarElemento('article', { className: 'cartao cartao-aviso' }, [criarElemento('h3', { className: 'roteiro-titulo', textContent: 'Roteiro' }), lista]);
+
+  const pedacos = document.createDocumentFragment();
+  pedacos.append(esboco, roteiro);
+  return pedacos;
+}
+
+function criarTrilho() {
+/* \ SERVE PARA: Montar os botões de categoria (coluna da esquerda), um para cada item de CATEGORIAS. */
+  const trilho = $('trilho');
+  CATEGORIAS.forEach(categoria => {
+    const botao = criarElemento('button', { type: 'button', className: 'trilho-bt' + (categoria.bloqueado ? ' bloqueado' : ''), innerHTML: iconeSvg(ICONES_CATEGORIAS[categoria.id]) });
+    botao.dataset.id = categoria.id;
+    botao.append(criarElemento('span', { className: 'trilho-nome', textContent: categoria.nome }));
+    const selo = categoria.bloqueado ? 'em breve' : categoria.selo;
+    if (selo) botao.append(criarElemento('span', { className: 'trilho-selo', textContent: selo }));
+    botao.onclick = () => abrirCategoria(categoria.id, true);
+    trilho.append(botao);
+  });
+}
+
+function abrirCategoria(id, peloClique) {
+/*
+  \ SERVE PARA: Trocar a categoria do painel da direita.
+  \ ETAPAS: marca o botão do trilho, troca título e descrição, monta os cartões e mostra/esconde o 'Abrir todas'.
+  \ Clicar numa categoria bloqueada faz o personagem avisar que ela está sendo desenhada.
+*/
+  categoriaAtual = id;
+  const categoria = CATEGORIAS.find(c => c.id === id);
+  document.querySelectorAll('.trilho-bt').forEach(botao => botao.setAttribute('aria-current', botao.dataset.id === id ? 'true' : 'false'));
+  $('tituloCategoria').textContent = categoria.nome;
+  $('descCategoria').textContent = categoria.desc;
+  renderizarPainel();
+  $('btTodas').hidden = !!(categoria.bloqueado || (categoria.tipo && categoria.tipo !== 'itens'));   // cor e gênero só têm um cartão; itens têm vários
+  if (peloClique && categoria.bloqueado) falar(sortearFala(FALAS.breve), true);
+}
+
+function renderizarPainel() {
+/*
+  \ SERVE PARA: Montar os cartões da categoria escolhida.
+  \ ETAPAS:
+  \   1. Esvazia o painel e as listas de atualizadores e fileiras (os cartões antigos vão embora).
+  \   2. Monta o painel certo: em breve, cor (tom, temperatura e opacidade), gênero, itens (roupas e acessórios), cenário (horário do dia), ou os cartões
+  \      Perfis, Altura e Expressões (se a guia tiver) + um cartão por grupo.
+  \   3. Atualiza tudo (valores, botões ativos, miniaturas).
+*/
+  const categoria = CATEGORIAS.find(c => c.id === categoriaAtual);
+  const caixa = $('menu-partes');
+  caixa.textContent = '';
+  atualizadoresDoPainel = [];
+  fileirasDeMiniaturas = [];
+  identificacoesDoPainel = [];
+
+  if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
+  else if (categoria.tipo === 'cor') caixa.append(painelCor(), criarCartaoTemperatura(), criarCartaoOpacidade());
+  else if (categoria.tipo === 'sexo') caixa.append(painelSexo());
+  else if (categoria.tipo === 'itens') caixa.append(painelItens(categoria));
+  else if (categoria.tipo === 'cenario') caixa.append(criarCartaoHorario());
+  else {
+    if (categoria.perfis) caixa.append(criarCartaoPerfis());
+    if (categoria.alturaGeral) caixa.append(criarCartaoAltura());
+    if (categoria.expressoes) caixa.append(criarCartaoExpressoes());
+    categoria.grupos.forEach(id => caixa.append(criarCartaoGrupo(GRUPOS.find(g => g.id === id))));
+    caixa.append(criarElemento('p', { className: 'painel-rodape', textContent: 'Dica: use as setas do teclado numa fileira de miniaturas, e Ctrl+Z para desfazer.' }));
+  }
+  atualizarTela();
+}
+
+function idsDosCartoesQueAbrem() {
+/* \ SERVE PARA: Os ids dos cartões do painel que abrem e fecham (o conteúdo de cada um tem id 'corpo-<id>'). */
+  return [...document.querySelectorAll('#menu-partes .cartao-corpo')].map(conteudo => conteudo.id.replace('corpo-', ''));
+}
+
+function alternarTodas() {
+/* \ SERVE PARA: O botão 'Abrir todas / Fechar todas': se algum cartão está fechado, abre todos; senão, fecha todos. */
+  const ids = idsDosCartoesQueAbrem();
+  const abrir = ids.some(id => !cartoesAbertos.has(id));
+  ids.forEach(id => { if (abrir) cartoesAbertos.add(id); else cartoesAbertos.delete(id); });
+  atualizarTela();
+}
+
+function atualizarBotaoTodas() {
+/* \ SERVE PARA: Escrever 'Abrir todas' (se algum cartão está fechado) ou 'Fechar todas' (se todos estão abertos). */
+  const algumFechado = idsDosCartoesQueAbrem().some(id => !cartoesAbertos.has(id));
+  $('btTodas').textContent = algumFechado ? 'Abrir todas' : 'Fechar todas';
+}
+
+function atualizarIconeGenero() {
+/* \ SERVE PARA: Trocar o símbolo do botão Gênero (trilho da esquerda) para o do corpo-base escolhido. */
+  const botao = document.querySelector('.trilho-bt[data-id="sexo"]');
+  if (!botao) return;
+  botao.firstElementChild.outerHTML = iconeSvg(SEXOS.find(sexo => sexo.id === sexoAtual).icone);
+}
+
+function atualizarTela() {
+/*
+  \ SERVE PARA: Deixar a tela igual ao estado: roda todos os atualizadores do painel, os botões de desfazer/refazer,
+  \ salva no navegador e agenda as miniaturas novas.
+*/
+  atualizadoresDoPainel.forEach(atualizar => atualizar());
+  atualizarIconeGenero();
+  atualizarBotaoTodas();
+  $('btDesfazer').disabled = !historico.passado.length;
+  $('btRefazer').disabled = !historico.futuro.length;
+  salvarLocal();
+  agendarMiniaturas();
+}
+
+
+// =============================================================================
+// ETAPA 10: EXPORTAR, TEMA E LIGAÇÃO DOS BOTÕES
+// =============================================================================
+
+const ENQUADRAMENTOS = [
+  { id: 'corpo',  rotulo: 'Corpo',        janela: 64, ampliar: 8, arquivo: 'personagem',       dica: 'Corpo inteiro, 64×64, fundo transparente, ampliado 8x sem borrar.' },
+  { id: 'rosto2', rotulo: 'Rosto 2x',     janela: 32, ampliar: 8, arquivo: 'personagem-rosto2x', dica: 'Foco no rosto, como o zoom 2x: janela de 32×32 pixels, ampliada 8x. Serve de retrato de diálogo ou ícone.' },
+  { id: 'rosto3', rotulo: 'Rosto 3x',     janela: 22, ampliar: 12, arquivo: 'personagem-rosto3x', dica: 'Foco mais fechado, como o zoom 3x: janela de 22×22 pixels, ampliada 12x. Serve de retrato de diálogo ou ícone.' }
+];
+/*
+  \ SERVE PARA: Os enquadramentos da janela de exportação (um botão-aba para cada).
+  \   janela : quantos pixels do desenho entram (a janela é um quadrado centrado na cabeça; 64 = a folha toda).
+  \   ampliar: quantas vezes a imagem grande é ampliada (sem borrar). Os dois rostos ficam com 256 e 264 pixels.
+  \   arquivo: o começo do nome dos arquivos baixados. dica: a frase que aparece na janela.
+  \ Para criar mais um enquadramento (ex.: meio corpo), acrescente uma linha aqui: o resto da janela se ajusta sozinho.
+*/
+let enquadramentoAtual = 'corpo';
+
+function carimbarPersonagem(pincel, janela, tamanho) {
+/*
+  \ SERVE PARA: Copiar o personagem montado (a folha 64x64) para outro desenho: o quadro da tela ou o PNG exportado.
+  \ É AQUI que a opacidade do personagem inteiro entra: ele é copiado, já montado, com essa opacidade, UMA vez só.
+  \ Assim não aparecem as emendas entre as partes (o que aconteceria deixando cada parte transparente).
+  \ RECEBE: o pincel do desenho de destino, a janela da folha que entra ({ x, y, lado }) e o tamanho em que ela é pintada
+  \ (a partir do canto 0,0).
+*/
+  pincel.save();
+  pincel.globalAlpha = opacidadeDoPersonagem;
+  pincel.drawImage(canvasMontagem, janela.x, janela.y, janela.lado, janela.lado, 0, 0, tamanho, tamanho);
+  pincel.restore();
+}
+
+function janelaDoEnquadramento(enquadramento) {
+/*
+  \ SERVE PARA: O quadrado do desenho que entra na imagem: { x, y, lado }.
+  \ COMO FUNCIONA: o rosto é centrado na caixa das partes do grupo Cabeça (muda com os formatos escolhidos e com a altura).
+  \ O corpo usa a folha toda. A janela nunca sai da folha de 64x64.
+*/
+  const lado = enquadramento.janela;
+  if (lado >= 64) return { x: 0, y: 0, lado: 64 };
+  const cabeca = caixaDasPartes(CATEGORIAS.find(c => c.id === 'cabeca').grupos);
+  const centroX = Math.round((cabeca[0] + cabeca[2]) / 2), centroY = Math.round((cabeca[1] + cabeca[3]) / 2);
+  const limitar = v => Math.max(0, Math.min(64 - lado, v));
+  return { x: limitar(centroX - lado / 2), y: limitar(centroY - lado / 2), lado: lado };
+}
+
+function imagensDoEnquadramento(enquadramento) {
+/* \ SERVE PARA: As duas imagens (links de dados PNG) do enquadramento: { nativa (tamanho real), grande (ampliada sem borrar) }. */
+  const janela = janelaDoEnquadramento(enquadramento);
+  const fazer = tamanho => {
+    const folha = document.createElement('canvas');
+    folha.width = folha.height = tamanho;
+    const pincel = folha.getContext('2d');
+    pincel.imageSmoothingEnabled = false;
+    carimbarPersonagem(pincel, janela, tamanho);
+    return folha.toDataURL('image/png');
+  };
+  return { nativa: fazer(janela.lado), grande: fazer(janela.lado * enquadramento.ampliar) };
+}
+
+function mostrarEnquadramento(id) {
+/*
+  \ SERVE PARA: Trocar a aba da janela de exportação: mostra a imagem, a dica, o nome e o tamanho dos arquivos de baixar.
+  \ Usa o personagem montado em exportar(), então precisa que a folha de montagem esteja atual.
+*/
+  enquadramentoAtual = id;
+  const enquadramento = ENQUADRAMENTOS.find(e => e.id === id);
+  const imagens = imagensDoEnquadramento(enquadramento);
+  const grande = enquadramento.janela * enquadramento.ampliar;
+  $('imgExportar').src = imagens.grande;
+  $('textoDicaExportar').textContent = enquadramento.dica + ' Fundo transparente. Se o botão não baixar, clique com o botão direito na imagem e escolha “Salvar imagem”.';
+  $('linkExportar8').href = imagens.grande;
+  $('linkExportar8').download = enquadramento.arquivo + '-' + grande + '.png';
+  $('linkExportar8').textContent = 'Baixar ' + grande + '×' + grande;
+  $('linkExportar1').href = imagens.nativa;
+  $('linkExportar1').download = enquadramento.arquivo + '-' + enquadramento.janela + '.png';
+  $('linkExportar1').textContent = 'Baixar ' + enquadramento.janela + '×' + enquadramento.janela;
+  $('abasExportar').querySelectorAll('button').forEach(aba => aba.setAttribute('aria-selected', aba.dataset.id === id ? 'true' : 'false'));
+}
+
+function exportar() {
+/*
+  \ SERVE PARA: Gerar o PNG do personagem (fundo transparente) no enquadramento escolhido: corpo, rosto 2x ou rosto 3x.
+  \ ETAPAS:
+  \   1. Monta só o personagem (sem marcas do editor).
+  \   2. Mostra o enquadramento escolhido por último (mostrarEnquadramento faz as imagens).
+  \   3. Redesenha o quadro e abre a janela, com o foco no botão Fechar (para o teclado).
+*/
+  montarPersonagem();
+  mostrarEnquadramento(enquadramentoAtual);
+  desenharTudo();
+  $('modalExportar').hidden = false;
+  $('btFecharModal').focus();
+  tocarBip(5, 'triangle');
+}
+
+function fecharModal() {
+/* \ SERVE PARA: Fechar a janela de exportação e devolver o foco ao botão 'Exportar PNG'. */
+  $('modalExportar').hidden = true;
+  $('btExportar').focus();
+}
+
+function aplicarTema(tema) {
+/*
+  \ SERVE PARA: Trocar a página entre diurno ('light') e noturno ('dark').
+  \ COMO FUNCIONA: põe data-theme no <html>; o CSS faz o resto (as variáveis com light-dark). O botão mostra para onde vai.
+*/
+  document.documentElement.dataset.theme = tema;
+  const noturno = tema === 'dark';
+  const botao = $('btTema');
+  porIcone(botao, noturno ? 'sol' : 'lua');
+  botao.title = noturno ? 'Mudar para o modo diurno' : 'Mudar para o modo noturno';
+  botao.setAttribute('aria-label', botao.title);
+  try { localStorage.setItem('dw-tema', tema); } catch (erro) { /* sem memória: tudo bem */ }
+}
+
+function temaInicial() {
+/* \ SERVE PARA: O tema ao abrir: o que você escolheu antes ou, na primeira visita, o do sistema. */
+  try { const tema = localStorage.getItem('dw-tema'); if (tema === 'light' || tema === 'dark') return tema; } catch (erro) { /* segue */ }
+  return (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+}
+
+function mostrarSom() {
+/* \ SERVE PARA: Deixar o botão de som igual ao estado (ícone da nota ou nota com X, texto e aria-pressed). */
+  const botao = $('btSom');
+  botao.setAttribute('aria-pressed', somLigado ? 'true' : 'false');
+  porIcone(botao, somLigado ? 'som' : 'semSom');
+  botao.title = somLigado ? 'Som ligado' : 'Som desligado';
+}
+
+function alternarSom() {
+/* \ SERVE PARA: Ligar ou desligar o som (o bip de confirmação só toca se ficou ligado). */
+  somLigado = !somLigado;
+  mostrarSom();
+  salvarLocal();
+  tocarBip(3);
+}
+
+function atalhosDoTeclado(evento) {
+/*
+  \ SERVE PARA: Os atalhos da página: Esc fecha a janela de exportação ou o tutorial; Ctrl+Z desfaz; Ctrl+Y ou Ctrl+Shift+Z refaz.
+  \ Não age dentro do editor (ele tem os seus próprios atalhos) nem quando você está digitando num campo.
+*/
+  if (evento.key === 'Escape' && !$('modalExportar').hidden) { fecharModal(); return; }
+  if (evento.key === 'Escape' && !$('tutorial').hidden) { fecharTutorial('visto'); return; }
+  const alvo = evento.target;
+  if (alvo.closest && alvo.closest('#editor-partes')) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(alvo.tagName)) return;
+  const ctrl = evento.ctrlKey || evento.metaKey, tecla = evento.key.toLowerCase();
+  if (ctrl && tecla === 'z' && !evento.shiftKey) { evento.preventDefault(); desfazerPersonagem(); }
+  else if (ctrl && (tecla === 'y' || (tecla === 'z' && evento.shiftKey))) { evento.preventDefault(); refazerPersonagem(); }
+}
+
+function ligarInterface() {
+/*
+  \ SERVE PARA: Ligar TODOS os botões e eventos da página num lugar só (o HTML não tem nenhum onclick).
+  \ ETAPAS:
+  \   1. Desenha os ícones em pixel art nos botões (os de texto ganham ícone + texto).
+  \   2. Liga os botões do topo, do painel e da janela de exportação.
+  \   3. Liga a câmera: arrastar, rodinha, duplo clique, barra e botões de zoom.
+  \   4. Liga os botões de fundo, o tema, o teclado e o redimensionar da janela.
+*/
+  const icones = {
+    btDesfazer: 'desfazer', btRefazer: 'refazer', btZoomMenos: 'menos', btZoomMais: 'mais', btCentralizar: 'centro',
+    btPadrao: 'recomecar', btAleatorio: 'aleatorio', btExportar: 'exportar', botaoDev: 'dev'
+  };
+  Object.keys(icones).forEach(id => porIcone($(id), icones[id]));
+  mostrarSom();
+
+  $('btDesfazer').onclick = desfazerPersonagem;
+  $('btRefazer').onclick = refazerPersonagem;
+  $('btSom').onclick = alternarSom;
+  $('btTema').onclick = () => { aplicarTema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); tocarBip(3, 'triangle'); };
+  $('btPadrao').onclick = recomecar;
+  $('btAleatorio').onclick = surpreender;
+  $('btExportar').onclick = exportar;
+  $('btTutorial').onclick = perguntarTutorial;
+  ENQUADRAMENTOS.forEach(enq => $('abasExportar').append(criarElemento('button', {
+    type: 'button', className: 'aba', role: 'tab', textContent: enq.rotulo, onclick: () => { montarPersonagem(); mostrarEnquadramento(enq.id); desenharTudo(); }
+  })));
+  $('abasExportar').querySelectorAll('button').forEach((aba, i) => { aba.dataset.id = ENQUADRAMENTOS[i].id; });
+  $('botaoDev').onclick = alternarDesenvolvedor;
+  $('btTodas').onclick = alternarTodas;
+  $('btFecharModal').onclick = fecharModal;
+  $('modalExportar').onclick = evento => { if (evento.target.id === 'modalExportar') fecharModal(); };   // clicou fora da caixa
+
+  canvasTela.addEventListener('pointerdown', comecarArraste);
+  window.addEventListener('pointermove', moverArraste);
+  window.addEventListener('pointerup', () => { arraste.ativo = false; });
+  canvasTela.addEventListener('wheel', zoomPelaRodinha, { passive: false });   // passive: false deixa cancelar a rolagem da página
+  canvasTela.addEventListener('dblclick', resetarCamera);
+  $('barraZoom').oninput = () => definirZoom($('barraZoom').value);
+  $('btZoomMenos').onclick = () => definirZoom(camera.zoom - 1);
+  $('btZoomMais').onclick = () => definirZoom(camera.zoom + 1);
+  $('btCentralizar').onclick = resetarCamera;
+
+  document.querySelectorAll('.fundo-bt').forEach(botao => { botao.onclick = () => definirFundo(botao.dataset.fundo); });
+  aplicarTema(temaInicial());
+  document.addEventListener('keydown', atalhosDoTeclado);
+  window.addEventListener('resize', posicionarBalao);   // a tela mudou de tamanho: o risquinho se ajusta
+  window.addEventListener('resize', posicionarFoco);    // ...e a moldura do tutorial acompanha o alvo
+  window.addEventListener('scroll', posicionarFoco, true);   // true = ouve também a rolagem dentro das colunas
+}
+
+
+// =============================================================================
+// ETAPA 9: EFEITOS (REALCE, BALÃO, SOM, PULINHO), CÂMERA E FUNDO
+// =============================================================================
+
+// ---------- Realce: a parte que mudou pisca no desenho ----------
+
+const REALCE_MS = 1100;
+/* \ SERVE PARA: Quanto dura o realce de duas piscadas, em milissegundos (o de uma piscada dura um pouco mais da metade). */
+
+let realce = null;            // o realce em andamento: { partes, inicio, vezes } ou null
+let ultimoRealce = '';        // quais partes piscaram da última vez (para decidir entre 1 ou 2 piscadas)
+let animandoRealce = false;   // se a animação já está rodando
+
+function realcar(partes, duasVezes) {
+/*
+  \ SERVE PARA: Fazer partes piscarem (contorno verde + brilho). Sem lista = tudo o que está na tela (corpo e peças vestidas).
+  \ COMO FUNCIONA:
+  \   - Pisca DUAS vezes quando são partes diferentes das últimas (ou ao abrir o cartão delas: duasVezes = true);
+  \     pisca UMA vez quando você continua trocando as variações das mesmas partes.
+  \   - A animação redesenha o quadro a cada quadro do navegador (requestAnimationFrame) até o realce acabar.
+  \     Se ela já está rodando, só troca o realce: não cria uma segunda animação.
+*/
+  const lista = partes || partesNaTela();
+  const chave = lista.slice().sort().join(',');
+  const vezes = (duasVezes || chave !== ultimoRealce) ? 2 : 1;
+  ultimoRealce = chave;
+  realce = { partes: lista, inicio: performance.now(), vezes: vezes };
+  if (animandoRealce) return;
+  animandoRealce = true;
+  const animar = () => {
+    desenharTudo();
+    if (realce) requestAnimationFrame(animar);
+    else { animandoRealce = false; desenharTudo(); }
+  };
+  requestAnimationFrame(animar);
+}
+
+function prepararRealce() {
+/*
+  \ SERVE PARA: Montar a imagem do realce e dizer a força dele agora (0 a 1). 0 = acabou.
+  \ ETAPAS:
+  \   1. Calcula quanto do tempo já passou (t de 0 a 1). Passou de 1: o realce acaba.
+  \   2. Pinta só as partes realçadas na folha de montagem e copia para a MÁSCARA (a silhueta delas).
+  \   3. Contorno: carimba a máscara 1 pixel para cada lado, pinta tudo de verde e recorta a silhueta do meio
+  \      (sobra só a borda de fora). 'source-in' pinta só onde já tem desenho; 'destination-out' apaga.
+  \   4. Brilho: pinta a própria máscara de verde-claro e põe por cima do contorno.
+  \   5. Limpa a folha de montagem (desenharTudo vai montar o personagem de verdade logo depois).
+  \   6. A força: uma piscada = acende e apaga; duas = uma onda (cosseno) que vai sumindo.
+*/
+  if (!realce) return 0;
+  const duracao = realce.vezes === 2 ? REALCE_MS : REALCE_MS * 0.55;
+  const t = (performance.now() - realce.inicio) / duracao;
+  if (t >= 1) { realce = null; return 0; }
+
+  ctxMontagem.clearRect(0, 0, 64, 64);
+  desenharPartes(realce.partes);
+  ctxMascara.clearRect(0, 0, 64, 64);
+  ctxMascara.drawImage(canvasMontagem, 0, 0);
+
+  ctxRealce.clearRect(0, 0, 64, 64);
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => ctxRealce.drawImage(canvasMascara, dx, dy));
+  ctxRealce.globalCompositeOperation = 'source-in';
+  ctxRealce.fillStyle = '#2f9e1f';                       // contorno verde
+  ctxRealce.fillRect(0, 0, 64, 64);
+  ctxRealce.globalCompositeOperation = 'destination-out';
+  ctxRealce.drawImage(canvasMascara, 0, 0);
+
+  ctxMascara.globalCompositeOperation = 'source-in';
+  ctxMascara.fillStyle = 'rgba(98, 255, 0, 0.81)';       // brilho verde-claro por dentro
+  ctxMascara.fillRect(0, 0, 64, 64);
+  ctxMascara.globalCompositeOperation = 'source-over';
+  ctxRealce.globalCompositeOperation = 'source-over';
+  ctxRealce.drawImage(canvasMascara, 0, 0);
+
+  ctxMontagem.clearRect(0, 0, 64, 64);
+  if (realce.vezes === 1) return 1 - t;
+  return (1 - t) * (0.65 + 0.35 * Math.cos(t * Math.PI * 4));
+}
+
+
+// ---------- Fundo ----------
+
+const SOMBRA_NO_CHAO = 'rgba(0, 0, 0, 0.22)';
+/* \ SERVE PARA: A cor da sombra do personagem no chão: preto a 22%. Por ser transparente, escurece o chão em qualquer horário do dia. */
+
+function medirOsPes() {
+/*
+  \ SERVE PARA: Saber onde a sombra no chão vai: { sola, esquerda, direita }, ou null se a folha está vazia.
+  \ COMO FUNCIONA: lê a folha de montagem logo depois de montar o personagem (antes das marcas do editor) e acha a
+  \ linha mais baixa que tem pixel (a sola dos pés) e o x mais à esquerda e o mais à direita das 3 últimas linhas.
+  \ Assim a sombra acompanha o personagem quando ele fica mais alto, mais baixo, de sapato ou com os pés mais largos.
+*/
+  const pixels = ctxMontagem.getImageData(0, 0, 64, 64).data;
+  const temPixel = (x, y) => pixels[(y * 64 + x) * 4 + 3] > 0;
+  let sola = -1;
+  for (let y = 63; y >= 0 && sola < 0; y--) for (let x = 0; x < 64; x++) if (temPixel(x, y)) { sola = y; break; }
+  if (sola < 0) return null;
+  let esquerda = 64, direita = -1;
+  for (let y = Math.max(0, sola - 2); y <= sola; y++) for (let x = 0; x < 64; x++) if (temPixel(x, y)) { esquerda = Math.min(esquerda, x); direita = Math.max(direita, x); }
+  return { sola: sola, esquerda: esquerda, direita: direita };
+}
+
+function pintarSombraNoChao(pincel, pes) {
+/*
+  \ SERVE PARA: Pintar uma sombrinha embaixo dos pés do personagem, no chão do fundo 'Tirinha' (0-06-013).
+  \ Ela é só do quadro: não entra no PNG exportado nem nas miniaturas, e nenhum pixel do personagem muda.
+  \ COMO FUNCIONA: uma "pílula" de 2 linhas, com o pincel que já está com o zoom e a câmera do quadro: a de cima, na
+  \ altura da sola, passa 3 pixels de cada lado (fica atrás dos pés, só as pontas aparecem); a de baixo passa 2.
+  \ RECEBE: o pincel do quadro e a medida dos pés (medirOsPes). Sem medida, não pinta.
+*/
+  if (!pes) return;
+  pincel.fillStyle = SOMBRA_NO_CHAO;
+  pincel.fillRect(pes.esquerda - 3, pes.sola, pes.direita - pes.esquerda + 7, 1);
+  pincel.fillRect(pes.esquerda - 2, pes.sola + 1, pes.direita - pes.esquerda + 5, 1);
+}
+
+function definirFundo(fundo) {
+/* \ SERVE PARA: Trocar o fundo do quadro ('tirinha', 'verde' ou 'transparente'), marcar o botão certo, salvar e redesenhar. */
+  fundoAtual = fundo;
+  $('quadro').dataset.fundo = fundo;
+  document.querySelectorAll('.fundo-bt').forEach(botao => {
+    const ligado = botao.dataset.fundo === fundo;
+    botao.classList.toggle('ativo', ligado);
+    botao.setAttribute('aria-checked', ligado ? 'true' : 'false');
+  });
+  salvarLocal();
+  desenharTudo();
+}
+
+
+// ---------- Câmera: zoom e arraste ----------
+
+function definirZoom(zoom) {
+/*
+  \ SERVE PARA: A ÚNICA função que muda o zoom (rodinha, barra, botões + e -).
+  \ COMO FUNCIONA: arredonda, mantém entre 1x e 6x, atualiza a barra e o texto ('2x') e redesenha.
+*/
+  camera.zoom = Math.max(1, Math.min(6, Math.round(Number(zoom) || 1)));
+  $('barraZoom').value = camera.zoom;
+  $('labelZoom').textContent = camera.zoom + 'x';
+  desenharTudo();
+}
+
+function resetarCamera() {
+/* \ SERVE PARA: Voltar a câmera ao começo: foco no centro (32, 32) e zoom 1x (botão de centralizar e duplo clique). */
+  camera.focoX = 32;
+  camera.focoY = 32;
+  definirZoom(1);
+}
+
+function comecarArraste(evento) {
+/* \ SERVE PARA: Apertou o botão do mouse (ou encostou o dedo) no quadro: começa o arraste e anota onde. */
+  arraste.ativo = true;
+  arraste.ultimoX = evento.clientX;
+  arraste.ultimoY = evento.clientY;
+}
+
+function moverArraste(evento) {
+/*
+  \ SERVE PARA: Mover a câmera enquanto arrasta.
+  \ COMO FUNCIONA: o mouse andou N pixels da TELA; dividindo pelo tamanho de um pixel do personagem na tela
+  \ (largura do quadro / 64) e pelo zoom, sabemos quantos pixels do PLANO isso vale. A câmera anda ao contrário
+  \ do mouse (arrastar para a direita mostra o que está à esquerda).
+*/
+  if (!arraste.ativo) return;
+  const quadro = canvasTela.getBoundingClientRect();
+  camera.focoX -= (evento.clientX - arraste.ultimoX) / (quadro.width / 64) / camera.zoom;
+  camera.focoY -= (evento.clientY - arraste.ultimoY) / (quadro.height / 64) / camera.zoom;
+  arraste.ultimoX = evento.clientX;
+  arraste.ultimoY = evento.clientY;
+  desenharTudo();
+}
+
+function zoomPelaRodinha(evento) {
+/* \ SERVE PARA: A rodinha do mouse sobre o quadro: para cima aproxima, para baixo afasta (sem rolar a página). */
+  evento.preventDefault();
+  definirZoom(camera.zoom + (evento.deltaY < 0 ? 1 : -1));
+}
+
+
+// ---------- Balão de fala ----------
+
+let timerFala = 0, ultimaFala = 0;
+function falar(texto, sempre) {
+/*
+  \ SERVE PARA: Mostrar o balão de fala por 2,6 segundos.
+  \ COMO FUNCIONA: sem 'sempre', o personagem só fala se a última fala foi há mais de 2,4 s (não fala a cada clique).
+  \ ETAPAS: escreve o texto, mostra o balão, posiciona (agora dá para medir a largura), reinicia a animação de entrada
+  \ e agenda o sumiço (cancelando o sumiço anterior, se houver).
+*/
+  if (!sempre && Date.now() - ultimaFala < 2400) return;
+  ultimaFala = Date.now();
+  const balao = $('balao');
+  $('balaoTexto').textContent = texto;
+  balao.hidden = false;
+  posicionarBalao();
+  balao.classList.remove('entra');
+  void balao.offsetWidth;   // força o navegador a "perceber" a remoção, para a animação recomeçar
+  balao.classList.add('entra');
+  clearTimeout(timerFala);
+  timerFala = setTimeout(() => { balao.hidden = true; $('rabo').setAttribute('hidden', ''); }, 2600);
+}
+
+function pontoDaBoca() {
+/*
+  \ SERVE PARA: Onde a boca está AGORA no plano 64x64 (âncora 'boca' da bochecha, já com os deslocamentos).
+  \ +0,5 = o meio do pixel (e não o canto). Sem âncora, usa um ponto aproximado do rosto.
+*/
+  const numero = idAncora('bochecha', 'boca');
+  const ancora = numero ? ancoraDaParte('bochecha', numero, formas.bochecha || 0) : null;
+  if (!ancora) return [32, 28];
+  const mapa = mapaDaParte('bochecha');
+  return [ancora[0] + mapa.dx + 0.5, mapa.mapY(ancora[1]) + 0.5];
+}
+
+function posicionarBalao() {
+/*
+  \ SERVE PARA: Pôr o balão um pouco à direita da boca e desenhar o risquinho até a beirada da cabeça.
+  \ ETAPAS:
+  \   1. Converte a boca do plano 64x64 para pixels da moldura, com a mesma conta da câmera:
+  \        tela = (ponto - foco) x zoom + 32, vezes o tamanho de um pixel do personagem na tela.
+  \   2. Põe o balão 30px à direita da boca, sem passar das bordas (pode vazar 18px, como fala saindo do quadro).
+  \   3. O risquinho começa na base do balão. Para achar o fim, anda da boca em direção ao balão, pixel por pixel
+  \      do desenho, até SAIR do personagem, e avança mais 2,5 pixels: termina na beirada da cabeça, sem riscar o rosto.
+  \   4. Se a boca saiu do quadro (zoom ou arraste), o fim fica dentro do quadro, com 8px de folga.
+  \   5. Desenha uma curva (Q = curva com um ponto de controle) que desce do balão e vira para quem fala.
+*/
+  const balao = $('balao'), rabo = $('rabo');
+  if (balao.hidden) { rabo.setAttribute('hidden', ''); return; }   // (num <svg>, hidden é um atributo)
+  const moldura = balao.parentElement.getBoundingClientRect();
+  const quadro = canvasTela.getBoundingClientRect();
+  const tamanhoPixel = quadro.width / 64;
+  const focoX = Math.round(camera.focoX), focoY = Math.round(camera.focoY);
+  const planoParaTela = (x, y) => [
+    quadro.left - moldura.left + ((x - focoX) * camera.zoom + 32) * tamanhoPixel,
+    quadro.top - moldura.top + ((y - focoY) * camera.zoom + 32) * tamanhoPixel
+  ];
+  const telaParaPlano = (x, y) => [
+    (x - (quadro.left - moldura.left)) / tamanhoPixel / camera.zoom - 32 / camera.zoom + focoX,
+    (y - (quadro.top - moldura.top)) / tamanhoPixel / camera.zoom - 32 / camera.zoom + focoY
+  ];
+
+  // 1 e 2. a boca na tela e o balão à direita dela
+  const boca = pontoDaBoca();
+  const [bocaX] = planoParaTela(boca[0], boca[1]);
+  const largura = balao.offsetWidth;
+  const esquerda = Math.max(-18, Math.min(moldura.width + 18 - largura, bocaX + 30));
+  balao.style.left = esquerda + 'px';
+
+  // 3. início (base do balão) e fim (beirada da cabeça) do risquinho
+  const inicioX = Math.max(esquerda + 26, Math.min(esquerda + largura - 26, bocaX + 46));
+  const inicioY = balao.offsetTop + balao.offsetHeight - 3;
+  const alvo = telaParaPlano(inicioX, inicioY);
+  const pixels = ctxMontagem.getImageData(0, 0, 64, 64).data;   // 4 números por pixel: vermelho, verde, azul, opacidade
+  const temDesenho = (x, y) => {
+    x = Math.floor(x); y = Math.floor(y);
+    return x >= 0 && y >= 0 && x < 64 && y < 64 && pixels[(y * 64 + x) * 4 + 3] > 0;
+  };
+  const vx = alvo[0] - boca[0], vy = alvo[1] - boca[1], distancia = Math.hypot(vx, vy) || 1;
+  let fim = null;
+  for (let passo = 0; passo < distancia; passo += 0.25) {
+    if (!temDesenho(boca[0] + vx / distancia * passo, boca[1] + vy / distancia * passo)) { fim = passo + 2.5; break; }
+  }
+  if (fim === null) fim = Math.max(0, distancia - 3);
+  let [fimX, fimY] = planoParaTela(boca[0] + vx / distancia * fim, boca[1] + vy / distancia * fim);
+
+  // 4. sempre dentro do quadro
+  fimX = Math.max(quadro.left - moldura.left + 8, Math.min(quadro.right - moldura.left - 8, fimX));
+  fimY = Math.max(inicioY + 16, Math.min(quadro.bottom - moldura.top - 8, fimY));
+
+  // 5. a curva
+  const controleX = inicioX + (fimX - inicioX) * 0.12, controleY = inicioY + (fimY - inicioY) * 0.9;
+  const caminho = 'M' + inicioX.toFixed(1) + ' ' + inicioY.toFixed(1) + ' Q ' + controleX.toFixed(1) + ' ' + controleY.toFixed(1) + ' ' + fimX.toFixed(1) + ' ' + fimY.toFixed(1);
+  rabo.setAttribute('width', moldura.width);
+  rabo.setAttribute('height', moldura.height);
+  rabo.querySelectorAll('path').forEach(path => path.setAttribute('d', caminho));
+  rabo.removeAttribute('hidden');
+}
+
+
+// ---------- Som e pulinho ----------
+
+let audio = null;
+function tocarBip(tom, onda) {
+/*
+  \ SERVE PARA: Um 'bip' de videogame, feito na hora pelo navegador (sem arquivo de som).
+  \ COMO FUNCIONA: um oscilador (gerador de onda) começa numa nota e sobe um pouquinho em 0,08 s, enquanto o volume
+  \ cai até sumir em 0,14 s. 'tom' maior = mais agudo; 'onda' = 'square' (quadrada, mais "8 bits") ou 'triangle' (mais suave).
+*/
+  if (!somLigado) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const agora = audio.currentTime, oscilador = audio.createOscillator(), volume = audio.createGain();
+    oscilador.type = onda || 'square';
+    oscilador.frequency.setValueAtTime(330 * Math.pow(2, tom / 6), agora);
+    oscilador.frequency.exponentialRampToValueAtTime(330 * Math.pow(2, (tom + 1.5) / 6), agora + 0.08);
+    volume.gain.setValueAtTime(0.05, agora);
+    volume.gain.exponentialRampToValueAtTime(0.0001, agora + 0.14);
+    oscilador.connect(volume).connect(audio.destination);
+    oscilador.start(agora);
+    oscilador.stop(agora + 0.15);
+  } catch (erro) { /* sem som neste navegador */ }
+}
+
+function pular() {
+/* \ SERVE PARA: O pulinho do personagem: tira e põe de novo a classe 'pulo' (a animação está no CSS). */
+  canvasTela.classList.remove('pulo');
+  void canvasTela.offsetWidth;   // reinicia a animação
+  canvasTela.classList.add('pulo');
+}
+
+let ultimaFraseSorteada = '';
+/* \ SERVE PARA: A última frase sorteada, para o sorteio não repetir a mesma duas vezes seguidas. */
+
+function sortearFala(lista) {
+/* \ SERVE PARA: Sortear uma frase da lista, diferente da última dita (se a lista tiver mais de uma). */
+  const opcoes = lista.length > 1 ? lista.filter(frase => frase !== ultimaFraseSorteada) : lista;
+  ultimaFraseSorteada = sortear(opcoes);
+  return ultimaFraseSorteada;
+}
+
+function reagir(tipo, sentido) {
+/*
+  \ SERVE PARA: A resposta do personagem a cada mudança: pulinho, bip (mais agudo quando cresce) e às vezes uma fala.
+  \ COMO FUNCIONA: o 'tipo' escolhe a lista de FALAS (altura -> alto/baixo; forma e comprimento -> mais/menos;
+  \ os outros têm lista com o próprio nome). Sorteio e padrão sempre falam; o resto fala em 55% das vezes.
+*/
+  pular();
+  tocarBip(sentido > 0 ? 4 + sentido : sentido < 0 ? 2 + sentido : 3, tipo === 'aleatorio' ? 'triangle' : 'square');
+  let lista;
+  if (tipo === 'altura') lista = sentido > 0 ? FALAS.alto : FALAS.baixo;
+  else if (tipo === 'forma' || tipo === 'comprimento') lista = sentido > 0 ? FALAS.mais : FALAS.menos;
+  else lista = FALAS[tipo];
+  if (!lista) return;
+  const sempre = tipo === 'aleatorio' || tipo === 'padrao';
+  if (sempre || Math.random() < 0.55) falar(sortearFala(lista), sempre);
+}
+
+
+// ---------- Tutorial do Dw ----------
+
+const CABECA_DO_DW = {
+/*
+  \ SERVE PARA: A cabeça do Dw, o ETzinho das tirinhas D'another World, que apresenta o tutorial.
+  \ De onde vem: desenhada pelo dono (15/12), copiada pixel a pixel. Não é uma parte do personagem (não entra em PARTES):
+  \ é só o apresentador. Cada linha é uma fileira de pixels e cada dígito é uma cor de 'cores'.
+  \   cores : 0 = transparente; 1 = olhos (preto); 2 = boca (escuro); 3 = sombra; 4 = contorno; 5 = pele cinza; 6 = brilho do olho.
+  \   bocas : a mesma cabeça com 4 bocas e mais o 'sorriso' (com os olhos para cima). Todas têm o mesmo tamanho (17 x 19),
+  \           então trocar de uma para outra não pula. Enquanto o Dw fala, a boca alterna entre 'fechada', 'pequena' e 'aberta'
+  \           (função animarFalaDoDw); quando termina, fica com a 'meia' ou, na pergunta e na última fala, com o 'sorriso'.
+*/
+  cores: { 1: '#000000', 2: '#333333', 3: '#595652', 4: '#696a6a', 5: '#847e87', 6: '#ffffff' },
+  bocas: {
+    fechada: [   // boca fechada (parado, ouvindo)
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04555555555430000',
+      '00555333555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    pequena: [   // boca pouco aberta
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04555555555430000',
+      '00552235555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    meia: [   // boca meio aberta
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04555555355430000',
+      '00552233555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    aberta: [   // boca bem aberta
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '44555555555555430',
+      '44555555555555430',
+      '11555555111555433',
+      '16555551116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555430',
+      '41155511115555430',
+      '44555555555554300',
+      '44555555555543000',
+      '04552235555430000',
+      '00552233555400000',
+      '00055555554000000',
+      '00005555540000000',
+    ],
+    sorriso: [   // sorriso de lado, olhando para cima (no fim da pergunta e da última fala)
+      '00004444444000000',
+      '00445555554300000',
+      '04455555555430000',
+      '44555555555544000',
+      '44555555555554400',
+      '11555555111555430',
+      '11555551111155430',
+      '16155511116155433',
+      '11155511111155433',
+      '11155511111155433',
+      '11155511111555433',
+      '41155511115555430',
+      '44555555555555430',
+      '44555555355554300',
+      '44553333555543000',
+      '04555555555430000',
+      '00455555554300000',
+      '00045555543000000',
+      '00003444430000000',
+    ]
+  }
+};
+
+const PASSOS_DO_TUTORIAL = [
+  { alvo: '#trilho',      texto: 'Aqui ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Clique em uma para abrir.',
+                          textoCelular: 'Aqui em cima ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Toque em uma para abrir.' },
+  { alvo: '#painel',      texto: 'Cada categoria tem os seus cartões. Clique nas miniaturas para mudar o formato e o comprimento de cada parte.',
+                          textoCelular: 'Cada categoria tem os seus cartões. Toque nas miniaturas para mudar o formato e o comprimento de cada parte.' },
+  { alvo: '#quadro',      texto: 'Este é o seu personagem! Arraste para mover, use a rodinha do mouse para dar zoom e dê dois cliques para centralizar.',
+                          textoCelular: 'Este é o seu personagem! Arraste com o dedo para mover e toque duas vezes para centralizar.' },
+  { alvo: '.barra-palco', texto: 'Aqui embaixo você muda o zoom e o fundo: tirinha, verde ou transparente.',
+                          textoCelular: 'Aqui embaixo você muda o zoom, nos botões de mais e menos, e o fundo: tirinha, verde ou transparente.' },
+  { alvo: '#btAleatorio', texto: 'Sem ideia? O Surpreenda-me sorteia um personagem novo para você.',
+                          textoCelular: 'Sem ideia? Toque no dado e ele sorteia um personagem novo para você.' },
+  { alvo: '#btDesfazer',  texto: 'Errou? Use estas setas para desfazer e refazer. No teclado também dá: Ctrl Z desfaz e Ctrl Y refaz.',
+                          textoCelular: 'Errou? Use estas setas para desfazer e refazer.' },
+  { alvo: '#btExportar',  texto: 'Quando terminar, exporte o seu personagem em PNG.',
+                          textoCelular: 'Quando terminar, toque na setinha de baixar para salvar o seu personagem em PNG.' },
+  { alvo: '#btTutorial',  texto: 'É isso! Se quiser me ouvir de novo, é só clicar aqui. Divirta-se!',
+                          textoCelular: 'É isso! Se quiser me ouvir de novo, é só tocar aqui. Divirta-se!' }
+];
+/*
+  \ SERVE PARA: O roteiro do tutorial. Cada passo é uma fala do Dw e a parte da tela que ele aponta.
+  \   alvo         : o seletor CSS do elemento que fica destacado (ex.: '#btExportar').
+  \   texto        : o que o Dw fala no balão, no computador. Curto e na voz dele.
+  \   textoCelular : a mesma fala para o celular (tela estreita): lá não há mouse nem teclado, e alguns botões
+  \                  mostram só o ícone (o Surpreenda-me vira o dado). Veja textoDoPasso.
+  \ Evite parênteses e o sinal + nas falas: na letra em pixel do balão eles ficam confusos.
+  \ Passo cujo alvo não está à mostra (ex.: um botão escondido no celular) é pulado sozinho.
+  \ Para acrescentar um passo, acrescente uma linha na ordem em que ele deve aparecer.
+*/
+
+function textoDoPasso(passo) {
+/* \ SERVE PARA: A fala certa do passo para esta tela: a do celular (se existir) quando a tela é estreita, senão a do computador. */
+  return (TELA_CELULAR.matches && passo.textoCelular) || passo.texto;
+}
+
+const tutorial = { passo: -1, alvoAtual: null, relogioDaBoca: 0 };
+/*
+  \ SERVE PARA: O estado do tutorial.
+  \   passo            : o índice do passo em PASSOS_DO_TUTORIAL que está na tela (-1 = a pergunta inicial).
+  \   alvoAtual        : o elemento destacado agora (para tirar o destaque quando o passo muda).
+  \   relogioDaBoca    : o relógio que mexe a boca do Dw enquanto ele fala (0 = parado).
+*/
+
+function usuarioJaRespondeuTutorial() {
+/*
+  \ SERVE PARA: Saber se este navegador já respondeu à pergunta do tutorial (sim ou não). Só quem nunca respondeu é
+  \ um usuário novo e vê a pergunta ao abrir a página. Sem memória do navegador, conta como já respondido (não insiste).
+*/
+  try { return localStorage.getItem('dw-tutorial') !== null; } catch (erro) { return true; }
+}
+
+function guardarRespostaDoTutorial(resposta) {
+/* \ SERVE PARA: Gravar no navegador que a pergunta foi respondida ('visto' ou 'recusado'), para ela não voltar sozinha. */
+  try { localStorage.setItem('dw-tutorial', resposta); } catch (erro) { /* sem memória: tudo bem */ }
+}
+
+function desenharCabecaDoDw(boca) {
+/*
+  \ SERVE PARA: Desenhar a cabeça do Dw na folha do tutorial (#tutorialCabeca), com a boca pedida
+  \ ('fechada', 'pequena', 'meia', 'aberta' ou 'sorriso', veja CABECA_DO_DW).
+  \ COMO FUNCIONA: a folha fica do tamanho exato do desenho (1 pixel da folha = 1 pixel do desenho) e o CSS amplia
+  \ sem borrar. Cada dígito diferente de 0 vira um quadradinho da cor dele.
+*/
+  const linhas = CABECA_DO_DW.bocas[boca];
+  const folha = $('tutorialCabeca');
+  folha.width = linhas[0].length;
+  folha.height = linhas.length;
+  const pincel = folha.getContext('2d');
+  pincel.clearRect(0, 0, folha.width, folha.height);
+  linhas.forEach((linha, y) => [...linha].forEach((digito, x) => {
+    if (digito === '0') return;
+    pincel.fillStyle = CABECA_DO_DW.cores[digito];
+    pincel.fillRect(x, y, 1, 1);
+  }));
+}
+
+const SEQUENCIA_DA_FALA = ['pequena', 'aberta', 'fechada', 'aberta', 'pequena', 'fechada'];
+/*
+  \ SERVE PARA: A ordem em que a boca do Dw se mexe enquanto ele fala (a sequência se repete até a fala acabar).
+  \ A boca 'meia' não entra aqui: ela é a cara de quando ele termina de falar (pedido do dono).
+*/
+
+const RITMO_DA_FALA = { letra: 35, letrasPorBoca: 3 };
+/*
+  \ SERVE PARA: A velocidade da fala do Dw.
+  \   letra         : milésimos de segundo entre uma letra e a próxima aparecer no balão (35 = umas 28 letras por segundo).
+  \   letrasPorBoca : a cada quantas letras a boca muda e toca um 'blip' (como nos jogos antigos).
+*/
+
+function animarFalaDoDw(texto, caraNoFim) {
+/*
+  \ SERVE PARA: Fazer o Dw "falar" uma frase, como num jogo antigo: as letras aparecem uma a uma no balão, a boca mexe
+  \ e cada sílaba faz um 'blip'.
+  \ COMO FUNCIONA: o texto inteiro já fica no balão desde o começo, mas a parte ainda não falada fica invisível
+  \ (#tutorialFalta). Assim o balão nasce do tamanho certo e não fica crescendo. A cada RITMO_DA_FALA.letra uma letra
+  \ passa para a parte visível (#tutorialDito); a cada RITMO_DA_FALA.letrasPorBoca letras, a boca muda e toca o blip
+  \ (só se a letra não for espaço, e só com o som ligado). No fim, ele fica com a 'caraNoFim' (sem ela, a boca 'meia').
+  \ Uma fala nova cancela a anterior. Quem pediu ao sistema "reduzir movimento" vê o texto inteiro de uma vez, sem animação.
+*/
+  const fimDaFala = caraNoFim || 'meia';
+  const dito = $('tutorialDito'), falta = $('tutorialFalta');
+  clearInterval(tutorial.relogioDaBoca);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    dito.textContent = texto; falta.textContent = '';
+    desenharCabecaDoDw(fimDaFala);
+    return;
+  }
+  let letras = 0, quadro = 0;
+  dito.textContent = ''; falta.textContent = texto;
+  desenharCabecaDoDw('fechada');
+  tutorial.relogioDaBoca = setInterval(() => {
+    letras++;
+    dito.textContent = texto.slice(0, letras);
+    falta.textContent = texto.slice(letras);
+    if (letras >= texto.length) { clearInterval(tutorial.relogioDaBoca); desenharCabecaDoDw(fimDaFala); return; }
+    if (letras % RITMO_DA_FALA.letrasPorBoca === 0 && texto[letras - 1] !== ' ') {
+      desenharCabecaDoDw(SEQUENCIA_DA_FALA[quadro % SEQUENCIA_DA_FALA.length]);
+      tocarBip(-6 + (quadro * 5) % 4, 'square');   // um blip grave, variando um pouco o tom para parecer fala
+      quadro++;
+    }
+  }, RITMO_DA_FALA.letra);
+}
+
+function botaoDoTutorial(texto, acao, verde) {
+/* \ SERVE PARA: Criar um botão do balão do tutorial (verde = o botão principal, o de seguir em frente). */
+  return criarElemento('button', { type: 'button', className: 'bt bt-pequeno' + (verde ? ' bt-verde' : ''), textContent: texto, onclick: acao });
+}
+
+function mostrarFalaDoDw(texto, contagem, botoes, caraNoFim) {
+/*
+  \ SERVE PARA: Escrever uma fala no balão do Dw, com a contagem de passos (ex.: '2 de 8') e os botões embaixo.
+  \ ETAPAS: entrega o texto inteiro ao leitor de tela, troca a contagem e os botões, reinicia a animação de entrada do balão (o mesmo 'boing' da fala
+  \ do personagem) e faz o Dw falar letra por letra (animarFalaDoDw), terminando com a 'caraNoFim'.
+*/
+  $('tutorialLeitor').textContent = texto;   // o texto inteiro, de uma vez, para o leitor de tela
+  $('tutorialPasso').textContent = contagem;
+  $('tutorialAcoes').replaceChildren(...botoes);
+  const balao = document.querySelector('.tutorial-balao');
+  balao.classList.remove('entra');
+  void balao.offsetWidth;   // força o navegador a "perceber" a remoção, para a animação recomeçar
+  balao.classList.add('entra');
+  animarFalaDoDw(texto, caraNoFim);
+  botoes[botoes.length - 1].focus({ focusVisible: false });   // o teclado já cai no botão principal, sem o contorno amarelo aparecer
+}
+
+function perguntarTutorial() {
+/*
+  \ SERVE PARA: Abrir o Dw com a pergunta inicial: o usuário quer ver o tutorial ou não?
+  \ ETAPAS:
+  \   1. Abre a caixa no modo 'pergunta'
+  \      (no meio da tela, com o fundo escurecido).
+  \   2. Mostra a pergunta com os botões 'Agora não' e 'Quero ver!'.
+*/
+  tutorial.passo = -1;
+  $('tutorial').classList.add('pergunta');
+  $('tutorial').classList.remove('no-topo');
+  $('tutorial').hidden = false;
+  mostrarFalaDoDw('Oi! Eu sou o Dw, das tirinhas D\'another World. Quer que eu te mostre como montar o seu personagem?', '', [
+    botaoDoTutorial('Agora não', () => fecharTutorial('recusado')),
+    botaoDoTutorial('Quero ver!', () => irParaPasso(0, 1), true)
+  ], 'sorriso');
+}
+
+function alvoVisivel(seletor) {
+/* \ SERVE PARA: O elemento do seletor, se ele estiver à mostra na tela (escondido ou inexistente = null). */
+  const elemento = document.querySelector(seletor);
+  return elemento && elemento.getClientRects().length > 0 ? elemento : null;
+}
+
+function irParaPasso(indice, sentido) {
+/*
+  \ SERVE PARA: Mostrar um passo do tutorial: a fala do Dw e o destaque na parte da tela de que ele fala.
+  \ COMO FUNCIONA: se o alvo do passo não está à mostra, segue no mesmo sentido (1 = para frente, -1 = para trás) até achar um.
+  \ ETAPAS:
+  \   1. Acha o passo com o alvo à mostra (passou do fim = fecha o tutorial).
+  \   2. Guarda o novo alvo, rola a página até ele e põe o foco (a moldura que escurece o resto) em volta dele.
+  \   3. Põe a caixa do Dw longe do alvo: alvo na metade de baixo da tela = caixa no topo; senão, embaixo.
+  \   4. Escreve a fala com os botões Pular, Voltar e Próximo (no último passo, 'Concluir', e o Dw termina sorrindo).
+*/
+  while (indice >= 0 && indice < PASSOS_DO_TUTORIAL.length && !alvoVisivel(PASSOS_DO_TUTORIAL[indice].alvo)) indice += sentido;
+  if (indice >= PASSOS_DO_TUTORIAL.length) { fecharTutorial('visto'); return; }
+  if (indice < 0) { irParaPasso(0, 1); return; }
+  tutorial.passo = indice;
+  const passo = PASSOS_DO_TUTORIAL[indice];
+
+  tutorial.alvoAtual = alvoVisivel(passo.alvo);
+  tutorial.alvoAtual.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  posicionarFoco();
+
+  const caixa = $('tutorial');
+  caixa.classList.remove('pergunta');
+  const retangulo = tutorial.alvoAtual.getBoundingClientRect();
+  caixa.classList.toggle('no-topo', retangulo.top + retangulo.height / 2 > window.innerHeight / 2);
+
+  const ultimo = indice === PASSOS_DO_TUTORIAL.length - 1;
+  const botoes = [botaoDoTutorial('Pular', () => fecharTutorial('visto'))];
+  if (indice > 0) botoes.push(botaoDoTutorial('Voltar', () => irParaPasso(indice - 1, -1)));
+  botoes.push(botaoDoTutorial(ultimo ? 'Concluir' : 'Próximo', () => irParaPasso(indice + 1, 1), true));
+  mostrarFalaDoDw(textoDoPasso(passo), (indice + 1) + ' de ' + PASSOS_DO_TUTORIAL.length, botoes, ultimo ? 'sorriso' : 'meia');
+  tocarBip(3, 'triangle');
+}
+
+function posicionarFoco() {
+/*
+  \ SERVE PARA: Pôr a moldura de foco (#tutorialFoco) em volta da parte da tela de que o Dw está falando.
+  \ COMO FUNCIONA: a moldura é uma caixa presa à tela, com borda verde e uma sombra enorme e escura que cobre todo o resto,
+  \ então só o alvo fica claro. Mede onde o alvo está agora (getBoundingClientRect) e copia para a moldura, com 6px de folga.
+  \ É chamada a cada passo e sempre que a página rola ou muda de tamanho (o alvo pode ter andado). Sem alvo, a moldura some.
+*/
+  const foco = $('tutorialFoco');
+  if (!tutorial.alvoAtual) { foco.hidden = true; return; }
+  const retangulo = tutorial.alvoAtual.getBoundingClientRect(), folga = 6;
+  foco.hidden = false;
+  foco.style.left = (retangulo.left - folga) + 'px';
+  foco.style.top = (retangulo.top - folga) + 'px';
+  foco.style.width = (retangulo.width + folga * 2) + 'px';
+  foco.style.height = (retangulo.height + folga * 2) + 'px';
+}
+
+function fecharTutorial(resposta) {
+/*
+  \ SERVE PARA: Fechar o tutorial (por 'Agora não', 'Pular', 'Concluir' ou Esc) e lembrar a resposta no navegador.
+  \ ETAPAS: tira o foco, para a boca, esconde a caixa, grava a resposta e devolve o foco ao botão '?' do topo.
+*/
+  clearInterval(tutorial.relogioDaBoca);
+  tutorial.relogioDaBoca = 0;
+  tutorial.alvoAtual = null;
+  posicionarFoco();
+  tutorial.passo = -1;
+  $('tutorial').hidden = true;
+  guardarRespostaDoTutorial(resposta);
+  $('btTutorial').focus();
+}
+
+
+// =============================================================================
+// ETAPA 12: INICIALIZAÇÃO (O QUE RODA QUANDO A PÁGINA ABRE)
+// =============================================================================
+
+function iniciarPagina() {
+/*
+  \ SERVE PARA: Ligar tudo na ordem certa quando a página abre.
+  \ COMO FUNCIONA: Ela fica aqui, mas usa coisas de TODOS os arquivos (o motor, a cor e o editor vêm depois deste).
+  \ Por isso ela não roda na hora: a última linha deste arquivo pede ao navegador para chamá-la no evento
+  \ DOMContentLoaded, que só acontece quando a página e todos os <script> terminaram de carregar.
+  \ ETAPAS: subir para o topo, medir o cabeçalho e o palco, recuperar o personagem salvo, montar o painel e o editor,
+  \ fazer o primeiro desenho e, meio segundo depois, o Dw (ou o personagem) dá oi.
+*/
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.scrollTo(0, 0);
+  /* \ A página sempre abre no topo (o navegador não tenta voltar para onde você tinha rolado). */
+
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--topo', document.querySelector('.topo').offsetHeight + 'px');
+  }).observe(document.querySelector('.topo'));
+  /* \ Mede o cabeçalho sempre que o tamanho dele muda e guarda na variável CSS --topo (as colunas grudam logo abaixo dele). */
+
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--palco', document.querySelector('.palco').offsetHeight + 'px');
+  }).observe(document.querySelector('.palco'));
+  /* \ Mede o palco (quadro + barra de zoom) e guarda em --palco. No celular o palco gruda no topo: o CSS usa essa
+     \ medida para que um cartão rolado até o topo pare logo ABAIXO do quadro, e não escondido atrás dele. */
+
+  carregarLocal();          // 1. recupera o último personagem, o fundo e o som deste navegador
+  criarTrilho();            // 2. monta os botões de categoria
+  ligarInterface();         // 3. liga botões, câmera, teclado e tema
+  criarEditor();            // 4. constrói o editor (escondido até apertar 'Desenvolvedor')
+  definirFundo(fundoAtual); // 5. aplica o fundo salvo
+  abrirCategoria('corpo');  // 6. monta os cartões do Corpo
+  desenharTudo();           // 7. primeiro desenho (não precisa esperar imagem: as partes estão no partes.js)
+
+  if (usuarioJaRespondeuTutorial()) setTimeout(() => falar(sortearFala(FALAS.inicio), true), 500);
+  else setTimeout(perguntarTutorial, 500);
+  /* \ Usuário novo (nunca respondeu à pergunta do tutorial): o Dw aparece e pergunta se ele quer ver o tutorial.
+     \ Quem já respondeu vê só a fala de boas-vindas do personagem (o oi vem meio segundo depois de abrir). */
+}
+
+document.addEventListener('DOMContentLoaded', iniciarPagina);
+/* \ Chama iniciarPagina quando todos os arquivos .js terminaram de carregar (veja a explicação dentro dela). */
