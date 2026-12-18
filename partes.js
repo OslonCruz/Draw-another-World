@@ -64,8 +64,8 @@
                                                masculino, e assim por diante (nível que não está na lista usa o mesmo número).
             niveis: { '0': { x, y, linhas } }  'niveis' são desenhos PRÓPRIOS do feminino (têm prioridade sobre 'usa').
           } }                                Sem 'sexos', a parte é igual nos dois. Elásticas e ligações valem para os dois.
-          estilos: { liso: {                 (opcional) ESTILOS: desenhos alternativos do MESMO tamanho (ex.: abdômen liso ou sarado).
-            rotulo: 'Liso',                    O usuário escolhe o tamanho (nível) e o estilo separados. Cada estilo tem 'niveis'
+          estilos: { mirrado: {                 (opcional) ESTILOS: desenhos alternativos do MESMO tamanho (ex.: abdômen mirrado ou sarado).
+            rotulo: 'mirrado',                    O usuário escolhe o tamanho (nível) e o estilo separados. Cada estilo tem 'niveis'
             niveis: { '0': { x, y, linhas } }, (e, se quiser, 'sexos'), no mesmo formato da parte. Nível que o estilo não desenhou
           } }                                  mostra o desenho natural daquele nível. Só nos grupos com 'estilo' (interface.js, GRUPOS).
         }
@@ -730,7 +730,7 @@ const PARTES = {
       '-2': {
         x: 21, y: 32,
         linhas: [
-          'Z0Z0Z6',   // linha 32
+          'Z0Z6Z6',   // linha 32
           'Z0Z6Z5',   // linha 33
           'Z6Z5Z5',   // linha 34
           'Z5Z5Z5',   // linha 35
@@ -744,7 +744,7 @@ const PARTES = {
           'Z0Z0Z6Z5',   // linha 32
           'Z0Z6Z5Z5',   // linha 33
           'Z6Z5Z5Z5',   // linha 34
-          'Z0Z5Z5Z4'    // linha 35
+          'Z4Z5Z5Z4'    // linha 35
         ]
       },
       '0': {
@@ -755,7 +755,7 @@ const PARTES = {
           'Z0Z6Z5Z5',   // linha 32
           'Z6Z5Z5Z5',   // linha 33
           'Z5Z5Z5Z5',   // linha 34
-          'Z0Z5Z5Z4'    // linha 35
+          'Z4Z5Z5Z4'    // linha 35
         ]
       },
       '1': {
@@ -766,7 +766,7 @@ const PARTES = {
           'Z0Z6Z5Z5Z5',   // linha 32
           'Z6Z5Z5Z5Z5',   // linha 33
           'Z5Z5Z5Z5Z5',   // linha 34
-          'Z0Z5Z5Z5Z5'    // linha 35
+          'Z5Z5Z5Z5Z5'    // linha 35
         ]
       },
       '2': {
@@ -774,10 +774,10 @@ const PARTES = {
         ancoras: { 1: [20, 35] },
         linhas: [
           'Z0Z6Z6Z6Z6',   // linha 31
-          'Z6Z5Z5Z5Z5',   // linha 32
-          'Z5Z5Z5Z5Z5',   // linha 33
-          'Z5Z5Z5Z5Z5',   // linha 34
-          'Z0Z5Z5Z5Z5'    // linha 35
+          'Z6Z5Z5Z4Z5',   // linha 32
+          'Z5Z5Z4Z5Z5',   // linha 33
+          'Z5Z5Z3Z5Z5',   // linha 34
+          'Z5Z5Z5Z5Z5'    // linha 35
         ]
       }
     }
@@ -823,7 +823,7 @@ const PARTES = {
           'Z4Z5Z0',   // linha 32
           'Z4Z4Z5',   // linha 33
           'Z4Z4Z3',   // linha 34
-          'Z4Z4Z0'    // linha 35
+          'Z4Z4Z2'    // linha 35
         ]
       },
       '0': {
@@ -834,7 +834,7 @@ const PARTES = {
           'Z4Z4Z5',   // linha 32
           'Z4Z4Z3',   // linha 33
           'Z4Z4Z3',   // linha 34
-          'Z4Z4Z0'    // linha 35
+          'Z4Z4Z2'    // linha 35
         ]
       },
       '1': {
@@ -845,7 +845,7 @@ const PARTES = {
           'Z4Z4Z5Z0',   // linha 32
           'Z4Z4Z4Z5',   // linha 33
           'Z4Z4Z4Z3',   // linha 34
-          'Z4Z4Z4Z0'    // linha 35
+          'Z4Z4Z4Z3'    // linha 35
         ]
       },
       '2': {
@@ -853,10 +853,10 @@ const PARTES = {
         ancoras: { 1: [37, 35] },
         linhas: [
           'Z5Z5Z5Z0',   // linha 31
-          'Z4Z4Z4Z5',   // linha 32
-          'Z4Z4Z4Z3',   // linha 33
-          'Z4Z4Z4Z3',   // linha 34
-          'Z4Z4Z4Z0'    // linha 35
+          'Z4Z3Z4Z5',   // linha 32
+          'Z4Z4Z2Z3',   // linha 33
+          'Z4Z4Z2Z3',   // linha 34
+          'Z4Z4Z4Z3'    // linha 35
         ]
       }
     }
@@ -887,14 +887,15 @@ const PARTES = {
     niveis: {
       '-2': {
         x: 20, y: 35,
-        ancoras: { 1: [20, 35], 2: [20, 40] },
+        ancoras: { 1: [20, 35], 2: [20, 41] },
         linhas: [
           'Z5Z5Z4',   // linha 35
           'Z5Z5Z4',   // linha 36
           'Z4Z5Z3',   // linha 37
-          'Z5Z4Z0',   // linha 38
-          'Z5Z5Z0',   // linha 39
-          'Z5Z5Z0'    // linha 40
+          'Z5Z3Z0',   // linha 38
+          'Z5Z4Z0',   // linha 39
+          'Z5Z4Z0',   // linha 40
+          'Z5Z4Z0'    // linha 41
         ]
       },
       '-1': {
@@ -903,44 +904,49 @@ const PARTES = {
           'Z5Z5Z5Z4',   // linha 35
           'Z5Z5Z5Z4',   // linha 36
           'Z4Z5Z5Z3',   // linha 37
-          'Z0Z5Z4Z0',   // linha 38
-          'Z0Z5Z5Z0',   // linha 39
-          'Z0Z5Z5Z0'    // linha 40
+          'Z0Z5Z3Z0',   // linha 38
+          'Z0Z5Z4Z0',   // linha 39
+          'Z0Z5Z4Z0',   // linha 40
+          'Z0Z5Z4Z0'    // linha 41
         ]
       },
       '0': {
         x: 20, y: 35,
-        ancoras: { 1: [21, 35], 2: [21, 40] },
+        ancoras: { 1: [21, 35], 2: [21, 41] },
         linhas: [
           'Z5Z5Z5Z4',   // linha 35
           'Z5Z5Z5Z4',   // linha 36
           'Z4Z5Z5Z3',   // linha 37
-          'Z5Z5Z4Z0',   // linha 38
-          'Z5Z5Z5Z0',   // linha 39
-          'Z5Z5Z5Z0'    // linha 40
+          'Z5Z5Z3Z0',   // linha 38
+          'Z5Z5Z4Z0',   // linha 39
+          'Z5Z5Z4Z0',   // linha 40
+          'Z5Z5Z4Z0'    // linha 41
         ]
       },
       '1': {
         x: 20, y: 35,
         linhas: [
-          'Z5Z5Z5Z5',   // linha 35
-          'Z4Z5Z5Z5',   // linha 36
-          'Z4Z5Z5Z4',   // linha 37
-          'Z5Z4Z4Z3',   // linha 38
-          'Z5Z5Z5Z0',   // linha 39
-          'Z5Z5Z5Z0'    // linha 40
+          'Z4Z5Z5Z5Z0',   // linha 35
+          'Z4Z5Z5Z5Z0',   // linha 36
+          'Z4Z5Z5Z3Z2',   // linha 37
+          'Z5Z4Z3Z2Z0',   // linha 38
+          'Z5Z5Z4Z2Z0',   // linha 39
+          'Z5Z5Z4Z0Z0',   // linha 40
+          'Z5Z5Z4Z0Z0'    // linha 41
         ]
       },
       '2': {
-        x: 19, y: 34,
+        x: 19, y: 33,
         linhas: [
-          'Z0Z6Z5Z0Z0',   // linha 34
-          'Z4Z5Z5Z5Z5',   // linha 35
-          'Z4Z5Z5Z5Z5',   // linha 36
-          'Z4Z5Z5Z5Z4',   // linha 37
-          'Z0Z4Z4Z4Z3',   // linha 38
-          'Z0Z5Z5Z5Z0',   // linha 39
-          'Z0Z5Z5Z5Z0'    // linha 40
+          'Z0Z0Z6Z0Z0Z0',   // linha 33
+          'Z0Z6Z5Z0Z0Z0',   // linha 34
+          'Z4Z5Z5Z5Z5Z0',   // linha 35
+          'Z4Z5Z5Z5Z5Z0',   // linha 36
+          'Z3Z5Z5Z4Z3Z2',   // linha 37
+          'Z0Z4Z5Z3Z2Z0',   // linha 38
+          'Z3Z5Z5Z4Z3Z0',   // linha 39
+          'Z4Z5Z5Z5Z4Z0',   // linha 40
+          'Z0Z5Z5Z5Z4Z0'    // linha 41
         ]
       }
     }
@@ -973,56 +979,60 @@ const PARTES = {
         linhas: [
           'Z3Z4',   // linha 35
           'Z3Z4',   // linha 36
-          'Z3Z3',   // linha 37
-          'Z3Z4',   // linha 38
-          'Z3Z4',   // linha 39
-          'Z3Z4'    // linha 40
+          'Z2Z3',   // linha 37
+          'Z2Z3',   // linha 38
+          'Z2Z3',   // linha 39
+          'Z2Z3'    // linha 40
         ]
       },
       '-1': {
         x: 36, y: 35,
         linhas: [
-          'Z4Z4Z3',   // linha 35
+          'Z3Z4Z3',   // linha 35
           'Z3Z4Z3',   // linha 36
-          'Z2Z3Z0',   // linha 37
-          'Z3Z4Z0',   // linha 38
-          'Z3Z4Z0',   // linha 39
-          'Z4Z4Z0'    // linha 40
+          'Z2Z3Z2',   // linha 37
+          'Z2Z3Z0',   // linha 38
+          'Z2Z3Z0',   // linha 39
+          'Z2Z3Z0'    // linha 40
         ]
       },
       '0': {
         x: 36, y: 35,
-        ancoras: { 1: [37, 35], 2: [37, 40] },
+        ancoras: { 1: [37, 35], 2: [37, 41] },
         linhas: [
-          'Z4Z4Z3',   // linha 35
-          'Z3Z4Z3',   // linha 36
-          'Z2Z3Z4',   // linha 37
-          'Z3Z4Z4',   // linha 38
-          'Z3Z4Z4',   // linha 39
-          'Z4Z4Z4'    // linha 40
+          'Z3Z4Z3',   // linha 35
+          'Z3Z4Z2',   // linha 36
+          'Z1Z3Z2',   // linha 37
+          'Z2Z3Z3',   // linha 38
+          'Z2Z3Z3',   // linha 39
+          'Z2Z3Z3',   // linha 40
+          'Z2Z3Z3'    // linha 41
         ]
       },
       '1': {
-        x: 36, y: 35,
+        x: 35, y: 35,
         linhas: [
-          'Z4Z4Z3',   // linha 35
-          'Z4Z4Z3',   // linha 36
-          'Z3Z4Z3',   // linha 37
-          'Z2Z3Z4',   // linha 38
-          'Z3Z4Z4',   // linha 39
-          'Z4Z4Z4'    // linha 40
+          'Z0Z4Z4Z2',   // linha 35
+          'Z0Z4Z3Z2',   // linha 36
+          'Z2Z3Z3Z2',   // linha 37
+          'Z1Z2Z2Z3',   // linha 38
+          'Z1Z2Z3Z2',   // linha 39
+          'Z0Z2Z3Z3',   // linha 40
+          'Z0Z2Z3Z3'    // linha 41
         ]
       },
       '2': {
-        x: 36, y: 34,
+        x: 35, y: 33,
         linhas: [
-          'Z0Z0Z3Z0Z0',   // linha 34
-          'Z4Z4Z4Z3Z0',   // linha 35
-          'Z4Z4Z4Z3Z0',   // linha 36
-          'Z3Z4Z4Z3Z0',   // linha 37
-          'Z2Z3Z3Z0Z0',   // linha 38
-          'Z3Z4Z4Z0Z0',   // linha 39
-          'Z4Z4Z4Z0Z0'    // linha 40
+          'Z0Z0Z0Z3Z0Z0',   // linha 33
+          'Z0Z0Z0Z3Z0Z0',   // linha 34
+          'Z0Z4Z4Z4Z3Z0',   // linha 35
+          'Z0Z4Z4Z3Z2Z0',   // linha 36
+          'Z1Z1Z3Z3Z2Z0',   // linha 37
+          'Z1Z1Z3Z2Z0Z0',   // linha 38
+          'Z0Z1Z2Z3Z2Z0',   // linha 39
+          'Z0Z1Z2Z3Z2Z0',   // linha 40
+          'Z0Z1Z2Z2Z0Z0'    // linha 41
         ]
       }
     }
@@ -1035,15 +1045,14 @@ const PARTES = {
     prende: { em: 'bracoDir', ponto: 'mao', meu: 'braco' },   // a mão segue o braço
     niveis: {
       '0': {
-        x: 20, y: 40,
-        ancoras: { 1: [21, 40] },
+        x: 20, y: 41,
+        ancoras: { 1: [21, 41] },
         linhas: [
-          'Z4Z5Z5Z4',   // linha 40
-          'Z4Z5Z5Z4',   // linha 41
-          'Z5Z4Z5Z4',   // linha 42
-          'Z5Z4Z5Z4',   // linha 43
-          'Z4Z5Z4Z5',   // linha 44
-          'Z0Z4Z5Z0'    // linha 45
+          'Z5Z5Z5Z3Z0',   // linha 41
+          'Z5Z5Z4Z5Z3',   // linha 42
+          'Z5Z5Z5Z3Z3',   // linha 43
+          'Z4Z5Z5Z4Z3',   // linha 44
+          'Z0Z4Z4Z3Z0'    // linha 45
         ]
       }
     }
@@ -1055,15 +1064,14 @@ const PARTES = {
     prende: { em: 'bracoEsq', ponto: 'mao', meu: 'braco' },
     niveis: {
       '0': {
-        x: 35, y: 40,
-        ancoras: { 1: [37, 40] },
+        x: 35, y: 41,
+        ancoras: { 1: [37, 41] },
         linhas: [
-          'Z3Z4Z4Z3',   // linha 40
-          'Z3Z4Z4Z3',   // linha 41
-          'Z3Z4Z3Z4',   // linha 42
-          'Z3Z4Z3Z4',   // linha 43
-          'Z4Z3Z4Z3',   // linha 44
-          'Z0Z4Z3Z0'    // linha 45
+          'Z0Z2Z2Z3Z0',   // linha 41
+          'Z1Z2Z4Z3Z0',   // linha 42
+          'Z1Z2Z4Z3Z0',   // linha 43
+          'Z1Z2Z3Z3Z0',   // linha 44
+          'Z0Z2Z3Z0Z0'    // linha 45
         ]
       }
     }
@@ -1071,23 +1079,90 @@ const PARTES = {
 
   // ---------------------------------------------------------------- BARRIGA E QUADRIL
   abdomen: {
-    z: 8.5,   // a barriga fica à frente dos braços (z 8 e 6) e atrás dos ombros (z 9)
+    z: 7,   // a barriga fica à frente dos braços (z 8 e 6) e atrás dos ombros (z 9)
     pontos: { 1: 'peito', 2: 'quadril' },   // 'peito': onde o peito se encaixa. 'quadril': onde o abdômen se encaixa no quadril
     prende: { em: 'quadril', ponto: 'abdomen', meu: 'quadril' },
     elasticas: { mais: [41, 43], menos: [43, 44] },   // só linhas lisas (sem marcas): as marcas da barriga nunca mudam de lugar
     estilos: {   // ESTILOS (0-06-010): desenhos alternativos do MESMO tamanho. Nível sem desenho no estilo mostra o natural (os 'niveis' abaixo)
-      liso: {   // barriga sem as marcas do abdômen (rascunho do Claude aprovado pelo dono em 08/12, para refinar)
-        rotulo: 'Liso',
+      mirrado: {   // barriga de alguém ratidico
+        rotulo: 'mirrado',
+        niveis: {
+          '-2': {
+            x: 25, y: 38,
+            linhas: [
+              'Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
+              'Z3Z3Z3Z4Z5Z5Z5Z4Z2Z2Z0',   // linha 39
+              'Z0Z3Z4Z5Z5Z4Z4Z3Z2Z0Z0',   // linha 40
+              'Z0Z0Z3Z4Z5Z4Z4Z3Z0Z0Z0',   // linha 41
+              'Z0Z0Z4Z5Z4Z4Z4Z4Z3Z0Z0',   // linha 42
+              'Z0Z3Z4Z5Z4Z4Z3Z4Z3Z0Z0',   // linha 43
+              'Z0Z0Z0Z5Z4Z4Z4Z4Z0Z0Z0'    // linha 44
+            ]
+          },
+          '-1': {
+            x: 25, y: 38,
+            linhas: [
+              'Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
+              'Z3Z3Z3Z4Z5Z5Z5Z4Z2Z2Z0',   // linha 39
+              'Z0Z3Z4Z5Z5Z4Z4Z3Z2Z0Z0',   // linha 40
+              'Z0Z3Z3Z4Z5Z4Z4Z3Z2Z0Z0',   // linha 41
+              'Z0Z3Z4Z5Z4Z4Z4Z4Z3Z0Z0',   // linha 42
+              'Z0Z3Z4Z5Z4Z4Z3Z4Z3Z0Z0',   // linha 43
+              'Z0Z0Z0Z5Z4Z4Z4Z4Z0Z0Z0'    // linha 44
+            ]
+          },
+          '0': {
+            x: 25, y: 38,
+            linhas: [
+              'Z3Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
+              'Z3Z3Z4Z4Z5Z5Z5Z4Z3Z2Z0',   // linha 39
+              'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 40
+              'Z3Z3Z4Z5Z5Z5Z5Z4Z3Z2Z0',   // linha 41
+              'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 42
+              'Z3Z4Z5Z5Z5Z5Z3Z4Z4Z3Z0',   // linha 43
+              'Z0Z0Z0Z5Z5Z5Z4Z4Z4Z0Z0'    // linha 44
+            ]
+          },
+          '1': {
+            x: 23, y: 38,
+            linhas: [
+              'Z3Z4Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3Z2',   // linha 38
+              'Z3Z3Z4Z4Z4Z5Z5Z5Z5Z4Z4Z3Z3Z2',   // linha 39
+              'Z0Z3Z4Z5Z5Z4Z4Z4Z4Z3Z3Z4Z3Z0',   // linha 40
+              'Z0Z3Z4Z4Z4Z5Z5Z5Z5Z4Z4Z3Z3Z0',   // linha 41
+              'Z0Z3Z4Z5Z5Z5Z4Z4Z4Z3Z4Z4Z3Z0',   // linha 42
+              'Z0Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 43
+              'Z0Z3Z3Z4Z5Z5Z5Z4Z3Z4Z4Z3Z2Z0',   // linha 44
+              'Z0Z0Z0Z3Z4Z0Z0Z0Z0Z0Z3Z2Z0Z0'    // linha 45
+            ]
+          },
+          '2': {
+            x: 24, y: 38,
+            linhas: [
+              'Z4Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
+              'Z0Z3Z3Z4Z4Z5Z5Z5Z4Z3Z2Z0',   // linha 39
+              'Z0Z3Z4Z4Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 40
+              'Z3Z4Z4Z5Z5Z5Z5Z5Z4Z4Z4Z2',   // linha 41
+              'Z4Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 42
+              'Z4Z4Z5Z5Z5Z5Z5Z3Z4Z4Z4Z3',   // linha 43
+              'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z4Z4Z2',   // linha 44
+              'Z0Z4Z4Z5Z5Z5Z5Z4Z4Z4Z3Z0'    // linha 45
+            ]
+          }
+        }
+      },
+      sarado: {   // as marcas do abdômen do nível 0 nas barrigas maiores (rascunho do Claude aprovado pelo dono em 08/12, para refinar)
+        rotulo: 'Sarado',
         niveis: {
           '-2': {
             x: 25, y: 38,
             linhas: [
               'Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
               'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 39
-              'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 40
+              'Z0Z3Z5Z5Z4Z4Z4Z3Z3Z0Z0',   // linha 40
               'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 41
-              'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 42
-              'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 43
+              'Z0Z3Z5Z5Z4Z4Z4Z3Z3Z0Z0',   // linha 42
+              'Z0Z3Z5Z5Z5Z5Z3Z4Z3Z0Z0',   // linha 43
               'Z0Z0Z0Z5Z5Z5Z4Z4Z0Z0Z0'    // linha 44
             ]
           },
@@ -1096,55 +1171,50 @@ const PARTES = {
             linhas: [
               'Z0Z3Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
               'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 39
-              'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 40
+              'Z0Z3Z4Z5Z4Z4Z4Z4Z3Z3Z3Z0',   // linha 40
               'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 41
-              'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 42
-              'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 43
+              'Z0Z3Z4Z5Z5Z4Z4Z4Z3Z4Z3Z0',   // linha 42
+              'Z0Z3Z4Z5Z5Z5Z5Z3Z4Z4Z3Z0',   // linha 43
               'Z0Z0Z0Z0Z5Z5Z5Z4Z4Z4Z0Z0'    // linha 44
             ]
           },
           '0': {
             x: 24, y: 38,
+            ancoras: { 1: [32, 38], 2: [32, 45] },
             linhas: [
               'Z4Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
               'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 39
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 40
+              'Z3Z4Z5Z5Z4Z4Z4Z4Z3Z3Z4Z3',   // linha 40
               'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 41
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 42
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 43
+              'Z3Z4Z5Z5Z5Z4Z4Z4Z3Z4Z4Z3',   // linha 42
+              'Z3Z4Z5Z5Z5Z5Z5Z3Z4Z4Z4Z3',   // linha 43
               'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3'    // linha 44
             ]
-          }
-        }
-      },
-      sarado: {   // as marcas do abdômen do nível 0 nas barrigas maiores (rascunho do Claude aprovado pelo dono em 08/12, para refinar)
-        rotulo: 'Sarado',
-        niveis: {
+          },
           '1': {
-            x: 22, y: 38,
+            x: 23, y: 38,
             linhas: [
-              'Z0Z4Z4Z4Z4Z5Z5Z5Z4Z3Z3Z3Z4Z4Z0Z0',   // linha 38
-              'Z0Z3Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z2Z0',   // linha 39
-              'Z3Z4Z5Z5Z5Z5Z4Z4Z4Z4Z3Z3Z4Z4Z3Z2',   // linha 40
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z2',   // linha 41
-              'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z4Z4Z4Z3Z2',   // linha 42
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z5Z3Z4Z4Z4Z4Z3Z2',   // linha 43
-              'Z3Z4Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z3Z2',   // linha 44
-              'Z0Z3Z4Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z3Z2Z0'    // linha 45
+              'Z3Z4Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3Z2',   // linha 38
+              'Z3Z3Z4Z4Z4Z3Z3Z3Z3Z2Z2Z3Z3Z2',   // linha 39
+              'Z0Z3Z4Z5Z5Z4Z4Z4Z4Z3Z3Z4Z3Z0',   // linha 40
+              'Z0Z3Z4Z4Z5Z5Z5Z5Z5Z4Z4Z3Z3Z0',   // linha 41
+              'Z0Z3Z4Z5Z5Z5Z4Z4Z4Z3Z4Z4Z3Z0',   // linha 42
+              'Z0Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 43
+              'Z0Z3Z3Z4Z5Z5Z5Z4Z3Z4Z4Z3Z2Z0',   // linha 44
+              'Z0Z0Z0Z3Z4Z0Z0Z0Z0Z0Z3Z2Z0Z0'    // linha 45
             ]
           },
           '2': {
-            x: 21, y: 38,
+            x: 23, y: 38,
             linhas: [
-              'Z0Z0Z4Z4Z4Z4Z5Z5Z5Z4Z3Z3Z3Z3Z4Z3Z2Z0',   // linha 38
-              'Z0Z3Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z3Z2',   // linha 39
-              'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z3Z4Z4Z4Z4Z3',   // linha 40
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z4Z3',   // linha 41
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z4Z4Z4Z4Z4Z3',   // linha 42
-              'Z3Z4Z5Z5Z5Z5Z5Z5Z5Z5Z3Z4Z4Z4Z4Z4Z4Z3',   // linha 43
-              'Z3Z4Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z4Z3Z2',   // linha 44
-              'Z0Z3Z4Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z3Z2Z0',   // linha 45
-              'Z0Z0Z3Z4Z4Z4Z5Z5Z5Z5Z4Z4Z4Z3Z3Z2Z0Z0'    // linha 46
+              'Z3Z4Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3Z2',   // linha 38
+              'Z3Z3Z4Z4Z4Z3Z3Z3Z3Z2Z2Z3Z3Z2',   // linha 39
+              'Z3Z3Z4Z5Z5Z5Z4Z4Z4Z3Z3Z4Z2Z2',   // linha 40
+              'Z3Z4Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z2Z2',   // linha 41
+              'Z0Z3Z4Z3Z5Z5Z4Z4Z4Z3Z4Z2Z2Z0',   // linha 42
+              'Z0Z3Z4Z4Z5Z5Z5Z5Z5Z4Z4Z3Z2Z0',   // linha 43
+              'Z0Z3Z3Z4Z4Z5Z5Z4Z3Z4Z3Z3Z2Z0',   // linha 44
+              'Z0Z0Z0Z3Z4Z0Z0Z0Z0Z0Z3Z2Z0Z0'    // linha 45
             ]
           }
         }
@@ -1174,10 +1244,10 @@ const PARTES = {
         linhas: [
           'Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
           'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 39
-          'Z0Z3Z5Z5Z4Z4Z4Z3Z3Z0Z0',   // linha 40
+          'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 40
           'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 41
-          'Z0Z3Z5Z5Z4Z4Z4Z3Z3Z0Z0',   // linha 42
-          'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 43
+          'Z0Z3Z5Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 42
+          'Z0Z3Z5Z5Z5Z5Z3Z4Z3Z0Z0',   // linha 43
           'Z0Z0Z0Z5Z5Z5Z4Z4Z0Z0Z0'    // linha 44
         ]
       },
@@ -1186,10 +1256,10 @@ const PARTES = {
         linhas: [
           'Z0Z3Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
           'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 39
-          'Z0Z3Z4Z5Z4Z4Z4Z4Z3Z3Z3Z0',   // linha 40
+          'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 40
           'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 41
-          'Z0Z3Z4Z5Z5Z4Z4Z4Z3Z4Z3Z0',   // linha 42
-          'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 43
+          'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 42
+          'Z0Z3Z4Z5Z5Z5Z5Z3Z4Z4Z3Z0',   // linha 43
           'Z0Z0Z0Z0Z5Z5Z5Z4Z4Z4Z0Z0'    // linha 44
         ]
       },
@@ -1199,10 +1269,10 @@ const PARTES = {
         linhas: [
           'Z4Z4Z4Z5Z5Z5Z4Z3Z3Z4Z4Z3',   // linha 38
           'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 39
-          'Z3Z4Z5Z5Z4Z4Z4Z4Z3Z3Z4Z3',   // linha 40
+          'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 40
           'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 41
-          'Z3Z4Z5Z5Z5Z4Z4Z4Z3Z4Z4Z3',   // linha 42
-          'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 43
+          'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 42
+          'Z3Z4Z5Z5Z5Z5Z5Z3Z4Z4Z4Z3',   // linha 43
           'Z3Z4Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3'    // linha 44
         ]
       },
@@ -1467,33 +1537,41 @@ const PARTES = {
       '-2': {
         x: 24, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z0Z5Z5Z5Z5Z0',   // linha 52
-          'Z0Z5Z5Z4Z5Z0'    // linha 53
+          'Z0Z4Z0Z0Z4Z0',   // linha 51
+          'Z0Z5Z6Z5Z4Z0',   // linha 52
+          'Z0Z4Z5Z3Z4Z0'    // linha 53
         ]
       },
       '-1': {
         x: 24, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z5Z5Z5Z5Z5Z0',   // linha 52
-          'Z5Z5Z5Z4Z5Z0'    // linha 53
+          'Z0Z4Z0Z0Z4Z0',   // linha 51
+          'Z5Z6Z5Z5Z4Z0',   // linha 52
+          'Z4Z5Z5Z3Z4Z0'    // linha 53
         ]
       },
       '0': {
         x: 24, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z5Z5Z5Z5Z5Z5',   // linha 52
-          'Z5Z5Z5Z4Z5Z5'    // linha 53
+          'Z0Z4Z0Z0Z4Z0',   // linha 51
+          'Z5Z6Z5Z5Z5Z4',   // linha 52
+          'Z4Z5Z5Z3Z5Z4'    // linha 53
         ]
       },
       '1': {
         x: 23, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z5Z5Z5Z5Z5Z5Z5',   // linha 52
-          'Z5Z5Z5Z5Z4Z5Z5'    // linha 53
+          'Z0Z0Z4Z0Z0Z4Z0',   // linha 51
+          'Z5Z6Z5Z5Z5Z5Z4',   // linha 52
+          'Z4Z5Z5Z5Z3Z5Z4'    // linha 53
+        ]
+      },
+      '2': {
+        x: 23, y: 51,
+        linhas: [
+          'Z0Z0Z4Z0Z0Z4Z4Z0',   // linha 51
+          'Z5Z6Z5Z5Z5Z5Z5Z4',   // linha 52
+          'Z4Z5Z5Z5Z3Z5Z5Z4'    // linha 53
         ]
       }
     }
@@ -1503,35 +1581,43 @@ const PARTES = {
     z: 3,
     niveis: {
       '-2': {
-        x: 30, y: 51,
+        x: 31, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z3Z3Z4Z4Z4Z4',   // linha 52
-          'Z3Z3Z4Z4Z3Z4'    // linha 53
+          'Z2Z0Z0Z3Z2Z0',   // linha 51
+          'Z2Z4Z5Z5Z4Z3',   // linha 52
+          'Z2Z4Z4Z4Z2Z3'    // linha 53
         ]
       },
       '-1': {
         x: 30, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z3Z3Z4Z4Z4Z4Z4',   // linha 52
-          'Z3Z3Z4Z4Z4Z3Z4'    // linha 53
+          'Z0Z2Z0Z0Z3Z2Z0',   // linha 51
+          'Z2Z3Z4Z5Z5Z4Z3',   // linha 52
+          'Z2Z3Z4Z4Z4Z2Z3'    // linha 53
         ]
       },
       '0': {
         x: 30, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z3Z3Z4Z4Z4Z4Z4Z4',   // linha 52
-          'Z3Z3Z4Z4Z4Z3Z4Z4'    // linha 53
+          'Z0Z2Z0Z0Z3Z2Z2Z0',   // linha 51
+          'Z2Z3Z4Z5Z5Z4Z4Z3',   // linha 52
+          'Z2Z3Z4Z4Z4Z2Z4Z3'    // linha 53
         ]
       },
       '1': {
         x: 30, y: 51,
         linhas: [
-          'Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 51
-          'Z3Z3Z4Z4Z4Z4Z4Z4Z4',   // linha 52
-          'Z3Z3Z4Z4Z4Z4Z3Z4Z4'    // linha 53
+          'Z0Z2Z0Z0Z3Z2Z2Z0Z0',   // linha 51
+          'Z2Z3Z4Z4Z5Z5Z4Z4Z3',   // linha 52
+          'Z2Z3Z4Z4Z4Z4Z2Z4Z3'    // linha 53
+        ]
+      },
+      '2': {
+        x: 30, y: 51,
+        linhas: [
+          'Z0Z2Z0Z0Z3Z2Z2Z0Z0Z0',   // linha 51
+          'Z2Z3Z4Z4Z5Z5Z5Z4Z4Z3',   // linha 52
+          'Z2Z3Z4Z4Z4Z4Z4Z2Z4Z3'    // linha 53
         ]
       }
     }

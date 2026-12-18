@@ -223,10 +223,10 @@ const EXPRESSOES = [
 */
 
 const PERFIS = [
-  { id: 'magro',      rotulo: 'Magro',      formas: { ombros: -1, bracos: -2, peito: -1, abdomen: -2, quadril: -1, pernas: -2 }, estilos: { abdomen: 'liso' } },
-  { id: 'normal',     rotulo: 'Normal',     formas: { ombros: 0,  bracos: 0,  peito: 0,  abdomen: 0,  quadril: 0,  pernas: 0 },  estilos: { abdomen: 'liso' } },
+  { id: 'magro',      rotulo: 'Magro',      formas: { ombros: -2, bracos: -2, peito: -1, abdomen: -2, quadril: -1, pernas: -2 }, estilos: { abdomen: 'mirrado' } },
+  { id: 'normal',     rotulo: 'Normal',     formas: { ombros: 0,  bracos: 0,  peito: 0,  abdomen: 0,  quadril: 0,  pernas: 0 },  estilos: { abdomen: 'natural' } },
   { id: 'sarado',     rotulo: 'Sarado',     formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 0,  quadril: 0,  pernas: 1 },  estilos: { peito: 'definido', abdomen: 'sarado' } },
-  { id: 'gordo',      rotulo: 'Gordo',      formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 2,  quadril: 1,  pernas: 1 },  estilos: { abdomen: 'barriga' } },
+  { id: 'gordo',      rotulo: 'Gordo',      formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 2,  quadril: 1,  pernas: 1 },  estilos: { abdomen: 'natural' } },
   { id: 'curvilinea', rotulo: 'Curvilínea', formas: { ombros: 0,  bracos: 0,  peito: 1,  abdomen: 0,  quadril: 1,  pernas: 0 },  sexo: 'feminino' }
 ];
 /*
