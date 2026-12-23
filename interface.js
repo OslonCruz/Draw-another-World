@@ -223,11 +223,12 @@ const EXPRESSOES = [
 */
 
 const PERFIS = [
-  { id: 'magro',      rotulo: 'Magro',      formas: { ombros: -2, bracos: -2, peito: -1, abdomen: -2, quadril: -1, pernas: -2 }, estilos: { abdomen: 'mirrado' } },
-  { id: 'normal',     rotulo: 'Normal',     formas: { ombros: 0,  bracos: 0,  peito: 0,  abdomen: 0,  quadril: 0,  pernas: 0 },  estilos: { abdomen: 'natural' } },
-  { id: 'sarado',     rotulo: 'Sarado',     formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 0,  quadril: 0,  pernas: 1 },  estilos: { peito: 'definido', abdomen: 'sarado' } },
-  { id: 'gordo',      rotulo: 'Gordo',      formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 2,  quadril: 1,  pernas: 1 },  estilos: { abdomen: 'natural' } },
-  { id: 'curvilinea', rotulo: 'Curvilínea', formas: { ombros: 0,  bracos: 0,  peito: 1,  abdomen: 0,  quadril: 1,  pernas: 0 },  sexo: 'feminino' }
+  { id: 'seco',         rotulo: 'Seco',         formas: { ombros: -2, bracos: -2, peito: -2, abdomen: -1, quadril: -1, pernas: -2, testa: -2, bochecha: -2 }, estilos: { abdomen: 'mirrado' } },
+  { id: 'magro',        rotulo: 'Magro',        formas: { ombros: -1, bracos: -1, peito: -1, abdomen: -1, quadril: -1, pernas: -1, testa: -1, bochecha: -1 }, estilos: { abdomen: 'natural' } },
+  { id: 'normal',       rotulo: 'Normal',       formas: { ombros: 0,  bracos: 0,  peito: 0,  abdomen: 0,  quadril: 0,  pernas: 0,  testa: 0,  bochecha: 0  }, estilos: { abdomen: 'natural' } },
+  { id: 'sarado',       rotulo: 'Sarado',       formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 0,  quadril: 0,  pernas: 1,  testa: 2,  bochecha: 1  }, estilos: { peito: 'definido', abdomen: 'sarado' } },
+  { id: 'gordo',        rotulo: 'Gordo',        formas: { ombros: 1,  bracos: 1,  peito: 2,  abdomen: 2,  quadril: 2,  pernas: 2,  testa: 1,  bochecha: 2  }, estilos: { abdomen: 'natural' } },
+  { id: 'curvilinea',   rotulo: 'Curvilínea',   formas: { ombros: 0,  bracos: 0,  peito: 1,  abdomen: 0,  quadril: 1,  pernas: 0 },  sexo: 'feminino' }
 ];
 /*
   \ SERVE PARA: Os PERFIS de corpo (porte físico) do cartão 'Perfis' da guia Corpo. Como as Expressões, cada um é uma receita:
