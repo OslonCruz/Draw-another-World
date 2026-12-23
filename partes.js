@@ -82,10 +82,75 @@ const PARTES = {
   testa: {
     // A cabeça acima dos olhos (linhas 14 a 20). -2 = alto da cabeça mais arredondado e estreito; +2 = mais largo e reto.
     z: 12,
-    pontos: { 1: 'peito' },   // onde a cabeça se encaixa no peito (a âncora 'cabeca' do peito)
+    pontos: { 1: 'peito', 2: 'topo' },   // 1: onde a cabeça se encaixa no peito (a âncora 'cabeca' do peito); 2: o alto da cabeça, onde os chapéus se prendem
     prende: { em: 'peito', ponto: 'cabeca', meu: 'peito' },
     elasticas: { linhas: [20], menos: [20, 19] },          // o comprimento da testa repete (ou tira) a linha 20, na redução '-2' tira a linha 20 depois a 19.
     foraDaAlturaGeral: true,              // a altura do corpo não estica a testa; ela tem o seu próprio 'Comprimento'
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: a nuca 1 pixel mais curta e o alto mais redondo
+        '-2': {
+          x: 21, y: 14,
+          linhas: [
+            'Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 14
+            'Z0Z0Z0Z0Z0Z6Z6Z6Z6Z4Z4Z4Z3Z0Z0Z0Z0',   // linha 15
+            'Z0Z0Z0Z0Z6Z6Z5Z5Z5Z5Z5Z4Z4Z3Z0Z0Z0',   // linha 16
+            'Z0Z0Z0Z6Z6Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3Z0Z0',   // linha 17
+            'Z0Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 18
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 19
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 20
+          ]
+        },
+        '-1': {
+          x: 21, y: 14,
+          linhas: [
+            'Z0Z0Z0Z0Z0Z0Z6Z6Z6Z4Z4Z3Z0Z0Z0Z0Z0',   // linha 14
+            'Z0Z0Z0Z0Z6Z6Z6Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 15
+            'Z0Z0Z0Z6Z6Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0',   // linha 16
+            'Z0Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 17
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 18
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 19
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 20
+          ]
+        },
+        '0': {
+          x: 21, y: 14,
+          ancoras: { 1: [32, 30], 2: [30, 14] },
+          linhas: [
+            'Z0Z0Z0Z0Z0Z6Z6Z6Z6Z4Z4Z4Z3Z0Z0Z0Z0',   // linha 14
+            'Z0Z0Z0Z0Z6Z6Z6Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 15
+            'Z0Z0Z0Z6Z6Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0',   // linha 16
+            'Z0Z0Z6Z6Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 17
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 18
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 19
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 20
+          ]
+        },
+        '1': {
+          x: 21, y: 14,
+          linhas: [
+            'Z0Z0Z0Z0Z0Z6Z6Z6Z6Z4Z4Z3Z3Z0Z0Z0Z0',   // linha 14
+            'Z0Z0Z0Z6Z6Z6Z5Z5Z5Z5Z4Z4Z4Z3Z3Z0Z0',   // linha 15
+            'Z0Z0Z6Z6Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z3Z0',   // linha 16
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 17
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 18
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 19
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 20
+          ]
+        },
+        '2': {
+          x: 21, y: 14,
+          linhas: [
+            'Z0Z0Z0Z0Z6Z6Z6Z6Z6Z4Z4Z4Z3Z3Z3Z0Z0',   // linha 14
+            'Z0Z0Z0Z6Z6Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z3Z0',   // linha 15
+            'Z0Z0Z6Z6Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z3',   // linha 16
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 17
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 18
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 19
+            'Z0Z0Z6Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 20
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 21, y: 14,
@@ -113,7 +178,7 @@ const PARTES = {
       },
       '0': {
         x: 21, y: 14,
-        ancoras: { 1: [32, 30] },
+        ancoras: { 1: [32, 30], 2: [30, 14] },
         linhas: [
           'Z0Z0Z0Z0Z0Z6Z6Z6Z6Z4Z4Z4Z3Z0Z0Z0Z0',   // linha 14
           'Z0Z0Z0Z0Z6Z6Z6Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 15
@@ -175,6 +240,61 @@ const PARTES = {
     z: 12,
     pontos: { 1: 'peito' },   // onde a cabeça se encaixa no peito (a âncora 'cabeca' do peito)
     prende: { em: 'peito', ponto: 'cabeca', meu: 'peito' },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: orelha menor
+        '-2': {
+          x: 22, y: 20,
+          linhas: [
+            'Z0Z0Z0',   // linha 20
+            'Z0Z5Z5',   // linha 21
+            'Z4Z6Z5',   // linha 22
+            'Z6Z5Z5',   // linha 23
+            'Z4Z5Z5'    // linha 24
+          ]
+        },
+        '-1': {
+          x: 21, y: 20,
+          linhas: [
+            'Z0Z0Z0Z0',   // linha 20
+            'Z0Z6Z5Z5',   // linha 21
+            'Z6Z5Z6Z5',   // linha 22
+            'Z6Z5Z5Z5',   // linha 23
+            'Z0Z5Z5Z5'    // linha 24
+          ]
+        },
+        '0': {
+          x: 21, y: 20,
+          ancoras: { 1: [32, 30] },
+          linhas: [
+            'Z0Z6Z0Z0',   // linha 20
+            'Z6Z5Z6Z5',   // linha 21
+            'Z6Z5Z5Z5',   // linha 22
+            'Z6Z5Z5Z5',   // linha 23
+            'Z0Z5Z5Z5'    // linha 24
+          ]
+        },
+        '1': {
+          x: 20, y: 20,
+          linhas: [
+            'Z0Z6Z6Z0Z0',   // linha 20
+            'Z6Z5Z5Z6Z5',   // linha 21
+            'Z6Z5Z5Z5Z5',   // linha 22
+            'Z6Z5Z5Z5Z5',   // linha 23
+            'Z0Z5Z5Z5Z5'    // linha 24
+          ]
+        },
+        '2': {
+          x: 19, y: 20,
+          linhas: [
+            'Z0Z6Z6Z6Z0Z0',   // linha 20
+            'Z6Z6Z5Z5Z6Z5',   // linha 21
+            'Z6Z5Z5Z5Z5Z5',   // linha 22
+            'Z6Z5Z5Z5Z5Z5',   // linha 23
+            'Z0Z0Z5Z5Z5Z5'    // linha 24
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 21, y: 20,
@@ -236,6 +356,66 @@ const PARTES = {
     z: 12,
     pontos: { 1: 'boca', 2: 'peito' },   // 'boca': para onde o risquinho do balão de fala aponta. 'peito': onde a cabeça se encaixa no peito
     prende: { em: 'peito', ponto: 'cabeca', meu: 'peito' },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: rosto mais fino embaixo e queixo delicado
+        '-2': {
+          x: 20, y: 25,
+          linhas: [
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 25
+            'Z0Z0Z0Z0Z4Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 26
+            'Z0Z0Z0Z0Z0Z3Z4Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0Z0',   // linha 27
+            'Z0Z0Z0Z0Z0Z0Z3Z3Z4Z5Z5Z5Z5Z4Z3Z0Z0Z0',   // linha 28
+            'Z0Z0Z0Z0Z0Z0Z0Z3Z3Z4Z5Z5Z4Z3Z0Z0Z0Z0',   // linha 29
+            'Z0Z0Z0Z0Z0Z0Z0Z0Z3Z3Z4Z4Z3Z0Z0Z0Z0Z0'    // linha 30
+          ]
+        },
+        '-1': {
+          x: 20, y: 25,
+          linhas: [
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 25
+            'Z0Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 26
+            'Z0Z0Z0Z0Z0Z4Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 27
+            'Z0Z0Z0Z0Z0Z0Z4Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0Z0',   // linha 28
+            'Z0Z0Z0Z0Z0Z0Z0Z3Z4Z5Z5Z5Z4Z4Z3Z0Z0Z0',   // linha 29
+            'Z0Z0Z0Z0Z0Z0Z0Z0Z3Z3Z4Z4Z4Z3Z0Z0Z0Z0'    // linha 30
+          ]
+        },
+        '0': {
+          x: 20, y: 25,
+          ancoras: { 1: [32, 28], 2: [32, 30] },
+          linhas: [
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 25
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 26
+            'Z0Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 27
+            'Z0Z0Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 28
+            'Z0Z0Z0Z0Z0Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0',   // linha 29
+            'Z0Z0Z0Z0Z0Z0Z0Z3Z4Z4Z4Z4Z4Z3Z3Z0Z0Z0'    // linha 30
+          ]
+        },
+        '1': {
+          x: 20, y: 25,
+          linhas: [
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 25
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 26
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 27
+            'Z0Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 28
+            'Z0Z0Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 29
+            'Z0Z0Z0Z0Z0Z0Z3Z4Z4Z4Z4Z4Z4Z4Z3Z3Z0Z0'    // linha 30
+          ]
+        },
+        '2': {
+          x: 20, y: 25,
+          linhas: [
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 25
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 26
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 27
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 28
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z0',   // linha 29
+            'Z0Z0Z0Z0Z3Z3Z4Z4Z4Z4Z4Z4Z4Z4Z3Z3Z3Z0Z0'    // linha 30
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 21, y: 25,
@@ -308,6 +488,61 @@ const PARTES = {
     etiquetas: ['olho', 'olhos', 'rosto', 'íris'],
     pontos: { 1: 'faixaOlhos' },   // onde esta parte se encaixa: a âncora 'olhoDir' de faixaOlhos (veja o 'pontos' dela)
     prende: { em: 'faixaOlhos', ponto: 'olhoDir', meu: 'faixaOlhos' },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: com cílios, em cima e no canto de fora
+        '-3': {
+          x: 26, y: 23,
+          linhas: [
+            'Z0Z1Z1Z1Z1',   // linha 23
+            'Z1Z0Z0Z0Z0'    // linha 24
+          ]
+        },
+        '-2': {
+          x: 26, y: 22,
+          linhas: [
+            'Z0Z1Z1Z1Z1',   // linha 22
+            'Z1Z7A5A6Z7'    // linha 23
+          ]
+        },
+        '-1': {
+          x: 26, y: 22,
+          linhas: [
+            'Z0Z1Z1Z1Z1',   // linha 22
+            'Z1Z7A5A6Z7',   // linha 23
+            'Z0Z7A5A4Z7'    // linha 24
+          ]
+        },
+        '0': {
+          x: 26, y: 21,
+          ancoras: { 1: [27, 22] },
+          linhas: [
+            'Z0Z1Z1Z1Z0',   // linha 21
+            'Z1Z7A5A4Z7',   // linha 22
+            'Z0Z7A5A6Z7',   // linha 23
+            'Z0Z7A5A4Z7'    // linha 24
+          ]
+        },
+        '1': {
+          x: 26, y: 21,
+          linhas: [
+            'Z0Z1Z1Z1Z1',   // linha 21
+            'Z1Z7A5A4Z7',   // linha 22
+            'Z0Z7A5A6Z7',   // linha 23
+            'Z0Z7A5A4Z7'    // linha 24
+          ]
+        },
+        '2': {
+          x: 26, y: 20,
+          linhas: [
+            'Z0Z0Z1Z1Z0',   // linha 20
+            'Z1Z1Z7Z7Z1',   // linha 21
+            'Z0Z7A5A4Z7',   // linha 22
+            'Z0Z7A5A6Z7',   // linha 23
+            'Z0Z7A5A4Z7'    // linha 24
+          ]
+        }
+      }
+    } },
     niveis: {
       '-3': { // fechado
         x: 27, y: 23,
@@ -360,12 +595,67 @@ const PARTES = {
     }
   },
   olhoEsq: {
-    // Olho direito. Mesmos formatos do esquerdo.
+    // Olho esquerdo do personagem (à direita da tela). Mesmos formatos do outro, sem o branco do lado do nariz.
     z: 13,
     cores: { A: { rotulo: 'Íris', padrao: '#5b86c7', opcoes: ['#5b86c7', '#3f6f3a', '#7a4a21', '#8a8f96', '#c08a2b', '#7a4fb0', '#2b2b2b'] } },   // a área A: os pixels escritos com A (A2 a A6) usam esta cor; pixels com Z seguem a pele
     etiquetas: ['olho', 'olhos', 'rosto', 'íris'],
     pontos: { 1: 'faixaOlhos' },   // onde esta parte se encaixa: a âncora 'olhoEsq' de faixaOlhos (veja o 'pontos' dela)
     prende: { em: 'faixaOlhos', ponto: 'olhoEsq', meu: 'faixaOlhos' },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: com cílios, em cima e no canto de fora
+        '-3': {
+          x: 34, y: 23,
+          linhas: [
+            'Z1Z1Z1Z0',   // linha 23
+            'Z0Z0Z0Z1'    // linha 24
+          ]
+        },
+        '-2': {
+          x: 33, y: 22,
+          linhas: [
+            'Z0Z1Z1Z1Z0',   // linha 22
+            'Z0A5A6Z7Z1'    // linha 23
+          ]
+        },
+        '-1': {
+          x: 33, y: 22,
+          linhas: [
+            'Z0Z1Z1Z1Z0',   // linha 22
+            'Z0A5A6Z7Z1',   // linha 23
+            'Z0A5A4Z7Z0'    // linha 24
+          ]
+        },
+        '0': {
+          x: 33, y: 21,
+          ancoras: { 1: [34, 22] },
+          linhas: [
+            'Z0Z1Z1Z1Z0',   // linha 21
+            'Z0A5A4Z7Z1',   // linha 22
+            'Z0A5A6Z7Z0',   // linha 23
+            'Z0A5A4Z7Z0'    // linha 24
+          ]
+        },
+        '1': {
+          x: 33, y: 21,
+          linhas: [
+            'Z1Z1Z1Z1Z0',   // linha 21
+            'Z0A5A4Z7Z1',   // linha 22
+            'Z0A5A6Z7Z0',   // linha 23
+            'Z0A5A4Z7Z0'    // linha 24
+          ]
+        },
+        '2': {
+          x: 33, y: 20,
+          linhas: [
+            'Z0Z0Z1Z1Z0',   // linha 20
+            'Z0Z1Z7Z7Z1',   // linha 21
+            'Z0A5A4Z7Z0',   // linha 22
+            'Z0A5A6Z7Z0',   // linha 23
+            'Z0A5A4Z7Z0'    // linha 24
+          ]
+        }
+      }
+    } },
     niveis: {
       '-3': { // fechado
         x: 33, y: 23,
@@ -377,42 +667,42 @@ const PARTES = {
         x: 33, y: 22,
         linhas: [
           'Z2Z2Z2Z2',
-          'Z7A5A6Z7'
+          'Z0A5A6Z7'
         ]
       },
       '-1': { // normal
         x: 33, y: 22,
         linhas: [
           'Z2Z2Z2Z2',
-          'Z7A5A6Z7',
-          'Z7A5A4Z7'
+          'Z0A5A6Z7',
+          'Z0A5A4Z7'
         ]
       },
       '0': { // aberto
         x: 33, y: 22,
         ancoras: { 1: [34, 22] },
         linhas: [
-          'Z7A5A4Z7',
-          'Z7A5A6Z7',
-          'Z7A5A4Z7'
+          'Z0A5A4Z7',
+          'Z0A5A6Z7',
+          'Z0A5A4Z7'
         ]
       },
       '1': { // grande
         x: 33, y: 21,
         linhas: [
           'Z2Z2Z2Z2',
-          'Z7A5A4Z7',
-          'Z7A5A6Z7',
-          'Z7A5A4Z7'
+          'Z0A5A4Z7',
+          'Z0A5A6Z7',
+          'Z0A5A4Z7'
         ]
       },
       '2': { // arregalado
         x: 33, y: 21,
         linhas: [
           'Z2Z7Z7Z2',
-          'Z7A5A4Z7',
-          'Z7A5A6Z7',
-          'Z7A5A4Z7'
+          'Z0A5A4Z7',
+          'Z0A5A6Z7',
+          'Z0A5A4Z7'
         ]
       }
     }
@@ -424,6 +714,43 @@ const PARTES = {
     etiquetas: ['sobrancelha', 'sobrancelhas', 'rosto', 'expressão'],
     pontos: { 1: 'faixaOlhos' },   // onde esta parte se encaixa: a âncora 'sobrancelhaDir' de faixaOlhos (veja o 'pontos' dela)
     prende: { em: 'faixaOlhos', ponto: 'sobrancelhaDir', meu: 'faixaOlhos' },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: mais fina, mais clara e mais alta, para não encostar nos cílios
+        '-2': {
+          x: 28, y: 18,
+          linhas: [
+            'A6Z0Z0',   // linha 18
+            'Z0A6A6'    // linha 19
+          ]
+        },
+        '-1': {
+          x: 28, y: 20,
+          linhas: [
+            'A6A6A6'    // linha 20
+          ]
+        },
+        '0': {
+          x: 28, y: 19,
+          ancoras: { 1: [27, 20] },
+          linhas: [
+            'A6A6A6'    // linha 19
+          ]
+        },
+        '1': {
+          x: 28, y: 18,
+          linhas: [
+            'A6A6A6'    // linha 18
+          ]
+        },
+        '2': {
+          x: 28, y: 18,
+          linhas: [
+            'Z0A6A6',   // linha 18
+            'A6Z0Z0'    // linha 19
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 27, y: 19,
@@ -467,6 +794,43 @@ const PARTES = {
     etiquetas: ['sobrancelha', 'sobrancelhas', 'rosto', 'expressão'],
     pontos: { 1: 'faixaOlhos' },   // onde esta parte se encaixa: a âncora 'sobrancelhaEsq' de faixaOlhos (veja o 'pontos' dela)
     prende: { em: 'faixaOlhos', ponto: 'sobrancelhaEsq', meu: 'faixaOlhos' },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: mais fina, mais clara e mais alta, para não encostar nos cílios
+        '-2': {
+          x: 33, y: 18,
+          linhas: [
+            'Z0Z0A6',   // linha 18
+            'A6A6Z0'    // linha 19
+          ]
+        },
+        '-1': {
+          x: 33, y: 20,
+          linhas: [
+            'A6A6A6'    // linha 20
+          ]
+        },
+        '0': {
+          x: 33, y: 19,
+          ancoras: { 1: [34, 20] },
+          linhas: [
+            'A6A6A6'    // linha 19
+          ]
+        },
+        '1': {
+          x: 33, y: 18,
+          linhas: [
+            'A6A6A6'    // linha 18
+          ]
+        },
+        '2': {
+          x: 33, y: 18,
+          linhas: [
+            'A6A6Z0',   // linha 18
+            'Z0Z0A6'    // linha 19
+          ]
+        }
+      }
+    } },
     niveis: {
       '-2': {
         x: 33, y: 19,
@@ -548,7 +912,7 @@ const PARTES = {
     }
   },
   boca: {
-    // Boca. -2 = triste, -1 = reta, 0 = sorriso, +1 = sorriso aberto, +2 = surpresa.
+    // Boca. -2 = triste, -1 = sorriso, 0 = reta (padrão), +1 = sorriso aberto, +2 = surpresa.
     z: 13,
     cores: { 
       A: { rotulo: 'Lábios', padrao: '#b5535c', opcoes: ['#b5535c', '#d9778a', '#8a2f3a', '#c97b4a', '#6b3a4a', '#7a5a8a'] },
@@ -565,18 +929,18 @@ const PARTES = {
           'A4Z0Z0A4'
         ]
       },
-      '-1': { // reta
+      '-1': { // sorriso
         x: 30, y: 28,
-        linhas: [
-          'A4A4A4A4'
-        ]
-      },
-      '0': { // sorriso
-        x: 30, y: 28,
-        ancoras: { 1: [32, 28] },
         linhas: [
           'A4Z0Z0A4',
           'Z0A4A4Z0'
+        ]
+      },
+      '0': { // reta (a boca padrão)
+        x: 30, y: 28,
+        ancoras: { 1: [32, 28] },
+        linhas: [
+          'A4A4A4A4'
         ]
       },
       '1': { // sorriso aberto
@@ -605,20 +969,83 @@ const PARTES = {
     prende: { em: 'abdomen', ponto: 'peito', meu: 'abdomen' },   // a base do peito fica colada no topo do abdômen
     elasticas: { mais: [34], menos: [36, 35] },
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): busto (tronco 1 pixel mais estreito à esquerda: a âncora ombroDir vai para x 24)
+      niveis: {   // desenhos PRÓPRIOS do feminino: busto; a largura do tronco acompanha o nível
+        '-2': {
+          x: 25, y: 30,
+          ancoras: { 1: [35, 33], 2: [25, 33], 3: [32, 30], 4: [32, 38] },
+          linhas: [
+            'Z4Z3Z3Z3Z3Z3Z3Z3Z3Z3Z0',   // linha 30
+            'Z5Z4Z3Z3Z3Z3Z3Z3Z4Z3Z3',   // linha 31
+            'Z5Z5Z4Z4Z4Z4Z4Z4Z4Z4Z3',   // linha 32
+            'Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 33
+            'Z5Z5Z6Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 34
+            'Z5Z5Z5Z5Z5Z5Z3Z4Z4Z4Z3',   // linha 35
+            'Z0Z4Z5Z5Z5Z4Z4Z4Z4Z3Z3',   // linha 36
+            'Z0Z0Z4Z5Z5Z5Z4Z4Z3Z3Z0',   // linha 37
+            'Z0Z0Z4Z5Z5Z5Z4Z4Z3Z0Z0'    // linha 38
+          ]
+        },
+        '-1': {
+          x: 25, y: 30,
+          ancoras: { 1: [35, 33], 2: [25, 33], 3: [32, 30], 4: [32, 38] },
+          linhas: [
+            'Z4Z3Z3Z3Z3Z3Z3Z3Z3Z3Z0Z0',   // linha 30
+            'Z5Z4Z3Z3Z3Z3Z3Z3Z4Z3Z3Z0',   // linha 31
+            'Z5Z5Z4Z4Z4Z4Z4Z4Z4Z4Z3Z0',   // linha 32
+            'Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z0',   // linha 33
+            'Z5Z6Z6Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 34
+            'Z5Z6Z6Z5Z5Z5Z3Z5Z4Z4Z4Z3',   // linha 35
+            'Z4Z5Z5Z5Z5Z4Z3Z4Z4Z4Z3Z3',   // linha 36
+            'Z0Z4Z4Z4Z4Z4Z3Z3Z3Z3Z2Z0',   // linha 37
+            'Z0Z0Z4Z5Z5Z5Z4Z4Z3Z0Z0Z0'    // linha 38
+          ]
+        },
         '0': {
           x: 24, y: 30,
           ancoras: { 1: [36, 33], 2: [24, 33], 3: [32, 30], 4: [32, 38] },
           linhas: [
-            'Z4Z3Z3Z3Z3Z3Z3Z3Z3Z3Z3Z0Z0Z0Z0',   // linha 30
+            'Z0Z4Z3Z3Z3Z3Z3Z3Z3Z3Z3Z0Z0',   // linha 30
+            'Z6Z5Z4Z3Z3Z3Z3Z3Z3Z4Z3Z3Z0',   // linha 31
+            'Z5Z5Z5Z4Z4Z4Z4Z4Z4Z4Z4Z4Z3',   // linha 32
+            'Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z3',   // linha 33
+            'Z4Z5Z6Z6Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 34
+            'Z4Z6Z6Z5Z5Z5Z5Z3Z5Z4Z4Z4Z3',   // linha 35
+            'Z0Z5Z5Z5Z5Z5Z5Z3Z4Z4Z4Z4Z3',   // linha 36
+            'Z0Z4Z4Z5Z5Z5Z4Z4Z3Z4Z4Z3Z2',   // linha 37
+            'Z0Z0Z3Z4Z4Z4Z4Z3Z3Z3Z2Z0Z0'    // linha 38
+          ]
+        },
+        '1': {
+          x: 24, y: 30,
+          ancoras: { 1: [36, 33], 2: [24, 33], 3: [32, 30], 4: [32, 38] },
+          linhas: [
+            'Z0Z4Z3Z3Z3Z3Z3Z3Z3Z3Z3Z0Z0Z0Z0',   // linha 30
             'Z6Z5Z4Z3Z3Z3Z3Z3Z3Z4Z3Z3Z0Z0Z0',   // linha 31
-            'Z5Z5Z5Z4Z4Z4Z4Z4Z4Z4Z4Z4Z3Z3Z0',   // linha 32
-            'Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z4Z4Z0',   // linha 33
-            'Z5Z5Z6Z6Z5Z5Z5Z4Z5Z5Z4Z4Z4Z4Z3',   // linha 34
-            'Z5Z6Z6Z5Z5Z5Z5Z3Z4Z5Z4Z4Z4Z4Z3',   // linha 35
-            'Z5Z4Z5Z5Z5Z5Z4Z3Z4Z4Z4Z4Z4Z3Z3',   // linha 36
-            'Z4Z4Z3Z3Z3Z3Z4Z4Z4Z3Z3Z3Z3Z3Z2',   // linha 37
-            'Z0Z4Z4Z5Z5Z5Z5Z4Z4Z4Z4Z3Z2Z0Z0'    // linha 38
+            'Z5Z5Z5Z4Z4Z4Z4Z4Z4Z4Z4Z4Z3Z0Z0',   // linha 32
+            'Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z4Z3Z0',   // linha 33
+            'Z5Z5Z6Z6Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 34
+            'Z5Z6Z6Z6Z5Z5Z5Z5Z5Z3Z5Z5Z4Z4Z3',   // linha 35
+            'Z4Z5Z6Z5Z5Z5Z5Z5Z5Z3Z4Z4Z4Z4Z3',   // linha 36
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z4Z3Z4Z4Z4Z4Z3',   // linha 37
+            'Z0Z3Z4Z4Z5Z5Z5Z5Z4Z3Z4Z4Z3Z2Z0',   // linha 38
+            'Z0Z0Z0Z3Z4Z4Z4Z3Z0Z3Z3Z2Z0Z0Z0'    // linha 39
+          ]
+        },
+        '2': {
+          x: 23, y: 30,
+          ancoras: { 1: [37, 33], 2: [23, 33], 3: [32, 30], 4: [32, 38] },
+          linhas: [
+            'Z0Z0Z4Z3Z3Z3Z3Z3Z3Z3Z3Z3Z0Z0Z0Z0',   // linha 30
+            'Z0Z6Z5Z4Z3Z3Z3Z3Z3Z3Z4Z3Z3Z3Z0Z0',   // linha 31
+            'Z5Z5Z5Z5Z4Z4Z4Z4Z4Z4Z4Z4Z4Z4Z3Z0',   // linha 32
+            'Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z3',   // linha 33
+            'Z4Z5Z6Z6Z6Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z3',   // linha 34
+            'Z4Z6Z6Z6Z5Z5Z5Z5Z5Z3Z5Z5Z4Z4Z4Z3',   // linha 35
+            'Z4Z6Z6Z5Z5Z5Z5Z5Z5Z3Z5Z4Z4Z4Z4Z3',   // linha 36
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z5Z3Z4Z4Z4Z4Z4Z3',   // linha 37
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z4Z3Z4Z4Z4Z4Z4Z3',   // linha 38
+            'Z0Z0Z4Z4Z5Z5Z5Z4Z4Z3Z0Z4Z4Z4Z2Z0',   // linha 39
+            'Z0Z0Z0Z3Z4Z4Z4Z3Z0Z0Z0Z3Z3Z2Z0Z0'    // linha 40
           ]
         }
       }
@@ -711,17 +1138,59 @@ const PARTES = {
     elasticas: { mais: [34] },   // só 'mais': o ombro estica junto com o peito, mas não encolhe
     comprimentoDe: 'peito',      // o comprimento do ombro é sempre o mesmo do peito
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): ombro mais estreito e redondo
+      niveis: {   // desenhos PRÓPRIOS do feminino: ombro mais estreito e redondo
+        '-2': {
+          x: 23, y: 32,
+          ancoras: { 1: [23, 35], 2: [25, 33] },
+          linhas: [
+            'Z6Z5',   // linha 32
+            'Z5Z5',   // linha 33
+            'Z5Z5',   // linha 34
+            'Z5Z4'    // linha 35
+          ]
+        },
+        '-1': {
+          x: 23, y: 31,
+          ancoras: { 1: [23, 35], 2: [25, 33] },
+          linhas: [
+            'Z0Z6',   // linha 31
+            'Z6Z5',   // linha 32
+            'Z5Z5',   // linha 33
+            'Z5Z5',   // linha 34
+            'Z5Z4'    // linha 35
+          ]
+        },
         '0': {
           x: 21, y: 31,
-          ancoras: { 1: [22, 35], 2: [24, 33] },
+          ancoras: { 1: [21, 35], 2: [24, 33] },
           linhas: [
             'Z0Z0Z6',   // linha 31
             'Z0Z6Z5',   // linha 32
             'Z6Z5Z5',   // linha 33
             'Z5Z5Z5',   // linha 34
-            'Z0Z5Z4'    // linha 35
+            'Z5Z5Z4'    // linha 35
+          ]
+        },
+        '1': {
+          x: 20, y: 31,
+          ancoras: { 1: [20, 35], 2: [24, 33] },
+          linhas: [
+            'Z0Z0Z6Z6',   // linha 31
+            'Z0Z6Z5Z5',   // linha 32
+            'Z6Z5Z5Z5',   // linha 33
+            'Z5Z5Z5Z5',   // linha 34
+            'Z5Z5Z5Z4'    // linha 35
+          ]
+        },
+        '2': {
+          x: 19, y: 31,
+          ancoras: { 1: [19, 35], 2: [24, 33] },
+          linhas: [
+            'Z0Z0Z0Z6Z6',   // linha 31
+            'Z0Z6Z6Z5Z5',   // linha 32
+            'Z6Z5Z5Z5Z5',   // linha 33
+            'Z5Z5Z5Z5Z5',   // linha 34
+            'Z5Z5Z5Z5Z4'    // linha 35
           ]
         }
       }
@@ -791,17 +1260,59 @@ const PARTES = {
     elasticas: { mais: [34] },
     comprimentoDe: 'peito',
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): ombro mais estreito
-        '0': {
+      niveis: {   // desenhos PRÓPRIOS do feminino: ombro mais estreito e redondo
+        '-2': {
+          x: 35, y: 32,
+          ancoras: { 1: [36, 35], 2: [35, 33] },
+          linhas: [
+            'Z4Z0',   // linha 32
+            'Z4Z3',   // linha 33
+            'Z4Z3',   // linha 34
+            'Z4Z2'    // linha 35
+          ]
+        },
+        '-1': {
           x: 35, y: 31,
           ancoras: { 1: [36, 35], 2: [35, 33] },
           linhas: [
-            'Z5Z5',   // linha 31
-            'Z4Z4',   // linha 32
-            'Z4Z4',   // linha 33
-            'Z4Z4',   // linha 34
-            'Z4Z4'    // linha 35
+            'Z4Z0',   // linha 31
+            'Z4Z3',   // linha 32
+            'Z4Z3',   // linha 33
+            'Z4Z3',   // linha 34
+            'Z4Z2'    // linha 35
+          ]
+        },
+        '0': {
+          x: 36, y: 31,
+          ancoras: { 1: [37, 35], 2: [36, 33] },
+          linhas: [
+            'Z5Z0',   // linha 31
+            'Z4Z3',   // linha 32
+            'Z4Z3',   // linha 33
+            'Z4Z3',   // linha 34
+            'Z4Z2'    // linha 35
+          ]
+        },
+        '1': {
+          x: 36, y: 31,
+          ancoras: { 1: [38, 35], 2: [36, 33] },
+          linhas: [
+            'Z5Z5Z0',   // linha 31
+            'Z4Z4Z3',   // linha 32
+            'Z4Z4Z3',   // linha 33
+            'Z4Z4Z3',   // linha 34
+            'Z4Z3Z2'    // linha 35
+          ]
+        },
+        '2': {
+          x: 36, y: 31,
+          ancoras: { 1: [39, 35], 2: [36, 33] },
+          linhas: [
+            'Z5Z5Z4Z0',   // linha 31
+            'Z4Z4Z4Z3',   // linha 32
+            'Z4Z4Z4Z3',   // linha 33
+            'Z4Z4Z4Z3',   // linha 34
+            'Z4Z4Z3Z2'    // linha 35
           ]
         }
       }
@@ -869,17 +1380,65 @@ const PARTES = {
     prende: { em: 'ombroDir', ponto: 'braco', meu: 'ombro' },   // o ponto 'braco' do ombro e o ponto 'ombro' do braço ficam juntos
     elasticas: { linhas: [39, 36] },                              // a mão NÃO estica: só desce junto (pelo ponto 'mao')
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): braço mais fino (3 pixels), encostado no tronco
+      niveis: {   // desenhos PRÓPRIOS do feminino: braço mais fino que o masculino
+        '-2': {
+          x: 23, y: 35,
+          ancoras: { 1: [23, 35], 2: [23, 40] },
+          linhas: [
+            'Z5Z4',   // linha 35
+            'Z5Z4',   // linha 36
+            'Z5Z4',   // linha 37
+            'Z5Z4',   // linha 38
+            'Z5Z4',   // linha 39
+            'Z5Z4'    // linha 40
+          ]
+        },
+        '-1': {
+          x: 23, y: 35,
+          ancoras: { 1: [23, 35], 2: [23, 40] },
+          linhas: [
+            'Z5Z4',   // linha 35
+            'Z5Z4',   // linha 36
+            'Z5Z3',   // linha 37
+            'Z5Z4',   // linha 38
+            'Z5Z4',   // linha 39
+            'Z5Z4'    // linha 40
+          ]
+        },
         '0': {
           x: 21, y: 35,
-          ancoras: { 1: [22, 35], 2: [22, 40] },
+          ancoras: { 1: [21, 35], 2: [22, 40] },
           linhas: [
             'Z5Z5Z4',   // linha 35
             'Z5Z5Z4',   // linha 36
-            'Z4Z5Z3',   // linha 37
+            'Z5Z5Z3',   // linha 37
             'Z5Z5Z4',   // linha 38
             'Z5Z5Z4',   // linha 39
             'Z5Z5Z4'    // linha 40
+          ]
+        },
+        '1': {
+          x: 20, y: 35,
+          ancoras: { 1: [20, 35], 2: [21, 40] },
+          linhas: [
+            'Z5Z5Z5Z4',   // linha 35
+            'Z5Z5Z5Z4',   // linha 36
+            'Z5Z5Z5Z3',   // linha 37
+            'Z5Z5Z5Z4',   // linha 38
+            'Z0Z5Z5Z4',   // linha 39
+            'Z0Z5Z5Z4'    // linha 40
+          ]
+        },
+        '2': {
+          x: 19, y: 35,
+          ancoras: { 1: [19, 35], 2: [20, 40] },
+          linhas: [
+            'Z5Z5Z5Z5Z4',   // linha 35
+            'Z5Z5Z5Z5Z4',   // linha 36
+            'Z5Z5Z5Z5Z3',   // linha 37
+            'Z5Z5Z5Z5Z4',   // linha 38
+            'Z0Z5Z5Z5Z4',   // linha 39
+            'Z0Z5Z5Z4Z0'    // linha 40
           ]
         }
       }
@@ -958,17 +1517,65 @@ const PARTES = {
     prende: { em: 'ombroEsq', ponto: 'braco', meu: 'ombro' },
     elasticas: { linhas: [39, 36] },
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): braço mais fino (2 pixels)
+      niveis: {   // desenhos PRÓPRIOS do feminino: braço mais fino que o masculino
+        '-2': {
+          x: 35, y: 35,
+          ancoras: { 1: [36, 35], 2: [36, 40] },
+          linhas: [
+            'Z4Z3',   // linha 35
+            'Z3Z2',   // linha 36
+            'Z2Z2',   // linha 37
+            'Z2Z3',   // linha 38
+            'Z2Z3',   // linha 39
+            'Z2Z3'    // linha 40
+          ]
+        },
+        '-1': {
+          x: 35, y: 35,
+          ancoras: { 1: [36, 35], 2: [37, 40] },
+          linhas: [
+            'Z4Z3Z0',   // linha 35
+            'Z3Z3Z0',   // linha 36
+            'Z2Z2Z0',   // linha 37
+            'Z0Z3Z3',   // linha 38
+            'Z0Z2Z3',   // linha 39
+            'Z0Z2Z3'    // linha 40
+          ]
+        },
         '0': {
           x: 36, y: 35,
           ancoras: { 1: [37, 35], 2: [37, 40] },
           linhas: [
             'Z4Z3',   // linha 35
-            'Z3Z4',   // linha 36
-            'Z2Z3',   // linha 37
-            'Z3Z4',   // linha 38
-            'Z3Z4',   // linha 39
-            'Z4Z4'    // linha 40
+            'Z3Z3',   // linha 36
+            'Z2Z2',   // linha 37
+            'Z2Z3',   // linha 38
+            'Z2Z3',   // linha 39
+            'Z2Z3'    // linha 40
+          ]
+        },
+        '1': {
+          x: 36, y: 35,
+          ancoras: { 1: [38, 35], 2: [38, 40] },
+          linhas: [
+            'Z4Z4Z3',   // linha 35
+            'Z4Z4Z3',   // linha 36
+            'Z4Z4Z3',   // linha 37
+            'Z2Z4Z3',   // linha 38
+            'Z0Z2Z2',   // linha 39
+            'Z0Z2Z2'    // linha 40
+          ]
+        },
+        '2': {
+          x: 36, y: 35,
+          ancoras: { 1: [39, 35], 2: [39, 40] },
+          linhas: [
+            'Z4Z4Z4Z3',   // linha 35
+            'Z4Z4Z4Z3',   // linha 36
+            'Z4Z4Z4Z3',   // linha 37
+            'Z2Z4Z4Z3',   // linha 38
+            'Z0Z0Z2Z2',   // linha 39
+            'Z0Z0Z2Z2'    // linha 40
           ]
         }
       }
@@ -1043,6 +1650,20 @@ const PARTES = {
     z: 8,
     pontos: { 1: 'braco' },
     prende: { em: 'bracoDir', ponto: 'mao', meu: 'braco' },   // a mão segue o braço
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: mão menor
+        '0': {
+          x: 20, y: 41,
+          ancoras: { 1: [21, 41] },
+          linhas: [
+            'Z5Z5Z5Z4',   // linha 41
+            'Z5Z5Z5Z4',   // linha 42
+            'Z5Z5Z5Z4',   // linha 43
+            'Z0Z4Z4Z0'    // linha 44
+          ]
+        }
+      }
+    } },
     niveis: {
       '0': {
         x: 20, y: 41,
@@ -1062,6 +1683,20 @@ const PARTES = {
     z: 6,
     pontos: { 1: 'braco' },
     prende: { em: 'bracoEsq', ponto: 'mao', meu: 'braco' },
+    sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+      niveis: {   // desenhos PRÓPRIOS do feminino: mão menor
+        '0': {
+          x: 36, y: 41,
+          ancoras: { 1: [37, 41] },
+          linhas: [
+            'Z2Z4Z3',   // linha 41
+            'Z3Z4Z3',   // linha 42
+            'Z2Z4Z3',   // linha 43
+            'Z0Z2Z0'    // linha 44
+          ]
+        }
+      }
+    } },
     niveis: {
       '0': {
         x: 35, y: 41,
@@ -1082,10 +1717,73 @@ const PARTES = {
     z: 7,   // a barriga fica à frente dos braços (z 8 e 6) e atrás dos ombros (z 9)
     pontos: { 1: 'peito', 2: 'quadril' },   // 'peito': onde o peito se encaixa. 'quadril': onde o abdômen se encaixa no quadril
     prende: { em: 'quadril', ponto: 'abdomen', meu: 'quadril' },
-    elasticas: { mais: [41, 43], menos: [43, 44] },   // só linhas lisas (sem marcas): as marcas da barriga nunca mudam de lugar
+    elasticas: { mais: [41, 43], menos: [43, 44, 42] },   // só linhas lisas (sem marcas): as marcas da barriga nunca mudam de lugar. A 42 só entra no feminino, que não tem a 44
     estilos: {   // ESTILOS (0-06-010): desenhos alternativos do MESMO tamanho. Nível sem desenho no estilo mostra o natural (os 'niveis' abaixo)
       mirrado: {   // barriga de alguém ratidico
         rotulo: 'mirrado',
+        sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+          niveis: {   // desenhos PRÓPRIOS do feminino: costelas marcadas na cintura feminina
+            '-2': {
+              x: 26, y: 38,
+              linhas: [
+                'Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+                'Z0Z4Z4Z4Z4Z3Z3Z2Z0',   // linha 39
+                'Z0Z0Z4Z5Z5Z4Z2Z0Z0',   // linha 40
+                'Z0Z4Z4Z4Z5Z4Z3Z3Z0',   // linha 41
+                'Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 42
+                'Z0Z4Z5Z5Z4Z4Z4Z3Z0'    // linha 43
+              ]
+            },
+            '-1': {
+              x: 25, y: 38,
+              linhas: [
+                'Z0Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+                'Z0Z0Z4Z4Z4Z4Z3Z3Z2Z0',   // linha 39
+                'Z0Z0Z4Z5Z5Z5Z4Z4Z2Z0',   // linha 40
+                'Z0Z4Z4Z4Z5Z5Z4Z4Z3Z3',   // linha 41
+                'Z0Z4Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 42
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 43
+              ]
+            },
+            '0': {
+              x: 25, y: 38,
+              linhas: [
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+                'Z0Z4Z4Z4Z4Z5Z3Z3Z2Z0',   // linha 39
+                'Z0Z0Z4Z5Z5Z5Z4Z4Z2Z0',   // linha 40
+                'Z0Z4Z4Z4Z5Z5Z4Z3Z3Z0',   // linha 41
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 42
+                'Z4Z5Z5Z5Z5Z4Z4Z4Z4Z3'    // linha 43
+              ]
+            },
+            '1': {
+              x: 24, y: 38,
+              linhas: [
+                'Z0Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 38
+                'Z0Z4Z4Z4Z4Z5Z5Z4Z3Z3Z2Z0',   // linha 39
+                'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z2Z0',   // linha 40
+                'Z0Z4Z4Z4Z5Z5Z5Z4Z4Z4Z3Z3',   // linha 41
+                'Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 42
+                'Z4Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z3',   // linha 43
+                'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0'    // linha 44
+              ]
+            },
+            '2': {
+              x: 22, y: 38,
+              linhas: [
+                'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 38
+                'Z0Z0Z4Z4Z4Z4Z5Z5Z5Z5Z4Z3Z3Z3Z0Z0',   // linha 39
+                'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z2Z0',   // linha 40
+                'Z0Z4Z4Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z2Z0',   // linha 41
+                'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z2Z0',   // linha 42
+                'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 43
+                'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z3Z0',   // linha 44
+                'Z0Z0Z4Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z2Z0Z0',   // linha 45
+                'Z0Z0Z0Z3Z4Z4Z5Z5Z5Z4Z3Z3Z2Z0Z0Z0'    // linha 46
+              ]
+            }
+          }
+        } },
         niveis: {
           '-2': {
             x: 25, y: 38,
@@ -1153,6 +1851,69 @@ const PARTES = {
       },
       sarado: {   // as marcas do abdômen do nível 0 nas barrigas maiores (rascunho do Claude aprovado pelo dono em 08/12, para refinar)
         rotulo: 'Sarado',
+        sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
+          niveis: {   // desenhos PRÓPRIOS do feminino: gomos marcados na cintura feminina
+            '-2': {
+              x: 26, y: 38,
+              linhas: [
+                'Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+                'Z0Z4Z5Z5Z4Z4Z4Z2Z0',   // linha 39
+                'Z0Z0Z4Z4Z4Z3Z2Z0Z0',   // linha 40
+                'Z0Z4Z5Z5Z4Z4Z4Z3Z0',   // linha 41
+                'Z0Z4Z4Z4Z4Z3Z3Z3Z0',   // linha 42
+                'Z0Z4Z5Z5Z4Z4Z4Z3Z0'    // linha 43
+              ]
+            },
+            '-1': {
+              x: 25, y: 38,
+              linhas: [
+                'Z0Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+                'Z0Z0Z4Z5Z5Z4Z4Z4Z2Z0',   // linha 39
+                'Z0Z0Z4Z4Z4Z4Z3Z3Z2Z0',   // linha 40
+                'Z0Z4Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 41
+                'Z0Z4Z5Z4Z4Z3Z3Z4Z3Z3',   // linha 42
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 43
+              ]
+            },
+            '0': {
+              x: 25, y: 38,
+              linhas: [
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+                'Z0Z4Z5Z5Z5Z4Z4Z4Z2Z0',   // linha 39
+                'Z0Z0Z4Z4Z4Z4Z3Z3Z2Z0',   // linha 40
+                'Z0Z4Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 41
+                'Z0Z4Z5Z4Z4Z4Z3Z4Z3Z3',   // linha 42
+                'Z4Z5Z5Z5Z5Z4Z4Z4Z4Z3'    // linha 43
+              ]
+            },
+            '1': {
+              x: 24, y: 38,
+              linhas: [
+                'Z0Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 38
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z4Z2Z0',   // linha 39
+                'Z0Z4Z5Z5Z4Z4Z4Z3Z4Z3Z2Z0',   // linha 40
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z4Z4Z3',   // linha 41
+                'Z4Z5Z5Z5Z4Z4Z4Z3Z4Z4Z3Z3',   // linha 42
+                'Z4Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z3',   // linha 43
+                'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0'    // linha 44
+              ]
+            },
+            '2': {
+              x: 22, y: 38,
+              linhas: [
+                'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 38
+                'Z0Z0Z4Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z3Z0Z0',   // linha 39
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z4Z4Z4Z4Z3Z2Z0',   // linha 40
+                'Z0Z4Z5Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z4Z2Z0',   // linha 41
+                'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z4Z5Z4Z4Z3Z2Z0',   // linha 42
+                'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 43
+                'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z3Z0',   // linha 44
+                'Z0Z0Z4Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z2Z0Z0',   // linha 45
+                'Z0Z0Z0Z3Z4Z4Z5Z5Z5Z4Z3Z3Z2Z0Z0Z0'    // linha 46
+              ]
+            }
+          }
+        } },
         niveis: {
           '-2': {
             x: 25, y: 38,
@@ -1221,19 +1982,69 @@ const PARTES = {
       }
     },
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      usa: { '-2': -2, '-1': -2, '0': -1, '1': 0, '2': 1 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): cintura marcada, só com o umbigo
-        '0': {
-          x: 24, y: 38,
-          ancoras: { 1: [32, 38], 2: [32, 45] },
+      niveis: {   // desenhos PRÓPRIOS do feminino: cintura marcada, só com o umbigo
+        '-2': {
+          x: 26, y: 38,
+          ancoras: { 1: [32, 38], 2: [32, 44] },
           linhas: [
-            'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 38
-            'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 39
-            'Z0Z0Z3Z4Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 40
-            'Z0Z0Z3Z4Z5Z5Z5Z5Z4Z3Z0Z0',   // linha 41
-            'Z0Z0Z3Z4Z5Z5Z5Z3Z4Z3Z0Z0',   // linha 42
-            'Z0Z3Z4Z5Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 43
-            'Z3Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 44
+            'Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+            'Z0Z4Z5Z5Z5Z4Z4Z2Z0',   // linha 39
+            'Z0Z0Z4Z5Z5Z4Z2Z0Z0',   // linha 40
+            'Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 41
+            'Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 42
+            'Z0Z4Z5Z5Z4Z4Z4Z3Z0'    // linha 43
+          ]
+        },
+        '-1': {
+          x: 25, y: 38,
+          ancoras: { 1: [32, 38], 2: [32, 44] },
+          linhas: [
+            'Z0Z0Z4Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+            'Z0Z0Z4Z5Z5Z5Z4Z4Z2Z0',   // linha 39
+            'Z0Z0Z4Z5Z5Z5Z4Z4Z2Z0',   // linha 40
+            'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 41
+            'Z0Z4Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 42
+            'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3'    // linha 43
+          ]
+        },
+        '0': {
+          x: 25, y: 38,
+          ancoras: { 1: [32, 38], 2: [32, 44] },
+          linhas: [
+            'Z0Z4Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 38
+            'Z0Z4Z5Z5Z5Z5Z4Z4Z2Z0',   // linha 39
+            'Z0Z0Z4Z5Z5Z5Z4Z4Z2Z0',   // linha 40
+            'Z0Z4Z5Z5Z5Z5Z4Z4Z3Z0',   // linha 41
+            'Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 42
+            'Z4Z5Z5Z5Z5Z4Z4Z4Z4Z3'    // linha 43
+          ]
+        },
+        '1': {
+          x: 24, y: 38,
+          ancoras: { 1: [32, 38], 2: [32, 44] },
+          linhas: [
+            'Z0Z0Z4Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 38
+            'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z2Z0',   // linha 39
+            'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z2Z0',   // linha 40
+            'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 41
+            'Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 42
+            'Z4Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z3',   // linha 43
+            'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0'    // linha 44
+          ]
+        },
+        '2': {
+          x: 22, y: 38,
+          ancoras: { 1: [32, 38], 2: [32, 44] },
+          linhas: [
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 38
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0',   // linha 39
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z2Z0',   // linha 40
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z2Z0',   // linha 41
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z2Z0',   // linha 42
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 43
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z5Z4Z4Z4Z3Z0',   // linha 44
+            'Z0Z0Z4Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z2Z0Z0',   // linha 45
+            'Z0Z0Z0Z3Z4Z4Z5Z5Z5Z4Z3Z3Z2Z0Z0Z0'    // linha 46
           ]
         }
       }
@@ -1311,15 +2122,56 @@ const PARTES = {
     pontos: { 1: 'abdomen', 2: 'pernas' },   // 'abdomen': onde o abdômen se encaixa. 'pernas': onde o quadril se encaixa nas pernas
     prende: { em: 'pernaDir', ponto: 'quadril', meu: 'pernas' },
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      usa: { '-2': -1, '-1': 0, '0': 1, '1': 2, '2': 2 },   // RASCUNHO: os níveis sem desenho feminino ainda emprestam estes níveis do masculino
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): quadril mais largo, abrindo a partir da cintura
-        '0': {
-          x: 22, y: 44,
-          ancoras: { 1: [32, 45], 2: [32, 46] },
+      niveis: {   // desenhos PRÓPRIOS do feminino: quadril mais largo, abrindo a partir da cintura
+        '-2': {
+          x: 25, y: 43,
+          ancoras: { 1: [32, 44], 2: [32, 45] },
           linhas: [
-            'Z0Z3Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z0',   // linha 44
-            'Z3Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z3',   // linha 45
-            'Z3Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z3'    // linha 46
+            'Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 43
+            'Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3',   // linha 44
+            'Z4Z5Z5Z5Z4Z3Z4Z4Z4Z3'    // linha 45
+          ]
+        },
+        '-1': {
+          x: 24, y: 43,
+          ancoras: { 1: [32, 44], 2: [32, 45] },
+          linhas: [
+            'Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 43
+            'Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 44
+            'Z4Z5Z5Z5Z5Z5Z4Z3Z4Z4Z4Z2'    // linha 45
+          ]
+        },
+        '0': {
+          x: 23, y: 42,
+          ancoras: { 1: [32, 44], 2: [32, 45] },
+          linhas: [
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0',   // linha 42
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0',   // linha 43
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 44
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z4Z3Z4Z4Z4Z2'    // linha 45
+          ]
+        },
+        '1': {
+          x: 22, y: 41,
+          ancoras: { 1: [32, 44], 2: [32, 45] },
+          linhas: [
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 41
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0',   // linha 42
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3',   // linha 43
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z5Z4Z3Z4Z4Z4Z4Z2',   // linha 44
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z4Z3Z0'    // linha 45
+          ]
+        },
+        '2': {
+          x: 21, y: 41,
+          ancoras: { 1: [32, 44], 2: [32, 45] },
+          linhas: [
+            'Z0Z0Z0Z0Z4Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0Z0',   // linha 41
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z3Z0Z0Z0',   // linha 42
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z3Z0',   // linha 43
+            'Z0Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z4Z4Z4Z4Z0',   // linha 44
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5Z5Z5Z4Z3Z4Z4Z4Z2Z0',   // linha 45
+            'Z0Z0Z5Z5Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z4Z4Z0Z0'    // linha 46
           ]
         }
       }
@@ -1379,17 +2231,70 @@ const PARTES = {
     z: 2,
     elasticas: { mais: [50, 48], menos: [50, 48] },
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): coxa mais larga em cima, afinando até o tornozelo
-        '0': {
-          x: 23, y: 46,
-          ancoras: { 1: [32, 46] },
+      niveis: {   // desenhos PRÓPRIOS do feminino: coxa mais larga em cima, afinando até o tornozelo
+        '-2': {
+          x: 25, y: 45,
+          ancoras: { 1: [32, 45] },
           linhas: [
-            'Z3Z4Z5Z5Z5Z5Z3',   // linha 46
-            'Z3Z4Z5Z5Z5Z5Z3',   // linha 47
-            'Z0Z3Z4Z5Z5Z5Z3',   // linha 48
-            'Z0Z3Z4Z5Z5Z5Z3',   // linha 49
-            'Z0Z0Z3Z4Z5Z5Z3',   // linha 50
-            'Z0Z0Z3Z4Z5Z5Z3'    // linha 51
+            'Z4Z5Z5Z5Z4',   // linha 45
+            'Z4Z5Z5Z5Z4',   // linha 46
+            'Z4Z5Z5Z4Z0',   // linha 47
+            'Z4Z5Z5Z4Z0',   // linha 48
+            'Z4Z5Z5Z4Z0',   // linha 49
+            'Z4Z5Z5Z4Z0',   // linha 50
+            'Z4Z5Z5Z4Z0'    // linha 51
+          ]
+        },
+        '-1': {
+          x: 24, y: 45,
+          ancoras: { 1: [32, 45] },
+          linhas: [
+            'Z4Z5Z5Z5Z5Z5',   // linha 45
+            'Z0Z4Z5Z5Z5Z5',   // linha 46
+            'Z0Z4Z5Z5Z5Z4',   // linha 47
+            'Z0Z4Z5Z5Z5Z4',   // linha 48
+            'Z0Z4Z5Z5Z4Z0',   // linha 49
+            'Z0Z4Z5Z5Z4Z0',   // linha 50
+            'Z0Z4Z5Z5Z4Z0'    // linha 51
+          ]
+        },
+        '0': {
+          x: 23, y: 45,
+          ancoras: { 1: [32, 45] },
+          linhas: [
+            'Z0Z4Z5Z5Z5Z5Z5',   // linha 45
+            'Z0Z4Z5Z5Z5Z5Z5',   // linha 46
+            'Z0Z4Z5Z5Z5Z5Z5',   // linha 47
+            'Z0Z0Z4Z5Z5Z5Z4',   // linha 48
+            'Z0Z0Z4Z5Z5Z5Z4',   // linha 49
+            'Z0Z0Z4Z5Z5Z4Z0',   // linha 50
+            'Z0Z0Z4Z5Z5Z4Z0'    // linha 51
+          ]
+        },
+        '1': {
+          x: 22, y: 45,
+          ancoras: { 1: [32, 45] },
+          linhas: [
+            'Z0Z4Z5Z5Z5Z5Z5Z5',   // linha 45
+            'Z0Z4Z5Z5Z5Z5Z5Z5',   // linha 46
+            'Z0Z4Z5Z5Z5Z5Z5Z5',   // linha 47
+            'Z0Z0Z4Z5Z5Z5Z5Z5',   // linha 48
+            'Z0Z0Z4Z5Z5Z5Z5Z4',   // linha 49
+            'Z0Z0Z0Z4Z5Z5Z5Z4',   // linha 50
+            'Z0Z0Z0Z4Z5Z5Z4Z0'    // linha 51
+          ]
+        },
+        '2': {
+          x: 21, y: 45,
+          ancoras: { 1: [32, 45] },
+          linhas: [
+            'Z4Z0Z0Z0Z0Z0Z0Z0Z0',   // linha 45
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z5',   // linha 46
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z5',   // linha 47
+            'Z4Z5Z5Z5Z5Z5Z5Z5Z5',   // linha 48
+            'Z0Z4Z5Z5Z5Z5Z5Z5Z5',   // linha 49
+            'Z0Z0Z4Z5Z5Z5Z5Z5Z4',   // linha 50
+            'Z0Z0Z0Z4Z5Z5Z5Z5Z4'    // linha 51
           ]
         }
       }
@@ -1458,16 +2363,65 @@ const PARTES = {
     z: 1,
     elasticas: { mais: [50, 48], menos: [50, 48] },
     sexos: { feminino: {   // a versão FEMININA da parte (guia Gênero)
-      niveis: {   // desenhos PRÓPRIOS do feminino (têm prioridade sobre o usa): coxa mais larga em cima, afinando até o tornozelo
-        '0': {
-          x: 30, y: 46,
+      niveis: {   // desenhos PRÓPRIOS do feminino: coxa mais larga em cima, afinando até o tornozelo
+        '-2': {
+          x: 30, y: 45,
           linhas: [
-            'Z5Z4Z4Z4Z4Z4Z3',   // linha 46
-            'Z3Z4Z4Z4Z4Z4Z3',   // linha 47
-            'Z3Z4Z4Z4Z4Z3Z0',   // linha 48
+            'Z5Z4Z4Z4Z3',   // linha 45
+            'Z3Z4Z4Z4Z3',   // linha 46
+            'Z0Z3Z4Z4Z3',   // linha 47
+            'Z0Z2Z4Z4Z3',   // linha 48
+            'Z0Z2Z4Z4Z3',   // linha 49
+            'Z0Z2Z4Z4Z3',   // linha 50
+            'Z0Z2Z4Z4Z3'    // linha 51
+          ]
+        },
+        '-1': {
+          x: 30, y: 45,
+          linhas: [
+            'Z5Z4Z4Z4Z4Z3',   // linha 45
+            'Z3Z4Z4Z4Z3Z0',   // linha 46
+            'Z3Z4Z4Z4Z3Z0',   // linha 47
+            'Z2Z4Z4Z4Z3Z0',   // linha 48
+            'Z0Z2Z4Z4Z3Z0',   // linha 49
+            'Z0Z2Z4Z4Z3Z0',   // linha 50
+            'Z0Z2Z4Z4Z3Z0'    // linha 51
+          ]
+        },
+        '0': {
+          x: 30, y: 45,
+          linhas: [
+            'Z4Z4Z4Z4Z4Z3Z0',   // linha 45
+            'Z3Z4Z4Z4Z4Z3Z0',   // linha 46
+            'Z3Z4Z4Z4Z4Z3Z0',   // linha 47
+            'Z2Z4Z4Z4Z3Z0Z0',   // linha 48
             'Z2Z4Z4Z4Z3Z0Z0',   // linha 49
             'Z2Z4Z4Z4Z3Z0Z0',   // linha 50
             'Z2Z4Z4Z4Z3Z0Z0'    // linha 51
+          ]
+        },
+        '1': {
+          x: 30, y: 45,
+          linhas: [
+            'Z4Z4Z4Z4Z4Z4Z3Z0',   // linha 45
+            'Z3Z4Z4Z4Z4Z4Z3Z0',   // linha 46
+            'Z3Z4Z4Z4Z4Z4Z3Z0',   // linha 47
+            'Z2Z4Z4Z4Z4Z3Z0Z0',   // linha 48
+            'Z2Z4Z4Z4Z4Z3Z0Z0',   // linha 49
+            'Z2Z4Z4Z4Z3Z0Z0Z0',   // linha 50
+            'Z2Z4Z4Z4Z3Z0Z0Z0'    // linha 51
+          ]
+        },
+        '2': {
+          x: 30, y: 45,
+          linhas: [
+            'Z0Z0Z0Z0Z0Z0Z0Z0Z3',   // linha 45
+            'Z4Z4Z4Z4Z4Z4Z4Z4Z3',   // linha 46
+            'Z3Z4Z4Z4Z4Z4Z4Z4Z3',   // linha 47
+            'Z3Z4Z4Z4Z4Z4Z4Z4Z3',   // linha 48
+            'Z2Z4Z4Z4Z4Z4Z4Z2Z0',   // linha 49
+            'Z2Z4Z4Z4Z4Z4Z3Z0Z0',   // linha 50
+            'Z2Z4Z4Z4Z4Z3Z0Z0Z0'    // linha 51
           ]
         }
       }

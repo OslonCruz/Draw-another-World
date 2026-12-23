@@ -68,10 +68,13 @@ function entradasDoEditor() {
       etiquetas: PARTES[nome].etiquetas || []
     };
   };
-  return Object.keys(PARTES).map(nome => {
+  // A camada de cada gola é a mesma em todas as roupas: entra uma vez só, com a primeira roupa que a usa.
+  const golaRepetida = nome => PARTES[nome].idGola && nome !== Object.keys(PARTES).find(outra => PARTES[outra].idGola === PARTES[nome].idGola);
+  return Object.keys(PARTES).filter(nome => !golaRepetida(nome)).map(nome => {
     if (!ehPeca(nome)) return entradaDoCorpo(nome);
+    if (PARTES[nome].idGola) return { id: nome, rotulo: 'Gola · ' + GOLAS[PARTES[nome].idGola].nome, guia: 'roupas', etiquetas: ['gola'] };
     const item = ITENS[PARTES[nome].item];
-    return { id: nome, rotulo: item.nome + ' · ' + entradaDoCorpo(PARTES[nome].veste).rotulo, guia: item.guia, etiquetas: item.etiquetas || [] };
+    return { id: nome, rotulo: item.nome + ' · ' + (ehPecaPresa(nome) ? nome.slice(nome.indexOf('.') + 1) : entradaDoCorpo(PARTES[nome].veste).rotulo), guia: item.guia, etiquetas: item.etiquetas || [] };
   });
 }
 
@@ -252,7 +255,7 @@ function criarEditor() {
   // O lugar para CRIAR um item novo (roupa ou acessório). Os campos ficam em editor.criar; o botão chama criarItemNovo.
   editor.criar = {
     nome: criarElemento('input', { type: 'text', placeholder: 'ex.: Calça jeans', className: 'editor-campo-largo', maxLength: 40 }),
-    guia: criarElemento('select', {}, CATEGORIAS.filter(categoria => categoria.busca).map(categoria => criarElemento('option', { value: categoria.id, textContent: categoria.nome }))),
+    guia: criarElemento('select', {}, CATEGORIAS.filter(categoria => categoria.tipo === 'itens').map(categoria => criarElemento('option', { value: categoria.id, textContent: categoria.nome }))),
     etiquetas: criarElemento('input', { type: 'text', placeholder: 'separe por vírgula: jeans, casual', className: 'editor-campo-largo' }),
     veste: criarElemento('select', { multiple: true, size: 6, title: 'Ctrl+clique (ou Cmd+clique) para escolher mais de uma parte' }),
     cobre: criarElemento('input', { type: 'checkbox', checked: true }),
@@ -271,8 +274,8 @@ function criarEditor() {
   atualizarListaVeste();
   editor.criar.guia.onchange = atualizarListaDeTipos;
   atualizarListaDeTipos();
-  /* \ tipo     : o tipo de roupa (TIPOS_DE_ITEM, do itens.js) da guia escolhida; o item aparece no cartão desse tipo.
-     \ guia     : só as guias de itens (as que têm 'busca' em CATEGORIAS: Roupas e Acessórios).
+  /* \ tipo     : o tipo de roupa (TIPOS_DE_ITEM, do itens.js) da guia escolhida; o tipo decide em que cartão o item aparece.
+     \ guia     : só as guias de itens (tipo 'itens' em CATEGORIAS: Cabelo, Roupas e Acessórios).
      \ veste    : as partes do CORPO que o item veste (uma peça para cada uma). Dá para escolher várias (a calça veste 3).
      \ camada   : de dentro para fora (CAMADAS). Decide quem tira quem e quem fica por cima na mesma parte.
      \ faixaDe e faixaLinhas: a peça cobre a parte toda, ou só as N linhas de cima ou de baixo (vale para todas as peças do item;
@@ -487,7 +490,7 @@ function atualizarCoresDeOrigem() {
   const parte = PARTES[editor.seletorParte.value];
   LETRAS_DE_COR.forEach(letra => {
     const area = parte.cores && parte.cores[letra];
-    editor.coresDeOrigem[letra].value = area ? area.padrao : '#808080';
+    editor.coresDeOrigem[letra].value = area ? area.padrao || parte.cores[area.segue].padrao : '#808080';
     editor.opacidades[letra].value = area && area.alfa !== undefined ? Math.round(area.alfa * 100) : 100;
     editor.coresDeOrigem[letra].parentElement.classList.toggle('sem-area', !area);
   });
@@ -503,7 +506,7 @@ function editarCorDeOrigem(letra, hex, alfa) {
   const nova = !(parte.cores && parte.cores[letra]);
   parte.cores = parte.cores || {};
   if (nova) parte.cores[letra] = { rotulo: 'Cor ' + letra, padrao: hex, opcoes: [hex] };
-  else parte.cores[letra].padrao = hex;
+  else { parte.cores[letra].padrao = hex; delete parte.cores[letra].segue; }   // com cor de origem própria, a área deixa de seguir outra (a gola)
   if (alfa !== undefined) { if (alfa >= 1) delete parte.cores[letra].alfa; else parte.cores[letra].alfa = alfa; }   // 100% = opaca = sem o campo
   esquecerCor(donoDaCor(nome), letra);
   if (alfa !== undefined && opacidadesEscolhidas[donoDaCor(nome)]) delete opacidadesEscolhidas[donoDaCor(nome)][letra];   // senão a opacidade nova não apareceria
@@ -548,13 +551,14 @@ function pintarCelula(celula, pixel) {
 function pixelDaSilhueta(linha, coluna) {
 /*
   \ SERVE PARA: O pixel da silhueta que fica por baixo de uma célula da grade, quando a peça aberta tem 'cobre'. Ex.: 'A4'.
-  \ COMO FUNCIONA: acha o desenho da parte do corpo (no nível do editor) e lê o pixel que cai no mesmo ponto do plano 64x64.
+  \ COMO FUNCIONA: acha o desenho da parte do corpo (no nível do editor), sem as marcas da pele (corpoSemMarcas), e lê o pixel que cai no mesmo ponto do plano 64x64.
   \ DEVOLVE: o pixel com a letra da área, ou null (a parte não é uma peça com 'cobre', ou ali o corpo está vazio).
 */
   const parte = PARTES[editor.seletorParte.value];
   if (!parte || !parte.cobre) return null;
-  const corpo = figurinhaDoNivel(PARTES[parte.veste], Number(editor.seletorNivel.value));
+  const corpo = corpoSemMarcas(figurinhaDoNivel(PARTES[parte.veste], Number(editor.seletorNivel.value)));   // igual à roupa no quadro (0-07-000)
   if (!linhasCobertas(editor.seletorParte.value).includes(posicaoY() + linha - corpo.y)) return null;   // fora da faixa coberta
+  if (naGola(editor.seletorParte.value, posicaoX() + coluna, posicaoY() + linha)) return null;                                   // na abertura da gola
   const linhaDoCorpo = corpo.linhas[posicaoY() + linha - corpo.y];
   const pixel = linhaDoCorpo !== undefined ? celulasDaLinha(linhaDoCorpo)[posicaoX() + coluna - corpo.x] : undefined;
   return (pixel && !pixelVazio(pixel)) ? parte.cobre + pixel.slice(-1) : null;
@@ -1008,6 +1012,8 @@ function atualizarOpcoesNivel() {
   \   - parte de NÍVEL (tamanho): os níveis permitidos, de 'min' a 'max' (padrão -2 a +2), escritos 'Nível -2' ... 'Nível +2';
   \   - parte de SEQUÊNCIA (grupo com 'sequencia', ex.: olhos): os modelos desenhados, 'Modelo 1', 'Modelo 2'... (com o nível
   \     de dentro entre parênteses, que é a chave em partes.js), e no fim 'Modelo novo': o próximo nível livre, para desenhar outro modelo.
+  \   - peça PRESA POR ÂNCORA (camada de chapéu): só 'Desenho único', o nível 0, que serve em todos os tamanhos
+  \     (menos as que têm 'cresceCom', como a gola alta: essas têm um desenho por nível).
   \ ETAPAS: 1. monta a lista [nível, texto]; 2. refaz as opções, mantendo o nível que estava escolhido (ou o 0).
 */
   const nome = editor.seletorParte.value;
@@ -1019,6 +1025,8 @@ function atualizarOpcoesNivel() {
     const proximo = modelos[modelos.length - 1] + 1;
     opcoes = modelos.map((nivel, i) => [nivel, 'Modelo ' + (i + 1) + ' (nível ' + comSinal(nivel) + ')'])
       .concat([[proximo, 'Modelo novo (nível ' + comSinal(proximo) + ')']]);
+  } else if (!parteDoTamanho(nome)) {
+    opcoes = [[0, 'Desenho único']];
   } else {
     const menor = parte.min !== undefined ? parte.min : -2, maior = parte.max !== undefined ? parte.max : 2;
     opcoes = [];
@@ -1059,8 +1067,9 @@ function carregarMatriz() {
   renderizarGrade();
 
   if (ehPeca(nome) && !itensVestidos.has(PARTES[nome].item)) aplicarItem(PARTES[nome].item, true);
+  if (PARTES[nome].idGola) golasDosItens[PARTES[nome].item] = PARTES[nome].idGola;   // a roupa passa a usar a gola que está aberta, para dar para ver o que se desenha
   partesOcultas.delete(parteGuia(nome));   // a parte que está SEM volta a aparecer, para dar para ver o que se desenha
-  formas[parteGuia(nome)] = nivel;
+  if (parteDoTamanho(nome)) formas[parteDoTamanho(nome)] = nivel;   // a peça de desenho único não muda o corpo
   atualizarTela();
   aplicarMatriz(false);
 }
@@ -1180,7 +1189,8 @@ function aplicarMatriz(gravar) {
   }
 
   let codigo;
-  if (parte.veste) codigo = '// O ITEM INTEIRO: cole dentro de ITENS, no arquivo itens.js (no lugar do item antigo, se ele já estiver lá)\n' + codigoDoItem(parte.item);
+  if (parte.idGola) codigo = '// A GOLA: cole dentro de GOLAS, no arquivo itens.js (no lugar da antiga). Ela vale para todas as roupas de cima.\n' + codigoDaGola(parte.idGola);
+  else if (parte.veste) codigo = '// O ITEM INTEIRO: cole dentro de ITENS, no arquivo itens.js (no lugar do item antigo, se ele já estiver lá)\n' + codigoDoItem(parte.item);
   else if (estiloEmEdicao(nome)) {
     const idEstilo = estilosEscolhidos[nome];
     codigo = '// ESTILO "' + rotuloDoEstilo(nome, idEstilo) + '": cole este nível em partes.js, dentro da parte ' + nome + ':\n'
@@ -1197,7 +1207,7 @@ function aplicarMatriz(gravar) {
   editor.campoCodigo.rows = codigo.split('\n').length + 1;
 
   const deslocamento = deslocamentoDaParte(nome);
-  const presa = parte.veste
+  const presa = parte.veste && !parte.prende
     ? ' Peça do item "' + ITENS[parte.item].nome + '": veste "' + parte.veste + '" e segue o nível, o comprimento, o gênero e a posição dela.'
       + (parte.cobre ? ' A silhueta (cor ' + parte.cobre + ') aparece escurecida nas células 0; pinte por cima os detalhes.' : '')
     : parte.prende
@@ -1230,12 +1240,26 @@ function codigoDoNivel(nivel, desenho, recuo) {
   return codigo + recuo + '  ]\n' + recuo + '}';
 }
 
+function codigoDaGola(id) {
+/* \ SERVE PARA: O código de uma gola inteira, no formato de GOLAS (itens.js): o nome, o recorte e a camada desenhada (e a própria do feminino, se houver). */
+  const gola = GOLAS[id];
+  const niveis = (lista, recuo) => recuo + 'niveis: {\n' + Object.keys(lista).map(Number).sort((a, b) => a - b).map(n => codigoDoNivel(String(n), lista[n], recuo + '  ')).join(',\n') + '\n' + recuo + '}';
+  const campos = ['    nome: ' + textoEntreAspas(gola.nome), '    abertura: [' + gola.abertura.map(([de, ate]) => '[' + de + ', ' + ate + ']').join(', ') + ']'];
+  if (gola.porFora) campos.push('    porFora: true');
+  if (gola.cresceCom) campos.push('    cresceCom: ' + textoEntreAspas(gola.cresceCom));
+  if (gola.z !== undefined) campos.push('    z: ' + gola.z);
+  if (gola.niveis && gola.niveis['0']) campos.push(niveis(gola.niveis, '    '));
+  const sexos = Object.keys(gola.sexos || {}).filter(sexo => (gola.sexos[sexo].niveis || {})['0']);
+  if (sexos.length) campos.push('    sexos: {\n' + sexos.map(sexo => '      ' + sexo + ': {\n' + niveis(gola.sexos[sexo].niveis, '        ') + '\n      }').join(',\n') + '\n    }');
+  return '  ' + id + ': {\n' + campos.join(',\n') + '\n  },';
+}
+
 function codigoDoItem(idItem) {
 /*
   \ SERVE PARA: O código de um item INTEIRO, no formato de itens.js (o editor mostra isso no bloco 'Código' quando a parte aberta é uma peça).
   \ ETAPAS:
   \   1. Escreve nome, guia, etiquetas, a camada (só se não for a 'principal'), o gênero (só se não for unissex) e as cores (com 'alfa' só quando a área é transparente).
-  \   2. Para cada peça: 'cobre', 'cos', 'faixa' e 'z' (se tiver), os níveis de detalhes em ordem (-2 a +2) e os detalhes próprios de cada corpo-base em 'sexos'.
+  \   2. Para cada peça: 'cobre', 'gola', 'cos', 'faixa', 'z', 'opcional', 'pontos' e 'prende' (se tiver), os níveis de detalhes em ordem (-2 a +2) e os detalhes próprios de cada corpo-base em 'sexos'.
   \      Peça só com a silhueta vira uma linha só: quadril: { cobre: 'A' }.
   \ Só entram os campos do item: o que o script anota sozinho (item, veste) fica de fora.
 */
@@ -1247,7 +1271,7 @@ function codigoDoItem(idItem) {
 
   const cores = Object.keys(item.cores).map(letra => {
     const area = item.cores[letra];
-    return letra + ': { rotulo: ' + textoEntreAspas(area.rotulo) + ', padrao: ' + textoEntreAspas(area.padrao)
+    return letra + ': { rotulo: ' + textoEntreAspas(area.rotulo) + (area.segue ? ', segue: ' + textoEntreAspas(area.segue) : ', padrao: ' + textoEntreAspas(area.padrao))
       + (area.alfa !== undefined ? ', alfa: ' + area.alfa : '') + ', opcoes: ' + lista(area.opcoes) + ' }';
   });
 
@@ -1255,15 +1279,25 @@ function codigoDoItem(idItem) {
     const peca = item.pecas[nomeParte];
     const campos = [];
     if (peca.cobre) campos.push('cobre: ' + textoEntreAspas(peca.cobre));
+    if (peca.gola) campos.push('gola: ' + textoEntreAspas(peca.gola));
     if (peca.cos) campos.push('cos: true');
-    if (peca.faixa) campos.push('faixa: { de: ' + textoEntreAspas(peca.faixa.de) + ', linhas: ' + peca.faixa.linhas + ' }');
+    const codigoDaFaixa = faixa => 'faixa: { de: ' + textoEntreAspas(faixa.de) + ', linhas: ' + faixa.linhas + ' }';
+    if (peca.faixa) campos.push(codigoDaFaixa(peca.faixa));
     if (peca.z !== undefined) campos.push('z: ' + peca.z);
+    if (peca.opcional) campos.push('opcional: ' + textoEntreAspas(peca.opcional));
+    if (peca.pontos) campos.push('pontos: { ' + Object.keys(peca.pontos).map(numero => numero + ': ' + textoEntreAspas(peca.pontos[numero])).join(', ') + ' }');
+    if (peca.prende) campos.push('prende: { em: ' + textoEntreAspas(peca.prende.em) + ', ponto: ' + textoEntreAspas(peca.prende.ponto) + ', meu: ' + textoEntreAspas(peca.prende.meu) + ' }');
     const temNiveis = Object.keys(peca.niveis || {}).length > 0;
-    const sexos = Object.keys(peca.sexos || {}).filter(id => peca.sexos[id].niveis && Object.keys(peca.sexos[id].niveis).length);
+    const temNiveisNoSexo = id => Object.keys(peca.sexos[id].niveis || {}).length > 0;
+    const sexos = Object.keys(peca.sexos || {}).filter(id => peca.sexos[id].faixa || temNiveisNoSexo(id));
+    const codigoDoSexo = id => '          ' + id + ': {\n' + [
+      peca.sexos[id].faixa ? '            ' + codigoDaFaixa(peca.sexos[id].faixa) : '',   // a faixa própria do corpo-base (ex.: calça de cintura alta)
+      temNiveisNoSexo(id) ? blocoDeNiveis(peca.sexos[id].niveis, '            ') : ''
+    ].filter(Boolean).join(',\n') + '\n          }';
     if (!temNiveis && !sexos.length) return '      ' + nomeParte + ': { ' + campos.join(', ') + ' }';
     const linhas = campos.map(campo => '        ' + campo);
     if (temNiveis) linhas.push(blocoDeNiveis(peca.niveis, '        '));
-    if (sexos.length) linhas.push('        sexos: {\n' + sexos.map(id => '          ' + id + ': {\n' + blocoDeNiveis(peca.sexos[id].niveis, '            ') + '\n          }').join(',\n') + '\n        }');
+    if (sexos.length) linhas.push('        sexos: {\n' + sexos.map(codigoDoSexo).join(',\n') + '\n        }');
     return '      ' + nomeParte + ': {\n' + linhas.join(',\n') + '\n      }';
   });
 
@@ -1274,6 +1308,8 @@ function codigoDoItem(idItem) {
     + '    etiquetas: ' + lista(item.etiquetas || []) + ',\n'
     + (item.camada && item.camada !== 'principal' ? '    camada: ' + textoEntreAspas(item.camada) + ',\n' : '')
     + (item.genero && item.genero !== 'unissex' ? '    genero: ' + textoEntreAspas(item.genero) + ',\n' : '')
+    + (item.alturaAjustavel ? '    alturaAjustavel: { min: ' + item.alturaAjustavel.min + ', max: ' + item.alturaAjustavel.max + ' },\n' : '')
+    + (item.cobreCabelo !== undefined ? '    cobreCabelo: ' + item.cobreCabelo + ',\n' : '')
     + '    cores: { ' + cores.join(', ') + ' },\n'
     + '    pecas: {\n' + pecas.join(',\n') + '\n    }\n'
     + '  },';
@@ -1289,7 +1325,7 @@ function atualizarListaVeste() {
 
 function atualizarListaDeTipos() {
 /* \ SERVE PARA: A lista 'Tipo' do bloco Criar item novo: os tipos (TIPOS_DE_ITEM) da guia escolhida em 'Guia'. */
-  editor.criar.tipo.replaceChildren(...TIPOS_DE_ITEM.filter(tipo => tipo.guia === editor.criar.guia.value)
+  editor.criar.tipo.replaceChildren(...TIPOS_DE_ITEM.filter(tipo => guiaDoTipo(tipo) === editor.criar.guia.value)
     .map(tipo => criarElemento('option', { value: tipo.id, textContent: tipo.nome })));
 }
 
@@ -1332,6 +1368,7 @@ function criarItemNovo() {
   partes.forEach(nomeParte => {
     if (campos.cobre.checked) {
       pecas[nomeParte] = { cobre: 'A' };
+      if (nomeParte === 'peito') pecas[nomeParte].gola = 'redonda';   // roupa de cima nova já nasce com o pescoço aberto (GOLAS, em itens.js)
       if (campos.faixaDe.value) pecas[nomeParte].faixa = { de: campos.faixaDe.value, linhas: Math.max(1, Number(campos.faixaLinhas.value) || 1) };
       return;
     }

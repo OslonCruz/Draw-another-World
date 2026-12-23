@@ -114,6 +114,25 @@ const opacidadesEscolhidas = {};
 let opacidadeDoPersonagem = 1;
 /* \ SERVE PARA: A opacidade do personagem inteiro, de 0,1 a 1 (cartão "Opacidade" da guia Cor). Aplicada sobre o personagem já montado (veja carimbarPersonagem). */
 
+const alturasDosItens = {};
+/*
+  \ SERVE PARA: A altura que o usuário escolheu para cada item com 'alturaAjustavel' (ex.: o chapéu mais alto ou mais baixo):
+  \ alturasDosItens.chapeuAbaLarga = 1 sobe o chapéu 1 pixel. Item sem entrada = 0, a altura desenhada.
+  \ É a ÂNCORA que anda (veja mapaDaParte), então todas as camadas do item sobem e descem juntas.
+*/
+
+const camadasTiradas = new Set();
+/*
+  \ SERVE PARA: As camadas opcionais que o usuário escolheu deixar SEM, pelo nome da peça. Ex.: Set { 'franja' } = cabelo sem franja.
+  \ Vale para o personagem, não para um item só: trocar de cabelo mantém a escolha. Veja 'opcional' em itens.js.
+*/
+
+const golasDosItens = {};
+/*
+  \ SERVE PARA: A gola que o usuário escolheu para cada roupa de cima (fileira 'Gola' do cartão):
+  \ golasDosItens.camiseta = 'v'. Item sem entrada = a gola do desenho ('gola' em itens.js). Os tipos ficam em GOLAS (itens.js).
+*/
+
 const itensPorDentro = new Set();
 /*
   \ SERVE PARA: As roupas de cima que estão POR DENTRO da roupa de baixo (a chave "Por dentro da calça" do cartão).
@@ -160,7 +179,7 @@ let identificacoesDoPainel = [];
   \ { canvas, partes, preparar, chave } e é fotografada por renderizarIdentificacao.
 */
 
-const cartoesAbertos = new Set(['altura', 'tom', 'sexo', 'expressoes']);
+const cartoesAbertos = new Set(['altura', 'tom', 'sexo', 'expressoes', 'itens-cabelo', 'cor-cabelo']);
 /* \ SERVE PARA: Quais cartões estão com as variações à mostra. Começa com a Altura (Corpo), o Tom (Cor) o Gênero e as Expressões. */
 
 const historico = { passado: [], futuro: [] };
@@ -232,22 +251,57 @@ function registrarPecasDoItem(idItem) {
   \   2. Para cada peça, anota três coisas que o script usa (elas NÃO vão para o código do item):
   \        item  : o id do item (para achar o nome, a guia e as cores);
   \        veste : a parte do corpo que a peça veste (é ela que dita nível, posição e comprimento);
+  \                Numa peça PRESA POR ÂNCORA (com 'prende'), é a parte onde ela se prende. Aí o nome da peça é livre
+  \                ('fundo', 'copa', 'aba'...), e o item pode ter várias camadas na mesma parte do corpo.
   \        cores : as cores do item (a peça pinta 'A4' com a mesma cor A que o item inteiro).
   \   3. Peça de uma parte que não existe é ignorada (um erro de digitação em itens.js não quebra a página).
 */
   const item = ITENS[idItem];
   item.cores = item.cores || {};
   Object.keys(item.pecas).forEach(nomeParte => {
-    if (!PARTES[nomeParte]) return;
     const peca = item.pecas[nomeParte];
+    const parteVestida = peca.prende ? peca.prende.em : nomeParte;
+    if (!PARTES[parteVestida]) return;
     peca.niveis = peca.niveis || {};
     Object.defineProperties(peca, {   // 'enumerable: false' = o campo existe, mas não aparece ao copiar ou escrever o objeto
       item:  { value: idItem, configurable: true },
-      veste: { value: nomeParte, configurable: true },
+      veste: { value: parteVestida, configurable: true },
       cores: { value: item.cores, configurable: true }
     });
     PARTES[idDaPeca(idItem, nomeParte)] = peca;
   });
+  if (temGola(idItem)) registrarGolasDoItem(idItem);
+}
+
+function registrarGolasDoItem(idItem) {
+/*
+  \ SERVE PARA: Pôr em PARTES a CAMADA de cada gola para uma roupa de cima (ex.: 'camiseta.gola-colarinho'), para o motor de
+  \ desenho, as cores e o editor tratarem a gola como qualquer outra peça.
+  \ COMO FUNCIONA: os desenhos ('niveis' e 'sexos') são os MESMOS objetos de GOLAS em todas as roupas: editar a gola numa delas
+  \ muda em todas. A cor é da roupa: a área D nasce aqui e segue a cor A ('segue'), até o usuário escolher outra.
+*/
+  const cores = ITENS[idItem].cores;
+  if (!cores[COR_DA_GOLA] && cores.A) cores[COR_DA_GOLA] = { rotulo: 'Gola', segue: 'A', opcoes: cores.A.opcoes };
+  Object.keys(GOLAS).filter(id => GOLAS[id].niveis).forEach(id => {
+    const gola = GOLAS[id];
+    gola.sexos = gola.sexos || {};
+    const peca = { pontos: { 1: 'cabeca' }, prende: { em: 'peito', ponto: 'cabeca', meu: 'cabeca' }, niveis: gola.niveis, sexos: gola.sexos };
+    if (gola.z !== undefined) peca.z = gola.z;
+    if (gola.cresceCom) peca.cresceCom = gola.cresceCom;
+    Object.defineProperties(peca, {
+      item:   { value: idItem },
+      veste:  { value: 'peito' },
+      cores:  { value: cores },
+      idGola: { value: id }
+    });
+    PARTES[idDaPeca(idItem, 'gola-' + id)] = peca;
+  });
+}
+
+function camadaDaGola(idItem) {
+/* \ SERVE PARA: O nome (em PARTES) da camada da gola que a roupa usa agora, ou null (item sem gola, ou gola só com recorte, como a Fechada). */
+  const nome = temGola(idItem) ? idDaPeca(idItem, 'gola-' + golaDoItem(idItem)) : '';
+  return PARTES[nome] ? nome : null;
 }
 
 const CAMADAS = [
@@ -280,9 +334,11 @@ function linhasCobertas(nomePeca) {
   const peca = PARTES[nomePeca];
   const total = figurinhaDoNivel(PARTES[peca.veste], nivelEmUso(nomePeca)).linhas.length;
   const todas = Array.from({ length: total }, (_, i) => i);
-  if (!peca.faixa) return todas;
-  const quantas = Math.max(0, Math.min(total, peca.faixa.linhas));
-  return peca.faixa.de === 'baixo' ? todas.slice(total - quantas) : todas.slice(0, quantas);
+  const doCorpo = peca.sexos && peca.sexos[sexoAtual];
+  const faixa = (doCorpo && doCorpo.faixa) || peca.faixa;   // a faixa própria deste corpo-base, se houver, vale no lugar da geral
+  if (!faixa) return todas;
+  const quantas = Math.max(0, Math.min(total, faixa.linhas));
+  return faixa.de === 'baixo' ? todas.slice(total - quantas) : todas.slice(0, quantas);
 }
 
 const GENEROS_DE_ITEM = { unissex: 'Unissex', masculino: 'Masculina', feminino: 'Feminina' };
@@ -316,13 +372,11 @@ function itensSeCobrem(idItem, outro) {
   \ O CÓS não conta: é a faixa da cintura da roupa de baixo, que divide o lugar com a barra da camisa (por dentro ou por fora).
 */
   if (camadaDoItem(idItem) !== camadaDoItem(outro)) return false;
-  return Object.keys(ITENS[idItem].pecas).some(parte => {
-    if (!ITENS[outro].pecas[parte] || !PARTES[parte]) return false;
-    if (ITENS[idItem].pecas[parte].cos || ITENS[outro].pecas[parte].cos) return false;
-    const minhas = linhasCobertas(idDaPeca(idItem, parte));
-    const dele = linhasCobertas(idDaPeca(outro, parte));
-    return minhas.some(linha => dele.includes(linha));
-  });
+  return pecasDoItem(idItem).some(minha => pecasDoItem(outro).some(dele => {
+    if (parteGuia(minha) !== parteGuia(dele) || PARTES[minha].cos || PARTES[dele].cos) return false;
+    const linhasDele = linhasCobertas(dele);
+    return linhasCobertas(minha).some(linha => linhasDele.includes(linha));
+  }));
 }
 
 function ehPeca(nome) {
@@ -330,19 +384,50 @@ function ehPeca(nome) {
   return !!(PARTES[nome] && PARTES[nome].veste);
 }
 
+function ehPecaPresa(nome) {
+/*
+  \ SERVE PARA: Saber se é uma peça PRESA POR ÂNCORA (com 'prende' em itens.js), como as camadas de um chapéu.
+  \ Ela tem um desenho só (o nível 0), que serve em todos os níveis da parte: anda com a âncora, mas não estica nem muda de forma.
+*/
+  return ehPeca(nome) && !!PARTES[nome].prende;
+}
+
 function parteGuia(nome) {
 /* \ SERVE PARA: A parte do corpo que manda na posição e no nível: para uma peça, a parte que ela veste; para uma parte do corpo, ela mesma. */
   return ehPeca(nome) ? PARTES[nome].veste : nome;
 }
 
+function parteDoTamanho(nome) {
+/*
+  \ SERVE PARA: A parte do corpo que dita o NÍVEL (o tamanho) do desenho: a própria parte ou a que a peça veste.
+  \ Peça presa por âncora tem um desenho só (null), a não ser que tenha 'cresceCom': a gola alta cresce com a bochecha.
+*/
+  if (ehPecaPresa(nome)) return PARTES[nome].cresceCom || null;
+  return parteGuia(nome);
+}
+
 function nivelEmUso(nome) {
-/* \ SERVE PARA: O nível de forma que a parte (ou a peça) mostra agora. A peça sempre usa o nível da parte que veste. */
-  return formas[parteGuia(nome)] || 0;
+/* \ SERVE PARA: O nível de forma que a parte (ou a peça) mostra agora: o da parte que dita o tamanho (parteDoTamanho). Sem ela, o 0. */
+  return formas[parteDoTamanho(nome)] || 0;
 }
 
 function donoDaCor(nome) {
-/* \ SERVE PARA: Onde a cor escolhida fica guardada em coresDasPartes: no ITEM, para as peças (a calça muda inteira); na própria parte, para o corpo. */
-  return ehPeca(nome) ? PARTES[nome].item : nome;
+/*
+  \ SERVE PARA: Onde a cor escolhida fica guardada em coresDasPartes: no ITEM, para as peças (a calça muda inteira); na própria
+  \ parte, para o corpo; e no TIPO, quando ele tem 'corUnica' (o cabelo: todos os cortes usam a mesma cor).
+*/
+  if (!ehPeca(nome)) return nome;
+  const idItem = PARTES[nome].item;
+  const tipo = TIPOS_DE_ITEM.find(t => t.id === ITENS[idItem].tipo);
+  return tipo && tipo.corUnica ? tipo.id : idItem;
+}
+
+function areasDoDono(dono) {
+/* \ SERVE PARA: As áreas de cor de um dono (veja donoDaCor): de uma parte do corpo, de um item ou de um tipo com 'corUnica' (as de todos os modelos). Dono que não existe = null. */
+  if (PARTES[dono]) return PARTES[dono].cores;
+  if (ITENS[dono]) return ITENS[dono].cores;
+  const tipo = TIPOS_DE_ITEM.find(t => t.id === dono && t.corUnica);
+  return tipo ? Object.assign({}, ...Object.values(ITENS).filter(item => item.tipo === dono).map(item => item.cores)) : null;
 }
 
 function partesDoCorpo() {
@@ -355,12 +440,24 @@ function pecasDoItem(idItem) {
   return Object.keys(ITENS[idItem].pecas).map(nomeParte => idDaPeca(idItem, nomeParte)).filter(nome => PARTES[nome]);
 }
 
+function camadaDaPeca(nome) {
+/* \ SERVE PARA: O nome da peça dentro do item, sem o id dele. Ex.: 'cabeloCurto.franja' -> 'franja'. */
+  return nome.slice(nome.indexOf('.') + 1);
+}
+
+function pecaTirada(nome) {
+/* \ SERVE PARA: Saber se a peça é uma camada opcional (ex.: a franja) que o usuário deixou SEM. */
+  return ehPeca(nome) && !!PARTES[nome].opcional && camadasTiradas.has(camadaDaPeca(nome));
+}
+
 function partesNaTela() {
 /*
   \ SERVE PARA: Tudo o que aparece no personagem agora: as partes do corpo e as peças dos itens vestidos,
-  \ menos as partes que estão SEM (partesOcultas) e as peças que vestem uma delas.
+  \ menos as partes que estão SEM (partesOcultas), as peças que vestem uma delas e as camadas opcionais tiradas (a franja).
+  \ A roupa de cima leva junto a camada da gola escolhida (camadaDaGola).
 */
-  return partesDoCorpo().concat(...[...itensVestidos].map(pecasDoItem)).filter(nome => !partesOcultas.has(parteGuia(nome)));
+  const pecasComGola = idItem => pecasDoItem(idItem).concat(camadaDaGola(idItem) || []);
+  return partesDoCorpo().concat(...[...itensVestidos].map(pecasComGola)).filter(nome => !partesOcultas.has(parteGuia(nome)) && !pecaTirada(nome));
 }
 
 function partesOpcionais() {
@@ -377,8 +474,12 @@ function zDaParte(nome) {
   \ Se uma peça precisar furar essa ordem, ela pode ter 'z' próprio em itens.js.
 */
   const parte = PARTES[nome];
+  if (parte.idGola && parte.z !== undefined) return parte.z + 0.01 * camadaDoItem(parte.item);   // duas golas altas: a de fora na frente
   if (parte.z !== undefined) return parte.z;
   if (!ehPeca(nome)) return 0;
+  if (golaSaiPorCima(nome)) return PARTES.peito.z + 0.05 + 0.01 * CAMADAS.length;   // acima da roupa de fora e da gola dela
+  if (ehQuadrilDaCalca(nome)) return PARTES.abdomen.z + 0.05 + 0.01 * camadaDoItem(parte.item)
+    + (temCamisaPorFora(camadaDoItem(parte.item)) ? -0.003 : 0.005);   // logo acima do cós, e abaixo da camisa por fora (veja linhasPintadas)
   const z = PARTES[parte.veste].z + 0.05 + 0.01 * camadaDoItem(parte.item);
   if (!parte.cos) return z;
   // O cós fica logo ABAIXO das outras peças da mesma camada (a camisa por fora cobre a cintura da calça)
@@ -482,6 +583,7 @@ function desenhoDaPeca(peca, nivel) {
 */
   const proprios = niveisDoSexo(peca, false);
   if (proprios && proprios[nivel] !== undefined) return proprios[nivel];
+  if (peca.prende && peca.niveis['0']) return peca.niveis['0'];   // presa por âncora: um desenho só, para todos os níveis e gêneros
   const corpo = PARTES[peca.veste];
   const nivelDoMasculino = nivelDeEmprestimo(corpo, nivel);
   const desenhoMostrado = corpo.niveis[nivelDoMasculino] !== undefined ? nivelDoMasculino : 0;   // o corpo também cai no 0 quando o nível falta
@@ -620,9 +722,12 @@ function mapaDaParte(nome, profundidade) {
   \   (o pai já com o seu próprio mapa). Sem pai (ou com âncora faltando) a parte não anda (dx = 0, base = 0).
   \   'profundidade' conta quantos pais já foram visitados: para em 8, por segurança contra ligações em círculo.
   \   Uma PEÇA de item usa o mapa da parte que veste: anda, estica e encolhe exatamente como ela.
+  \   A camada da GOLA também estica com o peito, para não se separar do recorte (a âncora dela é usada em desenhoDaGola).
+  \   A peça PRESA POR ÂNCORA (com 'prende') é diferente: segue a conta normal das âncoras, como a cabeça no peito.
+  \   Ela sobe e desce com o ponto da parte, sem esticar, e ainda anda a altura escolhida pelo usuário (alturasDosItens).
 */
   const parte = PARTES[nome];
-  if (parte && parte.veste) return mapaDaParte(parte.veste, profundidade);
+  if (parte && parte.veste && (!parte.prende || parte.idGola)) return mapaDaParte(parte.veste, profundidade);
   const extras = linhasExtrasDaParte(nome);
   const somaDaquiParaBaixo = y => {
     let total = 0;
@@ -642,7 +747,19 @@ function mapaDaParte(nome, profundidade) {
       base = mapaPai.mapY(ancoraPai[1]) - minhaAncora[1] + somaDaquiParaBaixo(minhaAncora[1]);
     }
   }
+  if (ehPecaPresa(nome)) base -= alturaDoItem(parte.item);   // para cima, o y diminui
   return { dx: dx, extras: extras, mapY: y => y + base - somaDaquiParaBaixo(y) };
+}
+
+function limitarAlturaDoItem(idItem, altura) {
+/* \ SERVE PARA: Manter a altura de um item dentro dos limites dele ('alturaAjustavel' em itens.js). Item sem esse campo fica sempre em 0. */
+  const limites = ITENS[idItem].alturaAjustavel;
+  return limites ? Math.max(limites.min, Math.min(limites.max, Math.round(altura) || 0)) : 0;
+}
+
+function alturaDoItem(idItem) {
+/* \ SERVE PARA: Quantos pixels o item está acima (+) ou abaixo (-) da altura desenhada. */
+  return limitarAlturaDoItem(idItem, alturasDosItens[idItem] || 0);
 }
 
 function deslocamentoDaParte(nome) {
@@ -716,26 +833,302 @@ function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
   });
 }
 
+const MARCA_MAIS_LARGA = 2;
+/*
+  \ SERVE PARA: (0-07-000) Até quantos pixels seguidos uma MARCA da pele pode ter para corpoSemMarcas apagá-la na roupa.
+  \ 1 = só pixels soltos; 2 = também as marcas de 2 pixels (o umbigo e as linhas do abdômen e do busto).
+  \ Com 3 ou mais, a função começa a apagar sombras de verdade (as faixas de sombra têm 3 ou mais pixels).
+*/
+
+const memoriaSemMarcas = new Map();
+/* \ SERVE PARA: Guardar os desenhos já limpos por corpoSemMarcas (as roupas são pintadas a cada quadro; a conta é feita uma vez só). */
+
+function corpoSemMarcas(desenho) {
+/*
+  \ SERVE PARA: (0-07-000) O desenho de uma parte do corpo SEM as marcas da pele, para servir de silhueta da roupa.
+  \ Sem isso, a camiseta mostrava o umbigo e as linhas da barriga e do peito, porque a silhueta copia o tom de cada pixel.
+  \ O desenho do corpo NÃO muda: esta função faz uma cópia limpa só para as roupas (e para a silhueta do editor).
+  \ O QUE É UMA MARCA: um trecho de 1 ou 2 pixels (MARCA_MAIS_LARGA) mais ESCURO que os dois vizinhos das pontas,
+  \ na mesma linha (marca em pé) ou na mesma coluna (marca deitada). Ex.: na linha 5 5 3 5 5, o 3 é uma marca.
+  \ Uma sombra de verdade não é marca, porque ela encosta na borda (vazio) ou só vai escurecendo: 5 4 3 0.
+  \ ETAPAS:
+  \   1. Se esse desenho já foi limpo antes, devolve a cópia guardada.
+  \   2. Lê o desenho como uma grade de tons (0 = vazio).
+  \   3. Para cada pixel, nas duas direções (para o lado e para baixo): o vizinho de ANTES tem que ser mais claro;
+  \      depois procura, a 1 ou 2 pixels, um vizinho de DEPOIS também mais claro que todo o trecho do meio.
+  \   4. Achou: o trecho vira o tom do vizinho mais escuro dos dois (assim a sombra de volume em volta continua igual).
+  \   5. Monta as linhas de novo (com a letra da pele: a letra da roupa entra depois, em pintarDesenho) e guarda.
+*/
+  const chave = [desenho.x, desenho.y].concat(desenho.linhas).join('|');   // com o lugar: dois níveis podem ter as mesmas linhas em lugares diferentes
+  if (memoriaSemMarcas.has(chave)) return memoriaSemMarcas.get(chave);
+  const grade = desenho.linhas.map(linha => celulasDaLinha(linha).map(pixel => (pixelVazio(pixel) ? 0 : Number(pixel.slice(-1)))));
+  const tomEm = (y, x) => (grade[y] && grade[y][x]) || 0;   // fora do desenho conta como vazio
+  const limpa = grade.map(linha => linha.slice());
+  const direcoes = [[0, 1], [1, 0]];   // [passo em y, passo em x]: ao longo da linha e ao longo da coluna
+  grade.forEach((linha, y) => linha.forEach((tom, x) => {
+    if (!tom) return;
+    for (const [passoY, passoX] of direcoes) {
+      const antes = tomEm(y - passoY, x - passoX);
+      if (!antes || antes <= tom) continue;   // o vizinho de antes precisa existir e ser mais claro
+      for (let tamanho = 1; tamanho <= MARCA_MAIS_LARGA; tamanho++) {
+        const depois = tomEm(y + passoY * tamanho, x + passoX * tamanho);
+        if (!depois) break;   // bateu na borda: é sombra de volume, não marca
+        let trecho = [];
+        for (let i = 0; i < tamanho; i++) trecho.push(tomEm(y + passoY * i, x + passoX * i));
+        if (trecho.every(t => t && t < antes && t < depois)) {
+          const novoTom = Math.min(antes, depois);
+          for (let i = 0; i < tamanho; i++) {
+            const ly = y + passoY * i, lx = x + passoX * i;
+            limpa[ly][lx] = Math.max(limpa[ly][lx], novoTom);
+          }
+          return;   // este pixel já foi resolvido
+        }
+      }
+    }
+  }));
+  const resultado = { x: desenho.x, y: desenho.y, linhas: limpa.map(linha => linha.map(tom => LETRA_DO_CORPO + tom).join('')) };
+  memoriaSemMarcas.set(chave, resultado);
+  return resultado;
+}
+
+function linhaDoChapeu() {
+/*
+  \ SERVE PARA: Até que linha da folha de montagem o chapéu vestido esconde o cabelo (-1 = nenhum chapéu esconde).
+  \ COMO FUNCIONA: o item diz a linha no desenho dele ('cobreCabelo', em itens.js) e o mapa da peça leva essa linha para o
+  \ lugar de agora. Assim ela acompanha o tamanho da testa e a altura escolhida para o chapéu.
+*/
+  const linhas = [...itensVestidos].filter(idItem => ITENS[idItem].cobreCabelo !== undefined)
+    .map(idItem => mapaDaParte(pecasDoItem(idItem)[0]).mapY(ITENS[idItem].cobreCabelo));
+  return Math.max(-1, ...linhas);
+}
+
+function beiradaDaParte(nome, y) {
+/* \ SERVE PARA: De que x até que x a parte (ou peça) tem pixels na linha y da folha de montagem: { de, ate } (null = nenhum). */
+  const desenho = figurinhaDoNivel(PARTES[nome], nivelEmUso(nome)), mapa = mapaDaParte(nome);
+  const linha = desenho.linhas[y - mapa.mapY(desenho.y)];
+  if (!linha) return null;
+  const cheias = celulasDaLinha(linha).map((pixel, i) => (pixelVazio(pixel) ? -1 : i)).filter(i => i >= 0);
+  return cheias.length ? { de: desenho.x + mapa.dx + cheias[0], ate: desenho.x + mapa.dx + cheias[cheias.length - 1] } : null;
+}
+
 function desenharParte(nome) {
+/*
+  \ SERVE PARA: Pintar UMA parte (ou UMA peça de item) na folha de montagem, já com o corte do chapéu.
+  \ COMO FUNCIONA: só o cabelo é cortado: clip() limita a pintura ao pedaço da folha que fica abaixo da linha do chapéu.
+  \ As duas primeiras linhas que sobram perdem 2 e 1 pixels em cada ponta, para o cabelo volumoso sair arredondado
+  \ de baixo do chapéu, e não com um canto quadrado. Só perde o que passa da largura da cabeça: a pele nunca aparece no corte.
+  \ Quem pinta de verdade é pintarParte.
+*/
+  const ehCabelo = ehPeca(nome) && ITENS[PARTES[nome].item].guia === 'cabelo';
+  const linha = ehCabelo ? linhaDoChapeu() : -1;
+  if (linha < 0) { pintarParte(nome); return; }
+  ctxMontagem.save();
+  ctxMontagem.beginPath();
+  [2, 1].forEach((recuo, i) => {
+    const y = linha + 1 + i, cabelo = beiradaDaParte(nome, y), cabeca = beiradaDaParte('testa', y);
+    if (!cabelo) return;
+    const de = Math.min(cabelo.de + recuo, cabeca ? Math.max(cabelo.de, cabeca.de) : 64);
+    const ate = Math.max(cabelo.ate - recuo, cabeca ? Math.min(cabelo.ate, cabeca.ate) : 0);
+    ctxMontagem.rect(de, y, Math.max(0, ate - de + 1), 1);
+  });
+  ctxMontagem.rect(0, linha + 3, 64, 64);
+  ctxMontagem.clip();
+  pintarParte(nome);
+  ctxMontagem.restore();
+}
+
+const NIVEL_DA_BARRIGA = 2;
+/* \ SERVE PARA: (0-07-000) O nível do abdômen em que a barriga cai por cima da calça: nele a camisa desce inteira, sem o corte de linhaDaCalca. */
+
+function linhaDoQuadril() {
+/*
+  \ SERVE PARA: (0-07-000) A linha da folha de montagem em que o quadril passa a ser mais largo que o abdômen.
+  \ É a referência do encontro da camisa com a calça (veja linhaDaCalca).
+  \ Devolve null quando o corpo-base não usa essa regra ('barraNoQuadril' em SEXOS), quando a barriga cai
+  \ por cima da calça (NIVEL_DA_BARRIGA) ou quando o quadril nunca passa do abdômen.
+*/
+  if (!SEXOS.find(sexo => sexo.id === sexoAtual).barraNoQuadril || nivelEmUso('abdomen') === NIVEL_DA_BARRIGA) return null;
+  const abdomen = figurinhaDoNivel(PARTES.abdomen, nivelEmUso('abdomen'));
+  const mapa = mapaDaParte('abdomen');
+  for (let i = 0; i < abdomen.linhas.length; i++) {
+    const y = mapa.mapY(abdomen.y + i);
+    const quadril = beiradaDaParte('quadril', y);
+    const cheias = celulasDaLinha(abdomen.linhas[i]).map((pixel, x) => (pixelVazio(pixel) ? -1 : x)).filter(x => x >= 0);
+    if (!quadril || !cheias.length) continue;
+    const esquerda = abdomen.x + mapa.dx + cheias[0], direita = abdomen.x + mapa.dx + cheias[cheias.length - 1];
+    if (quadril.de < esquerda || quadril.ate > direita) return y;
+  }
+  return null;
+}
+
+const RECUO_DA_BARRA = 2;
+/* \ SERVE PARA: (0-07-000) Quantos pixels a última linha da camisa por fora perde em cada ponta, para a barra ficar arredondada. */
+
+function temCamisaPorFora(camada) {
+/* \ SERVE PARA: Saber se há uma camisa vestida por FORA da calça, na camada dada (com a chave 'Por dentro da calça' desligada). */
+  return [...itensVestidos].some(idItem => ehRoupaDeCima(idItem) && camadaDoItem(idItem) === camada && !itensPorDentro.has(idItem));
+}
+
+function linhaDaCalca(camada) {
+/*
+  \ SERVE PARA: (0-07-000) A linha da folha de montagem em que a calça começa, na camada dada (null = sem essa regra).
+  \ COMO FUNCIONA:
+  \   Sem camisa, ou com ela por dentro: a calça começa onde o quadril abre (linhaDoQuadril), numa linha reta.
+  \   Com a camisa por fora: a última linha da camisa divide o lugar com a primeira da calça. A camisa fica por cima e
+  \   perde as pontas (RECUO_DA_BARRA), então a calça aparece dos lados e a barra fica arredondada.
+*/
+  const abertura = linhaDoQuadril();
+  if (abertura === null || !temCamisaPorFora(camada)) return abertura;
+  const abdomen = figurinhaDoNivel(PARTES.abdomen, nivelEmUso('abdomen'));
+  const ultima = mapaDaParte('abdomen').mapY(abdomen.y + abdomen.linhas.length - 1);
+  return Math.min(abertura, ultima - 1);
+}
+
+function ehQuadrilDaCalca(nome) {
+/* \ SERVE PARA: Saber se a peça é o quadril de uma roupa com cós que segue a regra de linhaDoQuadril (ele fica por cima do cós). */
+  const peca = PARTES[nome];
+  return peca.veste === 'quadril' && !!(ITENS[peca.item].pecas.abdomen || {}).cos && linhaDoQuadril() !== null;
+}
+
+function linhasPintadas(nome) {
+/*
+  \ SERVE PARA: As linhas que a peça PINTA de verdade. Quase sempre são as cobertas (linhasCobertas).
+  \ A exceção é a cintura, quando há camisa e calça na mesma camada (veja linhaDaCalca): por dentro, a camisa para
+  \ logo acima da calça; por fora, ela ainda pinta a primeira linha da calça (veja arredondarBarra). O cós pinta dali para
+  \ baixo, para a pele não aparecer entre os dois. O quadril da calça, que nesse caso fica por cima do cós (zDaParte),
+  \ também só pinta dali para baixo.
+*/
+  const peca = PARTES[nome];
+  const cobertas = linhasCobertas(nome);
+  if (ehQuadrilDaCalca(nome)) {
+    const cinturaDaCalca = linhaDaCalca(camadaDoItem(peca.item)), quadril = figurinhaDoNivel(PARTES.quadril, nivelEmUso(nome)), mapaDoQuadril = mapaDaParte(nome);
+    return cinturaDaCalca === null ? cobertas : cobertas.filter(i => mapaDoQuadril.mapY(quadril.y + i) >= cinturaDaCalca);
+  }
+  const ehCamisa = ehRoupaDeCima(peca.item), temPorFora = temCamisaPorFora(camadaDoItem(peca.item));
+  if (peca.veste !== 'abdomen' || !(peca.cos || (ehCamisa && temCosVestido(camadaDoItem(peca.item))))) return cobertas;
+  const cintura = linhaDaCalca(camadaDoItem(peca.item));
+  if (cintura === null) return cobertas;
+  const corpo = figurinhaDoNivel(PARTES.abdomen, nivelEmUso(nome)), mapa = mapaDaParte(nome);
+  const abaixo = i => mapa.mapY(corpo.y + i) >= cintura;
+  if (ehCamisa) return cobertas.filter(i => temPorFora ? mapa.mapY(corpo.y + i) <= cintura : !abaixo(i));
+  return corpo.linhas.map((_, i) => i).filter(i => cobertas.includes(i) || abaixo(i));
+}
+
+function arredondarBarra(nome, silhueta, mapa) {
+/*
+  \ SERVE PARA: (0-07-000) Tirar as pontas da última linha da camisa por fora (RECUO_DA_BARRA de cada lado): a barra fica arredondada.
+  \ Só age na camisa que está por cima de uma calça da mesma camada, nos corpos-base com 'barraNoQuadril'. As outras peças voltam iguais.
+*/
+  const peca = PARTES[nome], camada = camadaDoItem(peca.item);
+  if (peca.veste !== 'abdomen' || !ehRoupaDeCima(peca.item) || itensPorDentro.has(peca.item) || !temCosVestido(camada)) return silhueta;
+  const barra = linhaDaCalca(camada);
+  if (barra === null) return silhueta;
+  const semPontas = linha => {
+    const celulas = celulasDaLinha(linha);
+    const cheias = celulas.map((pixel, x) => (pixelVazio(pixel) ? -1 : x)).filter(x => x >= 0);
+    return celulas.map((pixel, x) => (x < cheias[0] + RECUO_DA_BARRA || x > cheias[cheias.length - 1] - RECUO_DA_BARRA ? PIXEL_VAZIO : pixel)).join('');
+  };
+  return { x: silhueta.x, y: silhueta.y, linhas: silhueta.linhas.map((linha, i) => (mapa.mapY(silhueta.y + i) === barra ? semPontas(linha) : linha)) };
+}
+
+function temGola(idItem) {
+/* \ SERVE PARA: Saber se o item pode ter gola: ele cobre o peito (camiseta, blusa, macacão, casaco...). */
+  const peito = ITENS[idItem].pecas.peito;
+  return !!peito && !!peito.cobre;
+}
+
+function golaDoItem(idItem) {
+/* \ SERVE PARA: O tipo de gola em uso (um nome de GOLAS): a escolhida pelo usuário ou, sem escolha, a do desenho do item. Sem nenhuma = 'fechada'. */
+  return golasDosItens[idItem] || ITENS[idItem].pecas.peito.gola || 'fechada';
+}
+
+function golaSaiPorCima(nomePeca) {
+/*
+  \ SERVE PARA: Saber se a camada da gola aparece por cima das roupas de fora (o colarinho da camisa por cima do casaco).
+  \ COMO FUNCIONA: a gola precisa ter 'porFora' (GOLAS) e TODAS as roupas de cima vestidas por fora dela precisam ter gola
+  \ aberta. Uma roupa de fora Fechada tampa a gola; uma que também tem 'porFora' (outro colarinho) fica na frente.
+*/
+  const gola = PARTES[nomePeca].idGola, item = PARTES[nomePeca].item;
+  if (!gola || !GOLAS[gola].porFora) return false;
+  const roupasDeFora = [...itensVestidos].filter(outro => temGola(outro) && camadaDoItem(outro) > camadaDoItem(item)).map(outro => GOLAS[golaDoItem(outro)]);
+  return roupasDeFora.length > 0 && roupasDeFora.every(deFora => deFora.abertura.length > 0 && !deFora.porFora);
+}
+
+function golasPorCimaDe(idItem) {
+/* \ SERVE PARA: As roupas de baixo vestidas que têm a gola por cima desta roupa (ex.: a camisa de colarinho, para o casaco aberto). */
+  return [...itensVestidos].filter(outro => temGola(outro) && camadaDoItem(outro) < camadaDoItem(idItem) && camadaDaGola(outro) && golaSaiPorCima(camadaDaGola(outro)));
+}
+
+function naGola(nomePeca, x, y) {
+/*
+  \ SERVE PARA: Saber se o pixel [x, y] (posição no desenho, antes de esticar) está na abertura da gola da peça.
+  \ COMO FUNCIONA: a gola se prende à âncora 'cabeca' do peito, a mesma que segura a cabeça. Por isso ela fica embaixo
+  \ do queixo em qualquer largura do peito e nos dois gêneros. Só a peça do peito tem gola (temGola).
+  \ Se uma roupa de baixo tem a gola por cima desta (golaSaiPorCima), a abertura dela também conta: assim nada da roupa
+  \ de fora aparece no meio do colarinho.
+*/
+  const peca = PARTES[nomePeca];
+  if (peca.veste !== 'peito' || !temGola(peca.item)) return false;
+  const ancora = ancoraDaParte(peca.veste, idAncora(peca.veste, 'cabeca'), nivelEmUso(nomePeca));
+  if (!ancora) return false;
+  const naAbertura = idItem => {
+    const colunas = GOLAS[golaDoItem(idItem)].abertura[Math.max(0, y - ancora[1])];
+    return !!colunas && x - ancora[0] >= colunas[0] && x - ancora[0] <= colunas[1];
+  };
+  return naAbertura(peca.item) || golasPorCimaDe(peca.item).some(naAbertura);
+}
+
+function abrirGola(nome, silhueta) {
+/* \ SERVE PARA: Tirar da silhueta da roupa os pixels da gola (naGola). As peças que não são do peito voltam iguais. */
+  if (PARTES[nome].veste !== 'peito') return silhueta;
+  const semGola = (linha, i) => celulasDaLinha(linha).map((pixel, x) => (naGola(nome, silhueta.x + x, silhueta.y + i) ? PIXEL_VAZIO : pixel)).join('');
+  return { x: silhueta.x, y: silhueta.y, linhas: silhueta.linhas.map(semGola) };
+}
+
+function desenhoDaGola(nome) {
+/*
+  \ SERVE PARA: O desenho da camada da gola pronto para pintar na roupa.
+  \ ETAPAS:
+  \   1. Anda até a âncora 'cabeca' do peito (se o peito de um nível tiver a âncora em outro lugar, a gola vai junto com o recorte).
+  \   2. Corta o que passa para fora do peito: num corpo estreito, a borda não fica solta em cima do braço.
+  \      A gola com 'cresceCom' (a alta) não é cortada: ela sobe pelo pescoço e tem um desenho para cada tamanho.
+  \   3. Corta também o que cai na abertura do colarinho de uma roupa de baixo que sai por cima (golasPorCimaDe).
+*/
+  const gola = figurinhaDoNivel(PARTES[nome], nivelEmUso(nome)), peito = figurinhaDoNivel(PARTES.peito, nivelEmUso('peito'));
+  const destino = ancoraDaParte('peito', idAncora('peito', 'cabeca'), nivelEmUso('peito')), minha = ancoraDaParte(nome, 1, nivelEmUso(nome));
+  const x = gola.x + (destino && minha ? destino[0] - minha[0] : 0), y = gola.y + (destino && minha ? destino[1] - minha[1] : 0);
+  const pecaDoPeito = idDaPeca(PARTES[nome].item, 'peito'), temGolaPorCima = golasPorCimaDe(PARTES[nome].item).length > 0;
+  const temPeito = (coluna, linha) => {
+    if (PARTES[nome].cresceCom) return true;
+    const celulas = peito.linhas[linha - peito.y] === undefined ? [] : celulasDaLinha(peito.linhas[linha - peito.y]);
+    return celulas[coluna - peito.x] !== undefined && !pixelVazio(celulas[coluna - peito.x]);
+  };
+  return { x: x, y: y, linhas: gola.linhas.map((linha, i) => celulasDaLinha(linha).map((pixel, c) => (temPeito(x + c, y + i) && !(temGolaPorCima && naGola(pecaDoPeito, x + c, y + i)) ? pixel : PIXEL_VAZIO)).join('')) };
+}
+
+function pintarParte(nome) {
 /*
   \ SERVE PARA: Pintar UMA parte (ou UMA peça de item) na folha de montagem.
   \ ETAPAS:
   \   1. Pega o nível em uso e o mapa (a peça usa os da parte que veste).
   \   2. Peça com 'cobre': primeiro pinta a SILHUETA, que é o desenho da parte do corpo com a letra da área na frente.
-  \      Com 'faixa', só as linhas cobertas (linhasCobertas); as outras viram 0 e a pele aparece.
+  \      Antes, o desenho do corpo passa por corpoSemMarcas: as marcas da pele (umbigo, linhas do abdômen e do peito)
+  \      somem e só a sombra de volume fica (0-07-000).
+  \      Só as linhas de linhasPintadas (a 'faixa' e o encontro da camisa com a calça); as outras viram 0 e a pele aparece.
+  \      A gola (abrirGola) e a barra arredondada (arredondarBarra) também tiram pixels da silhueta.
   \   3. Pinta o desenho do nível: numa parte do corpo é o próprio desenho; numa peça são os detalhes por cima da silhueta.
 */
   const parte = PARTES[nome];
   const nivel = nivelEmUso(nome);
   const mapa = mapaDaParte(nome);
   if (parte.cobre) {
-    const corpo = figurinhaDoNivel(PARTES[parte.veste], nivel);
-    const cobertas = linhasCobertas(nome);
+    const corpo = corpoSemMarcas(figurinhaDoNivel(PARTES[parte.veste], nivel));   // 0-07-000: a roupa não copia umbigo e marcas
+    const cobertas = linhasPintadas(nome);
     const silhueta = cobertas.length === corpo.linhas.length ? corpo
       : { x: corpo.x, y: corpo.y, linhas: corpo.linhas.map((linha, i) => (cobertas.includes(i) ? linha : PIXEL_VAZIO.repeat(celulasDaLinha(linha).length))) };
-    pintarDesenho(nome, silhueta, mapa, parte.cobre);
+    pintarDesenho(nome, arredondarBarra(nome, abrirGola(nome, silhueta), mapa), mapa, parte.cobre);
   }
-  pintarDesenho(nome, figurinhaDoNivel(parte, nivel), mapa, '');
+  pintarDesenho(nome, parte.idGola ? desenhoDaGola(nome) : figurinhaDoNivel(parte, nivel), mapa, '');
 }
 
 function desenharPartes(nomes) {
@@ -842,7 +1235,8 @@ function niveisDaParte(nome) {
 */
   const parte = PARTES[nome];
   if (!parte) return [0];
-  if (parte.veste) return niveisDaParte(parte.veste);   // a peça tem os mesmos níveis da parte que veste
+  if (!parteDoTamanho(nome)) return [0];                         // presa por âncora: um desenho só
+  if (parte.veste) return niveisDaParte(parteDoTamanho(nome));   // a peça tem os mesmos níveis da parte que dita o tamanho dela
   const proprios = niveisDoSexo(parte, false) || {};
   const lista = [...new Set(Object.keys(parte.niveis).concat(Object.keys(proprios)))].map(Number).filter(n => !isNaN(n)
     && (parte.min === undefined || n >= parte.min) && (parte.max === undefined || n <= parte.max));
@@ -1055,7 +1449,7 @@ function guardarCor(nome, letra, cor) {
   \ A cor fica no 'dono' (donoDaCor): na parte do corpo, ou no item inteiro quando 'nome' é uma peça.
 */
   const dono = donoDaCor(nome);
-  if (cor && cor.toLowerCase() !== PARTES[nome].cores[letra].padrao.toLowerCase()) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = cor;
+  if (cor && cor.toLowerCase() !== corPadraoDaArea(nome, letra).toLowerCase()) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = cor;
   else esquecerCor(dono, letra);
 }
 
@@ -1071,7 +1465,7 @@ function definirCor(nomes, letra, cor, veioDoSeletorLivre) {
   \ SERVE PARA: Escolher a cor de uma área (letra) em uma ou mais partes (o grupo unido ou um lado só). cor = null volta ao padrão do código.
   \ Arrastando o seletor livre, quem cuida do histórico é mudarArrastando.
 */
-  const igual = nome => (cor || PARTES[nome].cores[letra].padrao).toLowerCase() === corDaArea(nome, letra).toLowerCase();
+  const igual = nome => (cor || corPadraoDaArea(nome, letra)).toLowerCase() === corDaArea(nome, letra).toLowerCase();
   if (nomes.every(igual)) return;
   mudarArrastando('cor', 'cor', () => nomes.forEach(nome => guardarCor(nome, letra, cor)), veioDoSeletorLivre);
   if (editorAberto()) renderizarGrade();
@@ -1085,7 +1479,7 @@ function definirOpacidade(nomes, letra, opacidade, arrastando) {
   const alvo = Math.max(0, Math.min(1, Math.round(opacidade * 100) / 100));
   if (nomes.every(nome => alfaDaArea(nome, letra) === alvo)) return;
   mudarArrastando('opacidade', 'cor', () => nomes.forEach(nome => {
-    const dono = donoDaCor(nome), doCodigo = PARTES[nome].cores[letra].alfa !== undefined ? PARTES[nome].cores[letra].alfa : 1;
+    const dono = donoDaCor(nome), doCodigo = alfaPadraoDaArea(nome, letra);
     if (alvo === doCodigo) { if (opacidadesEscolhidas[dono]) { delete opacidadesEscolhidas[dono][letra]; if (!Object.keys(opacidadesEscolhidas[dono]).length) delete opacidadesEscolhidas[dono]; } }
     else (opacidadesEscolhidas[dono] = opacidadesEscolhidas[dono] || {})[letra] = alvo;
   }), arrastando);
@@ -1114,13 +1508,13 @@ function definirExpressao(expressao) {
 function aplicarItem(idItem, vestir) {
 /*
   \ SERVE PARA: Vestir ou tirar um item no estado (sem histórico e sem redesenhar: quem chama cuida disso).
-  \ REGRA: vestir um item tira antes o outro modelo do MESMO TIPO (ex.: outra calça) e os itens da MESMA camada que cobrem
-  \ o mesmo lugar (itensSeCobrem). Uma calça nova
-  \ tira a calça velha; o tênis (pés) continua; a camiseta por baixo (camada interna) continua debaixo do macacão.
+  \ REGRA: só sai o que está na MESMA camada e é do mesmo tipo (ex.: outra calça) ou cobre o mesmo lugar (itensSeCobrem).
+  \ Uma calça nova tira a calça velha; o tênis (pés) continua; a camiseta por baixo (camada interna) continua debaixo da
+  \ camiseta e do macacão.
   \ Quem chama: definirItem (o clique) e as miniaturas (para a foto).
 */
   if (!vestir) { itensVestidos.delete(idItem); return; }
-  const mesmoTipo = outro => ITENS[idItem].tipo && ITENS[outro].tipo === ITENS[idItem].tipo;
+  const mesmoTipo = outro => ITENS[idItem].tipo && ITENS[outro].tipo === ITENS[idItem].tipo && camadaDoItem(outro) === camadaDoItem(idItem);
   [...itensVestidos].forEach(outro => { if (outro !== idItem && (mesmoTipo(outro) || itensSeCobrem(idItem, outro))) itensVestidos.delete(outro); });
   itensVestidos.add(idItem);
 }
@@ -1139,7 +1533,29 @@ function definirItem(idItem, vestir) {
 */
   if (itensVestidos.has(idItem) === vestir) return;
   mudar(vestir ? 'vestir' : 'tirar', 0, () => aplicarItem(idItem, vestir));
-  realcar(vestir ? pecasDoItem(idItem) : Object.keys(ITENS[idItem].pecas).filter(nome => PARTES[nome]));
+  realcar(vestir ? pecasDoItem(idItem) : [...new Set(pecasDoItem(idItem).map(parteGuia))]);
+}
+
+function definirAlturaDoItem(idItem, altura) {
+/* \ SERVE PARA: Subir ou descer um item pelo painel (a fileira 'Altura' do cartão dele), com histórico. A altura 0 não fica guardada. */
+  const alvo = limitarAlturaDoItem(idItem, altura), antes = alturaDoItem(idItem);
+  if (alvo === antes) return;
+  mudar('altura-item', alvo - antes, () => { if (alvo) alturasDosItens[idItem] = alvo; else delete alturasDosItens[idItem]; });
+  realcar(pecasDoItem(idItem));
+}
+
+function definirGolaDoItem(idItem, gola) {
+/* \ SERVE PARA: A fileira 'Gola' do cartão de uma roupa de cima: troca o tipo de gola, com histórico. A gola do desenho não fica guardada. */
+  if (golaDoItem(idItem) === gola) return;
+  mudar('gola', 0, () => { if (gola === ITENS[idItem].pecas.peito.gola) delete golasDosItens[idItem]; else golasDosItens[idItem] = gola; });
+  realcar(['peito']);
+}
+
+function definirCamadaOpcional(camada, mostrar) {
+/* \ SERVE PARA: A fileira de uma camada opcional (ex.: 'Franja', Com ou Sem): mostra ou tira a camada, com histórico. */
+  if (camadasTiradas.has(camada) !== mostrar) return;
+  mudar('camada', 0, () => { if (mostrar) camadasTiradas.delete(camada); else camadasTiradas.add(camada); });
+  realcar([...itensVestidos].flatMap(pecasDoItem).filter(nome => !pecaTirada(nome) && ITENS[PARTES[nome].item].pecas[camada]));
 }
 
 function expressaoAtual() {
@@ -1259,6 +1675,9 @@ function recomecar() {
   mudar('padrao', 0, () => {
     itensVestidos.clear();
     itensPorDentro.clear();
+    camadasTiradas.clear();
+    Object.keys(alturasDosItens).forEach(idItem => { delete alturasDosItens[idItem]; });
+    Object.keys(golasDosItens).forEach(idItem => { delete golasDosItens[idItem]; });
     Object.keys(opacidadesEscolhidas).forEach(dono => { delete opacidadesEscolhidas[dono]; });
     opacidadeDoPersonagem = 1;
     Object.keys(coresDasPartes).forEach(dono => { delete coresDasPartes[dono]; });
@@ -1279,7 +1698,7 @@ function recomecar() {
 
 function estadoEmTexto() {
 /* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
-  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas], ladosDoCorpo: true });
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], alturasDosItens: alturasDosItens, golasDosItens: golasDosItens, camadasTiradas: [...camadasTiradas], sem: [...partesOcultas], ladosDoCorpo: true });
 }
 
 const PARES_DO_ROSTO_TROCADOS = [['olhoEsq', 'olhoDir'], ['sobrancelhaEsq', 'sobrancelhaDir']];
@@ -1315,7 +1734,7 @@ function carregarEstadoDeTexto(texto) {
   \      (sem elas = tudo no padrão), a opacidade do personagem inteiro (sem ela = 1, normal) e o tom de pele.
   \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
   \   5. Veste os itens da foto (só os que ainda existem em ITENS e servem no gênero; fotos antigas, sem 'itens', ficam sem roupa)
-  \      e lembra quais roupas de cima estão por dentro.
+  \      e lembra quais roupas de cima estão por dentro, a altura dos itens ajustáveis (sem ela = 0) e as camadas tiradas (a franja).
   \   6. As partes SEM (opção 'Sem'). Foto antiga, sem essa lista, começa como um personagem novo: sem rosto.
 */
   const foto = traduzirFotoAntiga(JSON.parse(texto));
@@ -1333,12 +1752,12 @@ function carregarEstadoDeTexto(texto) {
   forcaDaTemperatura = FORCAS_DA_TEMPERATURA.includes(foto.temperatura) ? foto.temperatura : 0;   // foto antiga: 0, para não mudar de cor
   Object.keys(coresDasPartes).forEach(nome => delete coresDasPartes[nome]);
   Object.keys(foto.cores || {}).forEach(dono => {
-    const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;   // uma parte do corpo ou um item
+    const areas = areasDoDono(dono);
     Object.keys(areas || {}).forEach(letra => { if (ehCorLivre((foto.cores[dono] || {})[letra])) (coresDasPartes[dono] = coresDasPartes[dono] || {})[letra] = foto.cores[dono][letra]; });
   });
   Object.keys(opacidadesEscolhidas).forEach(dono => { delete opacidadesEscolhidas[dono]; });
   Object.keys(foto.opacidades || {}).forEach(dono => {
-    const areas = PARTES[dono] ? PARTES[dono].cores : ITENS[dono] ? ITENS[dono].cores : null;
+    const areas = areasDoDono(dono);
     Object.keys(areas || {}).forEach(letra => {
       const valor = (foto.opacidades[dono] || {})[letra];
       if (typeof valor === 'number' && valor >= 0 && valor <= 1) (opacidadesEscolhidas[dono] = opacidadesEscolhidas[dono] || {})[letra] = valor;
@@ -1350,6 +1769,17 @@ function carregarEstadoDeTexto(texto) {
   (foto.itens || []).forEach(idItem => { if (ITENS[idItem] && generoPermite(idItem)) itensVestidos.add(idItem); });
   itensPorDentro.clear();
   (foto.porDentro || []).forEach(idItem => { if (ITENS[idItem]) itensPorDentro.add(idItem); });
+  Object.keys(alturasDosItens).forEach(idItem => { delete alturasDosItens[idItem]; });
+  Object.keys(golasDosItens).forEach(idItem => { delete golasDosItens[idItem]; });
+  Object.keys(foto.alturasDosItens || {}).forEach(idItem => {
+    const altura = ITENS[idItem] ? limitarAlturaDoItem(idItem, Number(foto.alturasDosItens[idItem])) : 0;
+    if (altura) alturasDosItens[idItem] = altura;
+  });
+  Object.keys(foto.golasDosItens || {}).forEach(idItem => {
+    if (ITENS[idItem] && temGola(idItem) && GOLAS[foto.golasDosItens[idItem]]) golasDosItens[idItem] = foto.golasDosItens[idItem];
+  });
+  camadasTiradas.clear();
+  (foto.camadasTiradas || []).forEach(camada => camadasTiradas.add(camada));
   partesOcultas.clear();
   (foto.sem || partesOpcionais()).forEach(nome => { if (PARTES[nome]) partesOcultas.add(nome); });
 }

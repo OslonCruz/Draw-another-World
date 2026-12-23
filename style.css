@@ -269,7 +269,7 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   box-shadow: 8px 8px 0 var(--sombra);   /* a sombra chapada do quadrinho, para baixo e para a direita */
   overflow: hidden;                   /* corta tudo que tentar sair do quadro */
 }
-.quadro canvas {
+#meuCanvas {
   display: block;                     /* tira o espacinho que aparece embaixo de elementos "em linha" */
   width: 100%;
   height: 100%;
@@ -278,13 +278,25 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   touch-action: none;                 /* no celular, arrastar o dedo move a câmera em vez de rolar a página */
   transform-origin: 50% 84%;          /* o "pulinho" acontece a partir dos pés do personagem (84% da altura) */
 }
-.quadro canvas:active { cursor: grabbing; }   /* mão fechada enquanto arrasta */
-.quadro[data-fundo="transparente"] canvas {
+#meuCanvas:active { cursor: grabbing; }   /* mão fechada enquanto arrasta */
+.quadro[data-fundo="transparente"] #meuCanvas {
   /* \ Fundo transparente: um xadrez cinza feito com conic-gradient (um degradê em "pizza" com 4 fatias duras).
      \ background-size 6.25% = 1/16 do quadro, ou seja, cada casa tem 4 pixels do personagem. */
   background-color: #f4f4f4;
   background-image: conic-gradient(#e2e2e2 25%, #f4f4f4 0 50%, #e2e2e2 0 75%, #f4f4f4 0);
   background-size: 6.25% 6.25%;
+}
+
+/* ---------- A marca d'água DW ---------- */
+.marca-dagua {
+  position: absolute;                 /* solta por cima do desenho, presa ao canto do quadro */
+  right: 2%;
+  bottom: 2%;
+  width: 12%;                         /* pequena, e encolhe junto com o quadro no celular */
+  min-width: 48px;                    /* mas nunca menor que isso, para continuar dando para ler */
+  opacity: .4;                        /* 0 = invisível, 1 = cheia. Aumente para a marca aparecer mais */
+  filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff);   /* contorno claro bem fino: some no fundo branco e destaca a marca à noite */
+  pointer-events: none;               /* o mouse e o dedo "atravessam" a marca: arrastar e dar zoom funcionam ali também */
 }
 
 .pulo { animation: pulo .32s ease-out; }
@@ -407,6 +419,9 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   transition: border-color .15s, box-shadow .15s;
 }
 .cartao.aberto { border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.cartao.inativo { background: var(--papel2); }        /* cartão sem uso agora (ex.: "Cor do cabelo" com o personagem careca) */
+.cartao.inativo .cartao-mini, .cartao.inativo .cartao-titulo, .cartao.inativo .cartao-corpo { filter: grayscale(1); opacity: .45; }
+/* \ grayscale(1) tira a cor e opacity deixa apagado. O resumo ("Sem cabelo: escolha...") fica de fora para continuar fácil de ler. */
 .cartao-cab {
   /* \ O cabeçalho do cartão é um <button> do tamanho da linha toda: clicar em qualquer lugar dele abre/fecha. */
   display: flex;
@@ -498,20 +513,28 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 }
 .miniaturas {
   display: grid;
-  grid-auto-flow: column;             /* as miniaturas vão sempre para o lado (nunca descem para outra linha) */
+  grid-auto-flow: column;             /* até 7 opções: todas na mesma linha */
   grid-auto-columns: calc((100% - (var(--vistas, 5) - 1) * 8px) / var(--vistas, 5));
   /* \ --vistas = quantas miniaturas cabem à vista (o script põe em cada fileira: 5, 6 ou 7, conforme as opções).
      \ Cada miniatura tem 1/--vistas da largura (menos os espaços de 8px entre elas). Com 3 níveis sobram espaços vazios
      \ à direita; com 6 ou 7 opções (o "Sem" + 5 níveis, os 7 tons de pele) todas aparecem, um pouco menores.
-     \ Só com mais de 7 a fileira desliza para o lado (antes passava de 5 e o "Sem" ficava escondido). */
+     \ Com 8 ou mais, a fileira quebra em linhas (.miniaturas-em-linhas). */
   gap: 8px;
-  overflow-x: auto;                   /* se passar de 5, aparece a rolagem para o lado */
+  overflow-x: auto;                   /* no celular cabem 5: com 6 ou 7, a fileira desliza */
   scroll-snap-type: x mandatory;      /* ao soltar a rolagem, ela "encaixa" numa miniatura (não para no meio) */
   padding: 7px 7px 8px 2px;           /* espaço para o losango amarelo e o "pulinho" do hover não serem cortados */
   margin: -7px -7px -8px -2px;        /* ...e margem negativa igual, para a fileira continuar no mesmo lugar */
   scrollbar-width: thin;
 }
 .miniaturas > .mini { scroll-snap-align: start; }
+.miniaturas-em-linhas {
+  /* \ Com 8 opções ou mais, a fileira mostra 5 por linha e continua na linha de baixo. Assim todas ficam à vista. */
+  grid-auto-flow: row;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.seletor-modelos .miniaturas[style*="--vistas: 7"] { gap: 4px; grid-auto-columns: calc((100% - 24px) / 7); }
+.seletor-modelos .miniaturas[style*="--vistas: 7"]:not(.miniaturas-em-linhas) .mini .mini-num { font-size: 10px; letter-spacing: -.2px; }
+/* \ Modelos com 7 na mesma linha: espaço de 4px (6 espaços = 24px) e letra um pouco menor, para nomes como "Macacão" caberem. */
 .mini {
   position: relative;                 /* referência para o losango amarelo (::after) */
   display: flex;
@@ -562,6 +585,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .mini.mini-sem { border-style: dashed; border-color: var(--ink2); }
 .mini.mini-sem .mini-num { font-weight: 700; font-size: 12px; line-height: 1.15; text-align: center; color: var(--ink); }
 /* \ Letra menor e centralizada: "Sem sobrancelhas" é comprido e quebra em duas linhas dentro da miniatura. */
+.mini.mini-nome .mini-num, .seletor-modelos .mini .mini-num { font-size: 11px; text-align: center; }   /* nomes de modelos (Espetado, Black power...): letra menor, para não sair da miniatura */
 .mini.mini-sem.ativo { border-style: solid; }
 .mini.mini-sem::before {
   /* \ O selo: um círculo vermelho com ⊘, para fora do canto de cima à esquerda (o de cima à direita é do losango). */
@@ -649,7 +673,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .painel-rodape { padding: 12px 0 14px; font-size: 14px; color: var(--ink2); }
 
 /* ---------- Roupas e Acessórios: a busca e as etiquetas do item ----------
-   \ SERVE PARA: A caixa de busca das guias de itens (função painelItens) e as etiquetas dentro de cada cartão de item.
+   \ SERVE PARA: A caixa de busca de cada cartão de itens (função criarBuscaDoCartao), o nome do modelo vestido e as etiquetas dele.
    \ Segue o visual claro do painel (não o escuro da oficina do editor) e troca sozinho no modo noturno (cores em var). */
 .busca-itens {
   /* \ A caixa de busca ocupa a linha toda. O contorno grosso é o mesmo dos botões e cartões. */
@@ -660,7 +684,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   background: var(--papel);
   border: 2px solid var(--ink);
   border-radius: 10px;
+  margin-bottom: 12px;                /* a busca fica dentro do cartão, em cima dos modelos */
 }
+.detalhes-nome { margin: 14px 0 4px; font: 600 16px/1.2 var(--titulo); }   /* de qual modelo são as cores e etiquetas logo abaixo */
 .etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 .etiqueta {
   /* \ As etiquetas DENTRO do cartão do item: só para ler (não são botões), por isso mais discretas. */
@@ -1055,6 +1081,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .cartao-corpo { padding: 2px 8px 10px; }
   .seletor-nome { font-size: 14px; }
   .miniaturas { gap: 6px; grid-auto-columns: calc((100% - 24px) / 5); }   /* 5 miniaturas com 4 espaços de 6px */
+  .seletor-modelos .miniaturas { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* roupas e cabelos: com mais de 5, continua na linha de baixo */
   .mini-num { font-size: 13px; }
   .chave { min-height: 40px; }
   .painel-editor { position: static; max-height: none; }

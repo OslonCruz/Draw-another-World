@@ -66,12 +66,13 @@ const GRUPOS = [
 
 const SEXOS = [
   { id: 'masculino', rotulo: 'Masculino', curto: 'Ele', icone: ['00011110', '00000110', '00001010', '00010000', '01111000', '10000100', '10000100', '01111000'] },   // o mesmo círculo 6x4 do feminino
-  { id: 'feminino',  rotulo: 'Feminino',  curto: 'Ela', icone: ['00111100', '01000010', '01000010', '00111100', '00011000', '01111110', '00011000', '00011000'] }
+  { id: 'feminino',  rotulo: 'Feminino',  curto: 'Ela', icone: ['00111100', '01000010', '01000010', '00111100', '00011000', '01111110', '00011000', '00011000'], barraNoQuadril: true }
 ];
 /*
   \ SERVE PARA: Os corpos-base que o personagem pode ter. O id é a chave usada em 'sexos' dentro das PARTES.
   \ O primeiro (masculino) é o desenho principal de cada parte; os outros são variações guardadas em 'sexos'.
   \ 'curto' é o texto das miniaturas (cabe no botão pequeno) e 'icone' (8x8) é o símbolo do botão Gênero no trilho: ele muda com a escolha.
+  \ 'barraNoQuadril' (opcional): a camisa por fora acaba na altura em que o quadril abre, com a barra arredondada (veja linhaDaCalca, em motor.js).
   \ Para criar mais um corpo-base: acrescente aqui e dê 'sexos: { <id>: { ... } }' às partes que mudam.
 */
 
@@ -79,12 +80,12 @@ const CATEGORIAS = [
   { id: 'sexo',       nome: 'Gênero',     desc: 'O corpo-base do personagem: masculino ou feminino.', tipo: 'sexo' },
   { id: 'corpo',      nome: 'Corpo',      desc: 'Altura e proporções: tronco, braços e pernas.', grupos: ['peito', 'ombros', 'bracos', 'abdomen', 'quadril', 'pernas', 'pes'], alturaGeral: true, perfis: true },
   { id: 'cabeca',     nome: 'Cabeça',     desc: 'O formato da cabeça, acima e abaixo dos olhos.', grupos: ['testa', 'orelhas', 'bochecha'] },
-  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele e a opacidade do personagem.', tipo: 'cor' },
   { id: 'rosto',      nome: 'Rosto',      desc: 'Olhos, sobrancelhas, nariz, boca e expressões.', grupos: ['olhos', 'sobrancelhas', 'nariz', 'boca'], expressoes: true },
-  { id: 'cabelo',     nome: 'Cabelo',     desc: 'Cortes, volumes e franjas.', bloqueado: true },
+  { id: 'cabelo',     nome: 'Cabelo',     desc: 'Cortes, volumes e franjas.', tipo: 'itens' },
   { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
-  { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', tipo: 'itens', busca: true },
-  { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', tipo: 'itens', busca: true },
+  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele, a cor do cabelo e a opacidade do personagem.', tipo: 'cor' },
+  { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', tipo: 'itens' },
+  { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', tipo: 'itens' },
   { id: 'cenario',    nome: 'Cenário',    desc: 'A hora do dia da cena: manhã, meio-dia, tarde ou noite.', tipo: 'cenario' },
   { id: 'animacoes',  nome: 'Animações',  desc: 'Andar, acenar e, quem sabe, um Hadouken.', bloqueado: true }
 ];
@@ -92,20 +93,19 @@ const CATEGORIAS = [
   \ SERVE PARA: Os botões do trilho da esquerda.
   \   grupos      : quais GRUPOS aparecem na categoria, nesta ordem.
   \   alturaGeral : true = o cartão 'Altura' aparece primeiro (só no Corpo).
-  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele; 'sexo' = masculino ou feminino;
-  \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, um cartão por item;
+  \   tipo         : painel especial (sem grupos): 'cor' = os tons de pele, a cor do cabelo, a temperatura e a opacidade; 'sexo' = masculino ou feminino;
+  \                  'itens' = os itens de ITENS (itens.js) que têm 'guia' igual ao id da categoria, nos cartões de CARTOES_DE_ITENS;
+  \                  é também a lista de guias que o editor oferece ao criar um item novo;
   \                  'cenario' = o horário do dia (HORARIOS), que muda as cores do personagem e do fundo.
   \   expressoes   : a guia ganha o cartão 'Expressões' (receitas prontas de EXPRESSOES) antes dos grupos.
   \   perfis       : a guia ganha o cartão 'Perfis' (portes físicos prontos de PERFIS) no topo.
-  \   busca        : (roupas e acessórios) a guia tem a caixa de busca e os filtros por etiqueta, por causa da quantidade de itens.
-  \                  É também a lista de guias que o editor oferece ao criar um item novo.
   \   bloqueado   : ainda não existe (mostra um esboço e o roteiro). Para liberar, tire o 'bloqueado' e dê os grupos.
   \   selo        : etiqueta pequena no botão (ex.: 'prévia').
 */
 
 const ROTEIRO = [
-  ['sexo', 'agora'], ['corpo', 'feito'], ['cabeca', 'feito'], ['cor', 'agora'], ['rosto', 'agora'], ['cabelo', 'depois'],
-  ['barba', 'depois'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'agora'], ['animacoes', 'depois']
+  ['sexo', 'agora'], ['corpo', 'feito'], ['cabeca', 'feito'], ['rosto', 'agora'], ['cabelo', 'agora'],
+  ['barba', 'depois'], ['cor', 'agora'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'agora'], ['animacoes', 'depois']
 ];
 /* \ SERVE PARA: A ordem das etapas do projeto (feito / agora / depois), mostrada nas categorias bloqueadas. */
 
@@ -213,7 +213,7 @@ const EXPRESSOES = [
   { id: 'neutra',   rotulo: 'Neutra',   formas: { olhos: 0,  sobrancelhas: 0,  boca: 0 } },
   { id: 'feliz',    rotulo: 'Feliz',    formas: { olhos: 0,  sobrancelhas: 1,  boca: 1 } },
   { id: 'triste',   rotulo: 'Triste',   formas: { olhos: -1, sobrancelhas: 2,  boca: -2 } },
-  { id: 'brava',    rotulo: 'Brava',    formas: { olhos: 0,  sobrancelhas: -2, boca: -1 } },
+  { id: 'brava',    rotulo: 'Brava',    formas: { olhos: 0,  sobrancelhas: -2, boca: 0 } },
   { id: 'surpresa', rotulo: 'Surpresa', formas: { olhos: 2,  sobrancelhas: 1,  boca: 2 } }
 ];
 /*
@@ -228,7 +228,7 @@ const PERFIS = [
   { id: 'normal',       rotulo: 'Normal',       formas: { ombros: 0,  bracos: 0,  peito: 0,  abdomen: 0,  quadril: 0,  pernas: 0,  testa: 0,  bochecha: 0  }, estilos: { abdomen: 'natural' } },
   { id: 'sarado',       rotulo: 'Sarado',       formas: { ombros: 1,  bracos: 1,  peito: 1,  abdomen: 0,  quadril: 0,  pernas: 1,  testa: 2,  bochecha: 1  }, estilos: { peito: 'definido', abdomen: 'sarado' } },
   { id: 'gordo',        rotulo: 'Gordo',        formas: { ombros: 1,  bracos: 1,  peito: 2,  abdomen: 2,  quadril: 2,  pernas: 2,  testa: 1,  bochecha: 2  }, estilos: { abdomen: 'natural' } },
-  { id: 'curvilinea',   rotulo: 'Curvilínea',   formas: { ombros: 0,  bracos: 0,  peito: 1,  abdomen: 0,  quadril: 1,  pernas: 0 },  sexo: 'feminino' }
+  { id: 'curvilinea',   rotulo: 'Curvilínea',   formas: { ombros: 0,  bracos: 0,  peito: 1,  abdomen: 0,  quadril: 1,  pernas: 1 },  sexo: 'feminino' }
 ];
 /*
   \ SERVE PARA: Os PERFIS de corpo (porte físico) do cartão 'Perfis' da guia Corpo. Como as Expressões, cada um é uma receita:
@@ -317,7 +317,7 @@ function iconeSvg(linhas) {
 
 function guardarEstadoRapido() {
 /* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, estilos, corpo-base, cores, horário do dia, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
-  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, horario: horarioAtual, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], sem: [...partesOcultas] };
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, horario: horarioAtual, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], alturasDosItens: Object.assign({}, alturasDosItens), golasDosItens: Object.assign({}, golasDosItens), camadasTiradas: [...camadasTiradas], sem: [...partesOcultas] };
 }
 
 function voltarEstadoRapido(copia) {
@@ -335,6 +335,12 @@ function voltarEstadoRapido(copia) {
   copia.itens.forEach(idItem => itensVestidos.add(idItem));
   itensPorDentro.clear();
   copia.porDentro.forEach(idItem => itensPorDentro.add(idItem));
+  Object.keys(alturasDosItens).forEach(idItem => delete alturasDosItens[idItem]);
+  Object.assign(alturasDosItens, copia.alturasDosItens);
+  Object.keys(golasDosItens).forEach(idItem => delete golasDosItens[idItem]);
+  Object.assign(golasDosItens, copia.golasDosItens);
+  camadasTiradas.clear();
+  copia.camadasTiradas.forEach(camada => camadasTiradas.add(camada));
   partesOcultas.clear();
   copia.sem.forEach(nome => partesOcultas.add(nome));
 }
@@ -435,6 +441,9 @@ function renderizarIdentificacao(identificacao) {
   partesOpcionais().filter(nome => !partesDoCartao.includes(nome)).forEach(nome => partesOcultas.add(nome));   // o rosto só entra se for do cartão
   itensVestidos.clear();
   itensPorDentro.clear();
+  Object.keys(alturasDosItens).forEach(idItem => delete alturasDosItens[idItem]);   // a foto do título mostra a altura e a gola desenhadas
+  Object.keys(golasDosItens).forEach(idItem => delete golasDosItens[idItem]);
+  camadasTiradas.clear();   // e todas as camadas (o cabelo com a franja)
   if (identificacao.preparar) identificacao.preparar();
   pintandoManequim = true;
   montarPersonagem();
@@ -486,7 +495,7 @@ function criarFileira(config) {
   \   1. Monta o cabeçalho (nome + valor atual) e um botão com <canvas> para cada opção.
   \   2. Liga as setas do teclado (trocam a opção, como num grupo de rádio).
   \   3. Registra a fileira para as fotos e um atualizador que marca a opção ativa e rola até ela, se precisar.
-  \ DEVOLVE: a caixa da fileira (com .fileira para o cartão usar a foto dela no título).
+  \ DEVOLVE: a caixa da fileira (com .fileira: as fotos e os botões dela, que a busca dos cartões de itens usa).
 */
   const valores = config.valores || NIVEIS;
   const rotulos = config.rotulos || valores.map(comSinal);
@@ -494,7 +503,9 @@ function criarFileira(config) {
   const cabecalho = criarElemento('div', { className: 'seletor-cab' }, [criarElemento('span', { className: 'seletor-nome', textContent: config.rotulo }), textoValor]);
   const fila = criarElemento('div', { className: 'miniaturas' });
   fila.setAttribute('role', 'radiogroup');
-  fila.style.setProperty('--vistas', Math.max(5, Math.min(7, valores.length)));   // até 7 opções, todas ficam à vista (veja .miniaturas no CSS)
+  // REGRA DO DONO (23/12): até 7 opções ficam todas na MESMA linha; com 8 ou mais, quebram em linhas de 5 (veja .miniaturas no CSS).
+  fila.style.setProperty('--vistas', Math.max(5, Math.min(7, valores.length)));
+  fila.classList.toggle('miniaturas-em-linhas', valores.length > 7);
   fila.setAttribute('aria-label', config.rotulo);
 
   const miniaturas = [], botoes = [];
@@ -502,6 +513,7 @@ function criarFileira(config) {
     const miniatura = criarElemento('canvas', { width: 16, height: 16 });
     const botao = criarElemento('button', { type: 'button', className: valor === 'sem' ? 'mini mini-sem' : 'mini', onclick: () => config.escolher(valor) },
       [miniatura, criarElemento('span', { className: 'mini-num', textContent: rotulos[i] })]);
+    if (String(rotulos[i]).length > 4) botao.classList.add('mini-nome');   // nome comprido (um modelo): letra menor, para caber
     botao.setAttribute('role', 'radio');
     botao.setAttribute('aria-label', config.rotulo + ': ' + rotulos[i]);
     fila.append(botao);
@@ -515,13 +527,15 @@ function criarFileira(config) {
     if (!passo) return;
     evento.preventDefault();
     const atual = valores.indexOf(config.lerValor());
-    const novo = Math.max(0, Math.min(valores.length - 1, (atual < 0 ? Math.floor(valores.length / 2) : atual) + passo));
+    let novo = (atual < 0 ? Math.floor(valores.length / 2) : atual) + passo;
+    while (botoes[novo] && botoes[novo].hidden) novo += passo;   // pula os modelos que a busca do cartão escondeu
+    if (!botoes[novo]) return;                                   // já está na ponta da fileira
     config.escolher(valores[novo]);
     botoes[novo].focus();
   });
 
   const caixa = criarElemento('div', { className: 'seletor' }, [cabecalho, fila]);
-  const fileira = { miniaturas: miniaturas, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, comCor: !!config.comCor };
+  const fileira = { miniaturas: miniaturas, botoes: botoes, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, comCor: !!config.comCor };
   fileirasDeMiniaturas.push(fileira);
   caixa.fileira = fileira;
 
@@ -536,7 +550,7 @@ function criarFileira(config) {
       botao.tabIndex = (ligado || (escolhida < 0 && i === Math.floor(valores.length / 2))) ? 0 : -1;
     });
     if (escolhida >= 0 && fila.scrollWidth > fila.clientWidth) {
-      // Fileira com mais de 7 opções: rola de lado até a escolhida ficar à vista (sem mexer na página).
+      // Fileira que desliza (no celular, com mais de 5 opções): rola de lado até a escolhida ficar à vista (sem mexer na página).
       // A posição do botão é medida em relação à própria fileira (getBoundingClientRect), não à página.
       const botao = botoes[escolhida];
       const esquerda = botao.getBoundingClientRect().left - fila.getBoundingClientRect().left + fila.scrollLeft;
@@ -561,7 +575,7 @@ function criarChave(texto, aoMudar) {
 function criarCartao(config) {
 /*
   \ SERVE PARA: A "casca" de todo cartão que abre e fecha.
-  \ RECEBE: { id, titulo, partesFoco, montarConteudo(caixa), resumo(), identificacao (opcional) }.
+  \ RECEBE: { id, titulo, partesFoco, montarConteudo(caixa), resumo(), identificacao (opcional), inativo() (opcional) }.
   \   identificacao: { partes, preparar, osDoisLados }. 'osDoisLados: true' mantém os dois lados de um par na foto
   \   (as Expressões mostram o rosto inteiro); sem ele, num par fica só o lado direito do corpo.
   \   Fechado: miniatura de identificação + título + resumo + setinha.
@@ -569,12 +583,14 @@ function criarCartao(config) {
   \   pode trocar as partes e preparar o personagem da foto ({ partes, preparar() }; ex.: o cartão de um tipo de roupa
   \   veste o primeiro modelo).
   \   Aberto : o conteúdo (as fileiras), montado por 'montarConteudo'.
+  \   inativo: quando devolve true, o cartão continua no lugar, mas ACINZENTADO e sem aceitar cliques no conteúdo
+  \   (ex.: "Cor do cabelo" com o personagem careca). O 'resumo' deve dizer o motivo.
   \ ETAPAS:
   \   1. Monta o cabeçalho (um botão do tamanho da linha toda) e a caixa do conteúdo.
   \   2. Chama montarConteudo e registra a miniatura de identificação do título.
   \   3. Ao clicar, abre ou fecha. Ao ABRIR, as partes do cartão piscam no desenho e toca um bip.
   \      No celular, abrir um cartão fecha os outros e rola a tela até ele (o painel fica focado numa parte só).
-  \   4. Registra um atualizador que mantém a classe 'aberto', o aria-expanded e o resumo em dia.
+  \   4. Registra um atualizador que mantém a classe 'aberto', o aria-expanded, o resumo e o acinzentado em dia.
 */
   const miniatura = criarElemento('canvas', { className: 'cartao-mini', width: 16, height: 16 });
   const resumo = criarElemento('span', { className: 'cartao-resumo' });
@@ -612,7 +628,13 @@ function criarCartao(config) {
       if (TELA_CELULAR.matches) cartao.scrollIntoView({ block: 'start', behavior: 'smooth' });   // traz o cartão para logo abaixo do quadro
     }
   };
-  atualizadoresDoPainel.push(() => { mostrarAbertoOuFechado(); resumo.textContent = config.resumo(); });
+  atualizadoresDoPainel.push(() => {
+    mostrarAbertoOuFechado();
+    resumo.textContent = config.resumo();
+    const inativo = !!config.inativo && config.inativo();
+    cartao.classList.toggle('inativo', inativo);
+    conteudo.inert = inativo;   // inert = nada ali dentro recebe clique nem teclado
+  });
   return cartao;
 }
 
@@ -905,6 +927,38 @@ function criarCartaoAltura() {
   return cartao;
 }
 
+function criarCartoesDeCorUnica() {
+/*
+  \ SERVE PARA: Os cartões da guia Cor para os tipos com 'corUnica' (TIPOS_DE_ITEM, no itens.js). Hoje é um só: "Cor do cabelo".
+  \ COMO FUNCIONA: a cor é UMA para o tipo inteiro (veja donoDaCor), então vale para qualquer corte e fica guardada mesmo com o
+  \ personagem careca: ele já nasce com a cor certa quando o usuário escolher um cabelo.
+  \ REGRA DO DONO (23/12): sem nenhum modelo vestido (careca), o cartão não some: fica acinzentado (veja 'inativo' em criarCartao).
+  \ Tipo sem nenhum modelo para o gênero de agora não ganha cartão. Assim a futura barba, só com modelos masculinos,
+  \ mostra "Cor da barba" só no masculino, e acinzentada quando o personagem estiver sem barba.
+  \ DEVOLVE: a lista de cartões.
+*/
+  return TIPOS_DE_ITEM.filter(tipo => tipo.corUnica).map(tipo => {
+    const ids = Object.keys(ITENS).filter(idItem => ITENS[idItem].tipo === tipo.id && generoPermite(idItem));
+    if (!ids.length) return null;
+    const vestido = () => ids.find(idItem => itensVestidos.has(idItem));
+    const nome = tipo.nome.toLowerCase();
+    return criarCartao({
+      id: 'cor-' + tipo.id,
+      titulo: 'Cor do ' + nome,
+      partesFoco: ids.flatMap(pecasDoItem),
+      identificacao: { partes: pecasDoItem(ids[0]), preparar: () => aplicarItem(ids[0], true) },
+      montarConteudo: caixa => {
+        const pecas = pecasDoItem(ids[0]), cores = ITENS[ids[0]].cores;
+        Object.keys(cores).forEach(letra => caixa.append(criarLinhaDeCor(cores[letra].rotulo, [pecas[0]], letra)));
+        caixa.append(criarElemento('p', { className: 'dica', textContent: 'Vale para todos os modelos: trocar de ' + nome + ' mantém a cor.' }));
+        return null;
+      },
+      inativo: () => !vestido(),
+      resumo: () => (vestido() ? ITENS[vestido()].nome : 'Sem ' + nome + ': escolha na guia ' + CATEGORIAS.find(categoria => categoria.id === guiaDoTipo(tipo)).nome)
+    });
+  }).filter(Boolean);
+}
+
 function criarCartaoTemperatura() {
 /*
   \ SERVE PARA: O cartão 'Temperatura das sombras' da guia Cor: a força (0 a 4) com que as sombras ficam frias
@@ -968,7 +1022,7 @@ function painelCor() {
 function painelSexo() {
 /*
   \ SERVE PARA: A guia Gênero: o corpo-base, masculino ou feminino (fotos do corpo inteiro, como na altura).
-  \ As partes que ainda não têm desenho feminino próprio mostram o rascunho (regra 'usa') ou o masculino.
+  \ O corpo inteiro tem desenho feminino próprio; a cabeça e os pés são os mesmos nos dois.
 */
   return criarCartao({
     id: 'sexo',
@@ -982,7 +1036,7 @@ function painelSexo() {
         escolher: definirSexo,
         simular: id => { sexoAtual = id; }
       });
-      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Troca o desenho-base do corpo. Altura, formas e cor continuam como estão. O feminino ainda é um rascunho: no modo Desenvolvedor, com o feminino escolhido, cada parte pode ganhar o desenho próprio.' }));
+      caixa.append(fileira, criarElemento('p', { className: 'dica', textContent: 'Troca o desenho-base do corpo. Altura, formas e cor continuam como estão.' }));
       return fileira;
     },
     resumo: () => SEXOS.find(sexo => sexo.id === sexoAtual).rotulo
@@ -993,8 +1047,8 @@ function painelSexo() {
 
 const buscasDeItens = {};
 /*
-  \ SERVE PARA: O que está escrito na caixa de busca de cada guia de itens, enquanto a página está aberta: buscasDeItens.roupas = 'jeans'.
-  \ Fica guardado por guia: trocar de guia e voltar mantém a busca.
+  \ SERVE PARA: O que está escrito na busca de cada cartão de itens, enquanto a página está aberta: buscasDeItens.baixo = 'jeans'.
+  \ Fica guardado por cartão: trocar de guia e voltar mantém a busca.
 */
 
 function textoParaBusca(texto) {
@@ -1009,25 +1063,32 @@ function textoParaBusca(texto) {
 function itemPassaNaBusca(idItem, busca) {
 /*
   \ SERVE PARA: Saber se um item aparece com a busca de agora.
-  \ REGRA: cada palavra digitada precisa aparecer no nome ou nas etiquetas do item (sem ligar para maiúsculas e acentos).
+  \ REGRA: cada palavra digitada precisa aparecer no nome, no tipo (ex.: 'calça'), no gênero (ex.: 'feminino') ou nas
+  \ etiquetas do item (sem ligar para maiúsculas e acentos).
   \ As etiquetas não aparecem como botões: elas são as palavras extras que a busca conhece. Busca vazia = todos aparecem.
 */
   const item = ITENS[idItem];
-  const texto = textoParaBusca([item.nome].concat(item.etiquetas || []).join(' '));
+  const tipo = TIPOS_DE_ITEM.find(t => t.id === item.tipo);
+  const texto = textoParaBusca([item.nome, tipo ? tipo.nome : '', item.genero || 'unissex'].concat(item.etiquetas || []).join(' '));
   return textoParaBusca(busca).split(/\s+/).filter(Boolean).every(palavra => texto.includes(palavra));
 }
 
 function criarDetalhesDoModelo(idItem) {
 /*
-  \ SERVE PARA: O que aparece no cartão do tipo quando ESTE modelo está vestido:
+  \ SERVE PARA: O que aparece no cartão quando ESTE modelo está vestido:
+  \   - o nome do modelo (um cartão pode ter dois vestidos, ex.: tênis e meia);
   \   - a chave "Por dentro da calça", nas roupas de cima (ehRoupaDeCima), quando há um cós vestido;
-  \   - uma linha de cor (com a opacidade) para cada área do modelo (vale para todas as peças dele);
+  \   - a fileira "Gola", nas roupas que cobrem o peito (temGola), com os tipos de GOLAS;
+  \   - a fileira "Altura", nos itens com 'alturaAjustavel' (ex.: o chapéu mais baixo ou mais alto na cabeça);
+  \   - uma fileira Com/Sem para cada camada opcional (ex.: a franja do cabelo);
+  \   - uma linha de cor (com a opacidade) para cada área do modelo (vale para todas as peças dele). Num tipo com
+  \     'corUnica' (o cabelo) ela não aparece aqui: a cor tem um cartão próprio na guia Cor (criarCartoesDeCorUnica);
   \   - os balõezinhos que identificam o modelo: a camada, o gênero e as etiquetas (ex.: 'edu').
   \ DEVOLVE: a caixa com tudo isso (quem chama esconde a caixa quando o modelo não está vestido).
 */
   const item = ITENS[idItem];
   const pecas = pecasDoItem(idItem);
-  const caixa = criarElemento('div', { className: 'detalhes-do-modelo' });
+  const caixa = criarElemento('div', { className: 'detalhes-do-modelo' }, [criarElemento('h4', { className: 'detalhes-nome', textContent: item.nome })]);
   if (ehRoupaDeCima(idItem)) {
     // A chave "Por dentro": só aparece quando há uma roupa de baixo com cós vestida, na mesma camada.
     const chave = criarChave('Por dentro da calça (ou saia)', dentro => definirPorDentro(idItem, dentro));
@@ -1037,7 +1098,43 @@ function criarDetalhesDoModelo(idItem) {
       chave.caixa.checked = itensPorDentro.has(idItem);
     });
   }
-  if (pecas.length) Object.keys(item.cores).forEach(letra => caixa.append(criarLinhaDeCor('Cor · ' + item.cores[letra].rotulo, [pecas[0]], letra)));
+  if (temGola(idItem)) {
+    const fileiraDaGola = criarFileira({
+      rotulo: 'Gola', partesFoco: ['peito'],
+      valores: Object.keys(GOLAS), rotulos: Object.values(GOLAS).map(gola => gola.nome),
+      lerValor: () => golaDoItem(idItem),
+      escolher: gola => definirGolaDoItem(idItem, gola),
+      simular: gola => { itensVestidos.clear(); aplicarItem(idItem, true); golasDosItens[idItem] = gola; }   // só esta roupa: um casaco por cima taparia a gola
+    });
+    fileiraDaGola.classList.add('seletor-modelos');   // nomes compridos, como os dos modelos
+    caixa.append(fileiraDaGola);
+  }
+  if (item.alturaAjustavel) {
+    const { min, max } = item.alturaAjustavel;
+    caixa.append(criarFileira({
+      rotulo: 'Altura', partesFoco: pecas,
+      valores: Array.from({ length: max - min + 1 }, (_, i) => min + i),
+      lerValor: () => alturaDoItem(idItem),
+      escolher: altura => definirAlturaDoItem(idItem, altura),
+      simular: altura => { aplicarItem(idItem, true); alturasDosItens[idItem] = altura; }
+    }));
+  }
+  pecas.filter(nome => PARTES[nome].opcional).forEach(nome => {
+    const camada = camadaDaPeca(nome);
+    caixa.append(criarFileira({
+      rotulo: PARTES[nome].opcional, partesFoco: pecas,
+      valores: ['com', 'sem'], rotulos: ['Com', 'Sem'],
+      lerValor: () => (camadasTiradas.has(camada) ? 'sem' : 'com'),
+      escolher: valor => definirCamadaOpcional(camada, valor === 'com'),
+      simular: valor => { aplicarItem(idItem, true); if (valor === 'com') camadasTiradas.delete(camada); else camadasTiradas.add(camada); }
+    }));
+  });
+  const tipo = TIPOS_DE_ITEM.find(t => t.id === item.tipo);
+  if (pecas.length && !(tipo && tipo.corUnica)) Object.keys(item.cores).forEach(letra => {
+    const linha = criarLinhaDeCor('Cor · ' + item.cores[letra].rotulo, [pecas[0]], letra);
+    caixa.append(linha);
+    if (letra === COR_DA_GOLA && temGola(idItem)) atualizadoresDoPainel.push(() => { linha.hidden = !camadaDaGola(idItem); });   // a gola só recortada não tem cor
+  });
   const camada = CAMADAS[camadaDoItem(idItem)];
   caixa.append(criarElemento('div', { className: 'etiquetas' }, [
     criarElemento('span', { className: 'etiqueta etiqueta-camada', textContent: 'Camada: ' + camada.nome, title: 'Ex.: ' + camada.exemplo }),
@@ -1048,100 +1145,127 @@ function criarDetalhesDoModelo(idItem) {
 }
 
 function escolherModelo(ids, valor) {
-/* \ SERVE PARA: O clique numa miniatura do cartão de um tipo: veste o modelo escolhido ('sem' = tira o modelo desse tipo que estiver vestido). */
+/* \ SERVE PARA: O clique numa miniatura de uma fileira de modelos: veste o escolhido ('sem' = tira o modelo dessa fileira que estiver vestido). */
   if (valor !== 'sem') { definirItem(valor, true); return; }
   const vestido = ids.find(idItem => itensVestidos.has(idItem));
   if (vestido) definirItem(vestido, false);
 }
 
-function criarCartaoTipo(tipo, ids) {
+function guiaDoTipo(tipo) {
+/* \ SERVE PARA: A guia em que um tipo de TIPOS_DE_ITEM aparece: é a guia dos cartões dele (CARTOES_DE_ITENS). */
+  const cartao = CARTOES_DE_ITENS.find(c => tipo.cartoes.includes(c.id));
+  return cartao ? cartao.guia : null;
+}
+
+function cartoesDaGuia(idGuia) {
 /*
-  \ SERVE PARA: O cartão de UM TIPO de roupa ou acessório (ex.: "Calça"), com todos os modelos desse tipo dentro.
-  \ ETAPAS:
-  \   1. A fileira 'Modelo': "Sem" e uma miniatura para cada modelo (o clique veste; vestir um tira o outro do mesmo tipo).
-  \   2. Embaixo, os detalhes do modelo vestido (cor, opacidade, "por dentro" e os balõezinhos de identificação).
-  \   3. A miniatura do título mostra o primeiro modelo vestido num personagem padrão (identificação fixa: não muda
-  \      com o personagem de agora, para o usuário achar o tipo de roupa de primeira).
+  \ SERVE PARA: Os cartões de uma guia (CARTOES_DE_ITENS) com os modelos que servem no gênero de agora: [{ cartao, ids }].
+  \ COMO FUNCIONA: no masculino entram os itens masculinos e os unissex; no feminino, os femininos e os unissex (generoPermite).
+  \ Os modelos seguem a ordem de TIPOS_DE_ITEM, e um tipo pode estar em mais de um cartão (o macacão). Cartão sem nenhum modelo que sirva não aparece.
+  \ Item com 'tipo' que não existe na lista entra num cartão "Outros".
 */
-  const pecasDoTipo = [...new Set(ids.flatMap(pecasDoItem))];
-  const vestidoDoTipo = () => ids.find(idItem => itensVestidos.has(idItem)) || null;
+  const ids = Object.keys(ITENS).filter(idItem => ITENS[idItem].guia === idGuia && generoPermite(idItem));
+  const doCartao = cartao => TIPOS_DE_ITEM.filter(tipo => tipo.cartoes.includes(cartao.id)).flatMap(tipo => ids.filter(idItem => ITENS[idItem].tipo === tipo.id));
+  const grupos = CARTOES_DE_ITENS.filter(cartao => cartao.guia === idGuia).map(cartao => ({ cartao: cartao, ids: doCartao(cartao) }));
+  const soltos = ids.filter(idItem => !grupos.some(grupo => grupo.ids.includes(idItem)));
+  if (soltos.length) grupos.push({ cartao: { id: 'outros-' + idGuia, nome: 'Outros', guia: idGuia, exemplos: ITENS[soltos[0]].nome.toLowerCase() }, ids: soltos });
+  return grupos.filter(grupo => grupo.ids.length);
+}
+
+function criarFileirasDeModelos(ids) {
+/*
+  \ SERVE PARA: As fileiras de miniaturas de um cartão de itens: uma para cada CAMADA que o cartão tem, com "Sem" e os modelos dela.
+  \ POR QUÊ: na mesma camada um modelo tira o outro (calça ou bermuda), mas camadas diferentes se usam juntas (tênis e meia;
+  \ camiseta e casaco). A camada principal vem primeiro, depois a de cima e a de baixo. Com uma camada só, a fileira se chama 'Modelo'.
+  \ DEVOLVE: [{ caixa, ids }] (a caixa da fileira e os modelos dela, na ordem das miniaturas).
+*/
+  const principal = CAMADAS.findIndex(camada => camada.id === 'principal');
+  const camadas = [...new Set(ids.map(camadaDoItem))].sort((a, b) => (b === principal) - (a === principal) || b - a);
+  return camadas.map(camada => {
+    const daCamada = ids.filter(idItem => camadaDoItem(idItem) === camada);
+    const caixa = criarFileira({
+      rotulo: camadas.length > 1 ? CAMADAS[camada].nome : 'Modelo',
+      partesFoco: [...new Set(daCamada.flatMap(pecasDoItem))],
+      valores: ['sem'].concat(daCamada), rotulos: ['Sem'].concat(daCamada.map(idItem => ITENS[idItem].nome)),
+      lerValor: () => daCamada.find(idItem => itensVestidos.has(idItem)) || 'sem',
+      escolher: valor => escolherModelo(daCamada, valor),
+      simular: valor => { itensVestidos.clear(); itensPorDentro.clear(); if (valor !== 'sem') aplicarItem(valor, true); }   // o modelo sozinho, sem as outras roupas por cima
+    });
+    caixa.classList.add('seletor-modelos');   // nomes compridos: letra e espaços menores com 7 opções, e no celular quebra em linhas (veja o style.css)
+    return { caixa: caixa, ids: daCamada };
+  });
+}
+
+function criarBuscaDoCartao(cartao, fileiras) {
+/*
+  \ SERVE PARA: A caixa de busca DENTRO de um cartão de itens: esconde as miniaturas que não passam (itemPassaNaBusca).
+  \ O "Sem" continua sempre à vista. Fileira sem nenhum modelo que passe some, e se todas sumirem aparece um aviso.
+  \ A busca só esconde: o que está vestido continua vestido, e o cursor não sai da caixa enquanto você digita.
+  \ DEVOLVE: { caixa, aviso } (os dois pedaços, para o cartão pôr no lugar certo).
+*/
+  const caixa = criarElemento('input', { type: 'search', className: 'busca-itens', value: buscasDeItens[cartao.id] || '',
+    placeholder: 'Buscar… (ex.: ' + cartao.exemplos + ')', ariaLabel: 'Buscar em ' + cartao.nome });
+  const aviso = criarElemento('p', { className: 'aviso-itens', textContent: 'Nenhum item com essa busca.' });
+  const aplicarBusca = () => {
+    fileiras.forEach(fileira => {
+      const passam = fileira.ids.map(idItem => itemPassaNaBusca(idItem, caixa.value));
+      fileira.caixa.fileira.botoes.slice(1).forEach((botao, i) => { botao.hidden = !passam[i]; });   // slice(1): pula o "Sem"
+      fileira.caixa.hidden = !passam.includes(true);
+    });
+    aviso.hidden = fileiras.some(fileira => !fileira.caixa.hidden);
+  };
+  caixa.oninput = () => { buscasDeItens[cartao.id] = caixa.value; aplicarBusca(); };
+  aplicarBusca();
+  return { caixa: caixa, aviso: aviso };
+}
+
+function criarCartaoDeItens(cartao, ids) {
+/*
+  \ SERVE PARA: UM cartão de itens (ex.: "Calças e shorts"), com todos os modelos daquele lugar do corpo dentro.
+  \ ETAPAS:
+  \   1. A busca do cartão (criarBuscaDoCartao). Com um modelo só ela não aparece: não há o que filtrar.
+  \   2. As fileiras de modelos (criarFileirasDeModelos): o clique veste.
+  \   3. Embaixo, os detalhes de cada modelo vestido (cor, opacidade, "por dentro" e os balõezinhos de identificação).
+  \   4. A miniatura do título mostra o primeiro modelo vestido num personagem padrão (identificação fixa: não muda
+  \      com o personagem de agora, para o usuário achar o cartão de primeira).
+*/
+  const vestidos = () => ids.filter(idItem => itensVestidos.has(idItem));
   return criarCartao({
-    id: 'tipo-' + tipo.id,
-    titulo: tipo.nome,
-    partesFoco: pecasDoTipo,
+    id: 'itens-' + cartao.id,
+    titulo: cartao.nome,
+    partesFoco: [...new Set(ids.flatMap(pecasDoItem))],
     identificacao: { partes: pecasDoItem(ids[0]), preparar: () => aplicarItem(ids[0], true) },
     montarConteudo: caixa => {
-      const fileira = criarFileira({
-        rotulo: 'Modelo', partesFoco: pecasDoTipo,
-        valores: ['sem'].concat(ids), rotulos: ['Sem'].concat(ids.map(idItem => ITENS[idItem].nome)),
-        lerValor: () => vestidoDoTipo() || 'sem',
-        escolher: valor => escolherModelo(ids, valor),
-        simular: valor => { itensVestidos.clear(); itensPorDentro.clear(); if (valor !== 'sem') aplicarItem(valor, true); }   // o modelo sozinho, sem as outras roupas por cima
-      });
-      caixa.append(fileira);
-      const dica = criarElemento('p', { className: 'dica', textContent: 'Escolha um modelo para ver as cores dele.' });
+      const fileiras = criarFileirasDeModelos(ids);
+      if (ids.length > 1) {
+        const busca = criarBuscaDoCartao(cartao, fileiras);
+        caixa.append(busca.caixa, busca.aviso);
+      }
+      caixa.append(...fileiras.map(fileira => fileira.caixa));
+      const dica = criarElemento('p', { className: 'dica', textContent: 'Escolha um modelo para ver as opções dele.' });
       caixa.append(dica);
       ids.forEach(idItem => {
         const detalhes = criarDetalhesDoModelo(idItem);
         caixa.append(detalhes);
-        atualizadoresDoPainel.push(() => { detalhes.hidden = vestidoDoTipo() !== idItem; });
+        atualizadoresDoPainel.push(() => { detalhes.hidden = !itensVestidos.has(idItem); });
       });
-      atualizadoresDoPainel.push(() => { dica.hidden = !!vestidoDoTipo(); });
-      return fileira;
+      atualizadoresDoPainel.push(() => { dica.hidden = !!vestidos().length; });
     },
-    resumo: () => (vestidoDoTipo() ? ITENS[vestidoDoTipo()].nome : 'Sem')
+    resumo: () => vestidos().map(idItem => ITENS[idItem].nome).join(' · ') || 'Sem'
   });
-}
-
-function tiposDaGuia(idGuia) {
-/*
-  \ SERVE PARA: Os tipos de uma guia (TIPOS_DE_ITEM, do itens.js) com os modelos que servem no gênero de agora:
-  \ [{ tipo, ids }]. Tipo sem nenhum modelo que sirva não aparece. Item com 'tipo' que não existe na lista entra em "Outros".
-*/
-  const ids = Object.keys(ITENS).filter(idItem => ITENS[idItem].guia === idGuia && generoPermite(idItem));
-  const conhecidos = TIPOS_DE_ITEM.filter(tipo => tipo.guia === idGuia);
-  const grupos = conhecidos.map(tipo => ({ tipo: tipo, ids: ids.filter(idItem => ITENS[idItem].tipo === tipo.id) }));
-  const soltos = ids.filter(idItem => !conhecidos.some(tipo => tipo.id === ITENS[idItem].tipo));
-  if (soltos.length) grupos.push({ tipo: { id: 'outros-' + idGuia, nome: 'Outros', guia: idGuia }, ids: soltos });
-  return grupos.filter(grupo => grupo.ids.length);
 }
 
 function painelItens(categoria) {
 /*
-  \ SERVE PARA: As guias Roupas e Acessórios: a caixa de busca e um cartão para cada TIPO (Camiseta, Calça...),
-  \ com os modelos daquele tipo dentro (criarCartaoTipo).
-  \ ETAPAS:
-  \   1. Pega os tipos da guia com os modelos que servem no gênero de agora (tiposDaGuia) e a busca guardada da guia.
-  \   2. Monta TODOS os cartões de uma vez; a busca só esconde os que não passam (assim ela não fecha o que você abriu
-  \      e o cursor não sai da caixa enquanto você digita). Um cartão passa se o nome do tipo ou algum modelo dele passa.
-  \   3. Mostra um aviso quando a guia não tem itens ou quando nada passa na busca.
+  \ SERVE PARA: As guias Cabelo, Roupas e Acessórios: um cartão para cada lugar do corpo (cartoesDaGuia e criarCartaoDeItens),
+  \ ou um aviso quando a guia ainda não tem itens.
   \ DEVOLVE: os pedaços do painel, prontos para pôr na caixa.
 */
-  const grupos = tiposDaGuia(categoria.id);
-  const busca = criarElemento('input', { type: 'search', className: 'busca-itens', value: buscasDeItens[categoria.id] || '',
-    placeholder: 'Buscar em ' + categoria.nome.toLowerCase() + '… (ex.: calça, jeans, edu)', ariaLabel: 'Buscar em ' + categoria.nome });
-  const cartoes = grupos.map(grupo => ({ grupo: grupo, cartao: criarCartaoTipo(grupo.tipo, grupo.ids) }));
-  const aviso = criarElemento('p', { className: 'aviso-itens' });
-
-  const aplicarBusca = () => {
-    let visiveis = 0;
-    cartoes.forEach(({ grupo, cartao }) => {
-      const nomeDoTipo = textoParaBusca(grupo.tipo.nome);
-      const palavras = textoParaBusca(busca.value).split(/\s+/).filter(Boolean);
-      const aparece = palavras.every(palavra => nomeDoTipo.includes(palavra)) || grupo.ids.some(idItem => itemPassaNaBusca(idItem, busca.value));
-      cartao.hidden = !aparece;
-      if (aparece) visiveis++;
-    });
-    aviso.textContent = !grupos.length ? 'Ainda não há itens em ' + categoria.nome.toLowerCase() + '. Eles chegam em breve!'
-      : visiveis ? '' : 'Nenhum item com essa busca.';
-    aviso.hidden = !aviso.textContent;
-  };
-  busca.oninput = () => { buscasDeItens[categoria.id] = busca.value; aplicarBusca(); };
-  aplicarBusca();
-
+  const grupos = cartoesDaGuia(categoria.id);
   const pedacos = document.createDocumentFragment();
-  pedacos.append(busca, ...cartoes.map(c => c.cartao), aviso,
-    criarElemento('p', { className: 'painel-rodape', textContent: 'Dica: cada cartão é um tipo de roupa, com os modelos dentro. Vestir um modelo tira o outro do mesmo tipo e o que estiver na mesma camada e no mesmo lugar.' }));
+  if (!grupos.length) pedacos.append(criarElemento('p', { className: 'aviso-itens', textContent: 'Ainda não há itens em ' + categoria.nome.toLowerCase() + '. Eles chegam em breve!' }));
+  pedacos.append(...grupos.map(grupo => criarCartaoDeItens(grupo.cartao, grupo.ids)),
+    criarElemento('p', { className: 'painel-rodape', textContent: 'Dica: vestir um modelo tira o que estiver no mesmo lugar e na mesma camada. O que é de outra camada continua (ex.: o casaco com a camiseta).' }));
   return pedacos;
 }
 
@@ -1206,7 +1330,7 @@ function renderizarPainel() {
   \ SERVE PARA: Montar os cartões da categoria escolhida.
   \ ETAPAS:
   \   1. Esvazia o painel e as listas de atualizadores e fileiras (os cartões antigos vão embora).
-  \   2. Monta o painel certo: em breve, cor (tom, temperatura e opacidade), gênero, itens (roupas e acessórios), cenário (horário do dia), ou os cartões
+  \   2. Monta o painel certo: em breve, cor (tom, cor do cabelo, temperatura e opacidade), gênero, itens (roupas e acessórios), cenário (horário do dia), ou os cartões
   \      Perfis, Altura e Expressões (se a guia tiver) + um cartão por grupo.
   \   3. Atualiza tudo (valores, botões ativos, miniaturas).
 */
@@ -1218,7 +1342,7 @@ function renderizarPainel() {
   identificacoesDoPainel = [];
 
   if (categoria.bloqueado) caixa.append(painelEmBreve(categoria));
-  else if (categoria.tipo === 'cor') caixa.append(painelCor(), criarCartaoTemperatura(), criarCartaoOpacidade());
+  else if (categoria.tipo === 'cor') caixa.append(painelCor(), ...criarCartoesDeCorUnica(), criarCartaoTemperatura(), criarCartaoOpacidade());
   else if (categoria.tipo === 'sexo') caixa.append(painelSexo());
   else if (categoria.tipo === 'itens') caixa.append(painelItens(categoria));
   else if (categoria.tipo === 'cenario') caixa.append(criarCartaoHorario());
@@ -1761,6 +1885,16 @@ function posicionarBalao() {
 // ---------- Som e pulinho ----------
 
 let audio = null;
+function liberarSom() {
+/*
+  \ SERVE PARA: Criar (na primeira vez) a "mesa de som" do navegador (AudioContext) e acordá-la se estiver pausada.
+  \ COMO FUNCIONA: se ela foi criada antes do primeiro clique da pessoa, o navegador a deixa pausada ('suspended');
+  \ resume() a acorda. Chamada dentro de um clique, isso sempre funciona.
+*/
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume();
+}
+
 function tocarBip(tom, onda) {
 /*
   \ SERVE PARA: Um 'bip' de videogame, feito na hora pelo navegador (sem arquivo de som).
@@ -1769,7 +1903,7 @@ function tocarBip(tom, onda) {
 */
   if (!somLigado) return;
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    liberarSom();
     const agora = audio.currentTime, oscilador = audio.createOscillator(), volume = audio.createGain();
     oscilador.type = onda || 'square';
     oscilador.frequency.setValueAtTime(330 * Math.pow(2, tom / 6), agora);
@@ -1940,8 +2074,8 @@ const CABECA_DO_DW = {
 };
 
 const PASSOS_DO_TUTORIAL = [
-  { alvo: '#trilho',      texto: 'Aqui ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Clique em uma para abrir.',
-                          textoCelular: 'Aqui em cima ficam as categorias: Gênero, Corpo, Cabeça, Cor, Rosto, Roupas... Toque em uma para abrir.' },
+  { alvo: '#trilho',      texto: 'Aqui ficam as categorias: Gênero, Corpo, Cabeça, Rosto, Cabelo, Cor, Roupas... Clique em uma para abrir.',
+                          textoCelular: 'Aqui em cima ficam as categorias: Gênero, Corpo, Cabeça, Rosto, Cabelo, Cor, Roupas... Toque em uma para abrir.' },
   { alvo: '#painel',      texto: 'Cada categoria tem os seus cartões. Clique nas miniaturas para mudar o formato e o comprimento de cada parte.',
                           textoCelular: 'Cada categoria tem os seus cartões. Toque nas miniaturas para mudar o formato e o comprimento de cada parte.' },
   { alvo: '#quadro',      texto: 'Este é o seu personagem! Arraste para mover, use a rodinha do mouse para dar zoom e dê dois cliques para centralizar.',
@@ -1994,24 +2128,101 @@ function guardarRespostaDoTutorial(resposta) {
   try { localStorage.setItem('dw-tutorial', resposta); } catch (erro) { /* sem memória: tudo bem */ }
 }
 
+const MONOGRAMA_DW = {
+  cores: { 1: '#1b1b1b', 2: '#2d2d2d', 3: '#4a4a4a', 4: '#767676', 5: '#9c9c9c' },
+  linhas: [
+    '000000000000001111111111100000000000000000000000000000000000000000',
+    '000000000011115555555555511110000000000000000000000000000000000000',
+    '000000011155553333333333355511100000000000000000000000000000000000',
+    '000001155533333333333333333355511000000000000000000000000000000000',
+    '000015533333333333333333333333355110000000000111000000000000000000',
+    '000015333333333355555555555533333551000000001451000000000000000000',
+    '000015333333355511111111111155333335100000001535100000000000000000',
+    '000153333355511111111111111111553333510000001535100000000000000000',
+    '000153335511111155100000000011115333351000001535100000000000000000',
+    '001533551111155535100000000000111533335100000155100000000000000000',
+    '015335311100153333510000000000001153333510001535100000000000000000',
+    '015351110000143333510000000000000115333510015335100000000000000000',
+    '153511100000015333510000000000000011533351014451100000000000000000',
+    '154110000000015333510000000000000001533351011111000000000000000000',
+    '141100000000015333510000000000000000153335101110000000000000000000',
+    '011000000000015333510000000000000000153335100000000000000000000000',
+    '000000000000001533351000000000000000153334100000000000000000000000',
+    '000000000000001533351000000000000000015333510000000000000000000000',
+    '000000000000001533351000000000000000015333510000000000000000000000',
+    '000000000000001533351000000000000000015333510000000000000000000000',
+    '000000000000001533351000000000000000015332510000000000000000000000',
+    '000000000000001533351000000000000000015332510000000000000000000000',
+    '000000000000001523351000000000000000015323510000000000000000000000',
+    '000000000000001532351000000000000000015222510000000000000000000000',
+    '000000000000001523251000000000000000014222510000000000000000000000',
+    '000000000000001522241000000000000000142224110000000000000000000000',
+    '000000000000001522241000000011111100142224100000000000000000000000',
+    '000000000000001522241000011155555101422224100000000000000000000000',
+    '000000000000014222241001155533333511422241100000000000111111111111',
+    '000000000000014222241001553333333514222411000000000000155555555551',
+    '000000000000014222241001111143333351222411000000000000114333333351',
+    '000000000000014222241000111115333351224110000000000000001133333511',
+    '000000000000142222241000000011533351241100000000000000000011533511',
+    '000000000000142222241000000011533335111000000000000000000001535110',
+    '000000000001422222241000000111533335110000000000000000000015335100',
+    '000000000001444444441000111541153335100000000000000000000015335100',
+    '000000000001111111111111554221153335100000000000000000000153351100',
+    '000000111111111111111455222221153333510000000000000000000153351000',
+    '000000155555555555554222222244115333510000000000000000001533511000',
+    '000000114222222222222222224411115333510000000000000000001533510000',
+    '000000011422222222222224441111015333351000000111000000001535110000',
+    '000000001114222222222441111100001533351000001555100000015335100000',
+    '000000000011422222244111110000001533351000001535100000015334100000',
+    '000000000001114224411110000000001533351000015333510000153351100000',
+    '000000000000111441111000000000000153335100015333510000152241000000',
+    '000000000000001111100000000000000152335100153333510001452411000000',
+    '000000000000000110000000000000000152324100153333351001522410000000',
+    '000000000000000000000000000000000152232511533423251001524110000000',
+    '000000000000000000000000000000000014222511524222325115224110000000',
+    '000000000000000000000000000000000014222415224142224114224100000000',
+    '000000000000000000000000000000000014222243241142222242241100000000',
+    '000000000000000000000000000000000001422242241114222422241000000000',
+    '000000000000000000000000000000000001422222411014222222411000000000',
+    '000000000000000000000000000000000001422222411014222222410000000000',
+    '000000000000000000000000000000000000142224110001422224110000000000',
+    '000000000000000000000000000000000000142224110001422224100000000000',
+    '000000000000000000000000000000000000142224100000142241100000000000',
+    '000000000000000000000000000000000000114241100000142241100000000000',
+    '000000000000000000000000000000000000014241000000014411000000000000',
+    '000000000000000000000000000000000000014411000000014411000000000000',
+    '000000000000000000000000000000000000011110000000011110000000000000',
+    '000000000000000000000000000000000000001110000000001110000000000000',
+  ],
+};
+/*
+  \ SERVE PARA: Guardar o monograma DW (a logo), usado como marca d'água no canto do quadro.
+  \ COMO FUNCIONA: igual a CABECA_DO_DW: cada dígito é um pixel, 'cores' diz a cor de cada dígito e 0 = vazio.
+  \ Os pixels foram lidos da imagem original (DW-monograma.jpg), sem redesenhar nada: 66 de largura x 62 de altura.
+*/
+
+function desenharLinhasDePixels(folha, linhas, cores) {
+/*
+  \ SERVE PARA: Desenhar numa folha (<canvas>) um desenho guardado como linhas de dígitos (a cabeça do Dw e o monograma).
+  \ COMO FUNCIONA: a folha fica do tamanho exato do desenho (1 pixel da folha = 1 pixel do desenho) e o CSS define o
+  \ tamanho na tela. Cada dígito diferente de 0 vira um quadradinho da cor dele.
+*/
+  folha.width = linhas[0].length;
+  folha.height = linhas.length;
+  const pincel = folha.getContext('2d');
+  linhas.forEach((linha, y) => [...linha].forEach((digito, x) => {
+    if (digito === '0') return;
+    pincel.fillStyle = cores[digito];
+    pincel.fillRect(x, y, 1, 1);
+  }));
+}
+
 function desenharCabecaDoDw(boca) {
 /*
   \ SERVE PARA: Desenhar a cabeça do Dw na folha do tutorial (#tutorialCabeca), com a boca pedida
   \ ('fechada', 'pequena', 'meia', 'aberta' ou 'sorriso', veja CABECA_DO_DW).
-  \ COMO FUNCIONA: a folha fica do tamanho exato do desenho (1 pixel da folha = 1 pixel do desenho) e o CSS amplia
-  \ sem borrar. Cada dígito diferente de 0 vira um quadradinho da cor dele.
 */
-  const linhas = CABECA_DO_DW.bocas[boca];
-  const folha = $('tutorialCabeca');
-  folha.width = linhas[0].length;
-  folha.height = linhas.length;
-  const pincel = folha.getContext('2d');
-  pincel.clearRect(0, 0, folha.width, folha.height);
-  linhas.forEach((linha, y) => [...linha].forEach((digito, x) => {
-    if (digito === '0') return;
-    pincel.fillStyle = CABECA_DO_DW.cores[digito];
-    pincel.fillRect(x, y, 1, 1);
-  }));
+  desenharLinhasDePixels($('tutorialCabeca'), CABECA_DO_DW.bocas[boca], CABECA_DO_DW.cores);
 }
 
 const SEQUENCIA_DA_FALA = ['pequena', 'aberta', 'fechada', 'aberta', 'pequena', 'fechada'];
@@ -2086,15 +2297,33 @@ function mostrarFalaDoDw(texto, contagem, botoes, caraNoFim) {
 function perguntarTutorial() {
 /*
   \ SERVE PARA: Abrir o Dw com a pergunta inicial: o usuário quer ver o tutorial ou não?
+  \ COMO FUNCIONA: o navegador não deixa nenhuma página tocar som antes do primeiro clique ou toque da pessoa
+  \ (regra de todos os navegadores, para ninguém levar susto). Por isso, se a pessoa ainda não clicou em nada
+  \ (navigator.userActivation.hasBeenActive é falso) e o som está ligado, o Dw primeiro chama a atenção com um "Psiu!"
+  \ e o botão 'Ouvir o Dw'. Esse clique libera o som (liberarSom), e aí ele faz a pergunta já com os blips.
+  \ Pelo botão '?' do topo a pessoa já clicou, então a pergunta vem direto.
   \ ETAPAS:
-  \   1. Abre a caixa no modo 'pergunta'
-  \      (no meio da tela, com o fundo escurecido).
-  \   2. Mostra a pergunta com os botões 'Agora não' e 'Quero ver!'.
+  \   1. Abre a caixa no modo 'pergunta' (no meio da tela, com o fundo escurecido).
+  \   2. Sem clique ainda e com som: mostra o "Psiu!" com 'Agora não' e 'Ouvir o Dw'.
+  \   3. Senão: mostra a pergunta com os botões 'Agora não' e 'Quero ver!' (fazerPerguntaDoTutorial).
 */
   tutorial.passo = -1;
   $('tutorial').classList.add('pergunta');
   $('tutorial').classList.remove('no-topo');
   $('tutorial').hidden = false;
+  const jaClicou = !navigator.userActivation || navigator.userActivation.hasBeenActive;   // navegador sem essa informação: segue direto
+  if (somLigado && !jaClicou) {
+    mostrarFalaDoDw('Psiu! Aqui! Posso falar com você?', '', [
+      botaoDoTutorial('Agora não', () => fecharTutorial('recusado')),
+      botaoDoTutorial('Ouvir o Dw', () => { liberarSom(); fazerPerguntaDoTutorial(); }, true)
+    ], 'sorriso');
+    return;
+  }
+  fazerPerguntaDoTutorial();
+}
+
+function fazerPerguntaDoTutorial() {
+/* \ SERVE PARA: A pergunta do Dw ("quer que eu te mostre...?"), com os botões 'Agora não' e 'Quero ver!'. */
   mostrarFalaDoDw('Oi! Eu sou o Dw, das tirinhas D\'another World. Quer que eu te mostre como montar o seu personagem?', '', [
     botaoDoTutorial('Agora não', () => fecharTutorial('recusado')),
     botaoDoTutorial('Quero ver!', () => irParaPasso(0, 1), true)
@@ -2208,6 +2437,7 @@ function iniciarPagina() {
   definirFundo(fundoAtual); // 5. aplica o fundo salvo
   abrirCategoria('corpo');  // 6. monta os cartões do Corpo
   desenharTudo();           // 7. primeiro desenho (não precisa esperar imagem: as partes estão no partes.js)
+  desenharLinhasDePixels($('marcaDagua'), MONOGRAMA_DW.linhas, MONOGRAMA_DW.cores);   // 8. a marca d'água DW no canto do quadro (só uma vez: ela não muda)
 
   if (usuarioJaRespondeuTutorial()) setTimeout(() => falar(sortearFala(FALAS.inicio), true), 500);
   else setTimeout(perguntarTutorial, 500);

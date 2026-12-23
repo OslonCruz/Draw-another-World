@@ -216,10 +216,16 @@ function areasDaParte(nome) {
   return Object.keys(PARTES[nome].cores || {});
 }
 
+function corPadraoDaArea(nome, letra) {
+/* \ SERVE PARA: A cor de uma área quando o usuário não escolheu nenhuma: o 'padrao' do código ou, numa área com 'segue' (a gola), a cor de agora da área que ela acompanha. */
+  const area = PARTES[nome].cores[letra];
+  return area.segue ? corDaArea(nome, area.segue) : area.padrao;
+}
+
 function corDaArea(nome, letra) {
-/* \ SERVE PARA: A cor de uma área de uma parte (ou peça): a escolhida pelo usuário ou, sem escolha, o 'padrao' do código. */
+/* \ SERVE PARA: A cor de uma área de uma parte (ou peça): a escolhida pelo usuário ou, sem escolha, a padrão (corPadraoDaArea). */
   const dono = donoDaCor(nome);
-  return (coresDasPartes[dono] && coresDasPartes[dono][letra]) || PARTES[nome].cores[letra].padrao;
+  return (coresDasPartes[dono] && coresDasPartes[dono][letra]) || corPadraoDaArea(nome, letra);
 }
 
 function paletaDaParte(nome, letra) {
@@ -230,7 +236,8 @@ function paletaDaParte(nome, letra) {
   \ (arrastar o seletor de cor gera muitas), uma por cor e força. No manequim (pintandoManequim), vale a cor 'padrao' da área.
 */
   if (!letra || !PARTES[nome].cores || !PARTES[nome].cores[letra]) return PALETA;
-  const hex = (pintandoManequim ? PARTES[nome].cores[letra].padrao : corDaArea(nome, letra)).toLowerCase();
+  const cores = PARTES[nome].cores;
+  const hex = (pintandoManequim ? cores[cores[letra].segue || letra].padrao : corDaArea(nome, letra)).toLowerCase();
   const chave = hex + '|' + forcaDaTemperatura;   // a mesma cor com outra temperatura das sombras é outra rampa
   if (!rampasDasCores[chave]) rampasDasCores[chave] = [null, PALETA[1]].concat(aquecerRampa(rampaDoTom(hex), forcaDaTemperatura, true), [PALETA[7]]);   // true: as roupas neutras também esfriam (0-06-013)
   return rampasDasCores[chave];
@@ -251,12 +258,17 @@ function corDoPixel(nome, pixel) {
   return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + Math.max(0, alfa) + ')';
 }
 
-function alfaDaArea(nome, letra) {
-/* \ SERVE PARA: A opacidade de uma área (0 a 1): a escolhida pelo usuário (opacidadesEscolhidas) ou a do código ('alfa'; sem ele = 1). */
-  const escolhida = (opacidadesEscolhidas[donoDaCor(nome)] || {})[letra];
-  if (escolhida !== undefined) return escolhida;
+function alfaPadraoDaArea(nome, letra) {
+/* \ SERVE PARA: A opacidade de uma área quando o usuário não escolheu nenhuma: a do código ('alfa'; sem ele = 1) ou, com 'segue', a da área que ela acompanha. */
   const area = PARTES[nome].cores && PARTES[nome].cores[letra];
+  if (area && area.segue) return alfaDaArea(nome, area.segue);
   return area && area.alfa !== undefined ? area.alfa : 1;
+}
+
+function alfaDaArea(nome, letra) {
+/* \ SERVE PARA: A opacidade de uma área (0 a 1): a escolhida pelo usuário (opacidadesEscolhidas) ou a padrão (alfaPadraoDaArea). */
+  const escolhida = (opacidadesEscolhidas[donoDaCor(nome)] || {})[letra];
+  return escolhida !== undefined ? escolhida : alfaPadraoDaArea(nome, letra);
 }
 
 function aplicarTom(id) {

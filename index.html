@@ -37,13 +37,13 @@
     \ wght@500;600;700 = quais "pesos" (espessuras) baixar. display=swap = mostra uma fonte comum enquanto a bonita carrega.
   -->
 
-  <link rel="stylesheet" href="style.css?v=0-06-013">
+  <link rel="stylesheet" href="style.css?v=0-07-000">
   <!-- \ SERVE PARA: Ligar o arquivo de estilos (cores, tamanhos, posições). Todo o visual está lá. -->
   <!--
-    \ O "?v=0-06-013" no fim dos arquivos (aqui e nos <script> lá embaixo) é a versão. O navegador guarda cópias dos
+    \ O "?v=0-07-000" no fim dos arquivos (aqui e nos <script> lá embaixo) é a versão. O navegador guarda cópias dos
     \ arquivos (cache) e às vezes continua usando a antiga depois de uma atualização. Com a versão no endereço, ele
     \ entende que é um arquivo novo e baixa de novo. A cada commit, troque o número nos 7 lugares pela versão nova
-    \ (dica: no editor de texto, use "Substituir tudo" trocando ?v=0-06-013 pela versão nova).
+    \ (dica: no editor de texto, use "Substituir tudo" trocando ?v=0-07-000 pela versão nova).
   -->
 </head>
 <body>
@@ -127,6 +127,12 @@
           <!--
             \ O <canvas> é a folha de desenho. width e height = 64 é o tamanho REAL em pixels (o desenho do personagem).
             \ O CSS estica essa folha para caber no quadro sem borrar (image-rendering: pixelated).
+          -->
+          <canvas id="marcaDagua" class="marca-dagua" aria-hidden="true"></canvas>
+          <!--
+            \ A marca d'água: o monograma DW no canto de baixo, à direita. É outra folha, por cima da primeira, então ela
+            \ não acompanha o zoom e não entra no PNG exportado. O script desenha (MONOGRAMA_DW, no interface.js) e o CSS
+            \ define o tamanho e a transparência. aria-hidden = o leitor de tela ignora (é só enfeite).
           -->
         </div>
 
@@ -262,13 +268,13 @@
     </div>
   </div>
 
-  <script src="partes.js?v=0-06-013"></script>
+  <script src="partes.js?v=0-07-000"></script>
   <!--
     \ SERVE PARA: Carregar os desenhos ORIGINAIS das partes do corpo (a lista PARTES). Só dados, nada para rodar.
     \ Vem primeiro: o itens.js e os arquivos do código usam as PARTES.
   -->
 
-  <script src="itens.js?v=0-06-013"></script>
+  <script src="itens.js?v=0-07-000"></script>
   <!--
     \ SERVE PARA: Carregar o catálogo de roupas e acessórios (a lista ITENS). É só uma lista de dados, sem nada para rodar.
     \ Vem ANTES do código porque o motor.js usa a lista ITENS assim que começa (para pôr as peças dentro das PARTES).
@@ -282,13 +288,13 @@
     \ Eles vêm por ÚLTIMO, antes de fechar o <body>: assim, quando rodam, todos os elementos acima já existem
     \ e o getElementById consegue encontrá-los.
   -->
-  <script src="interface.js?v=0-06-013"></script>
+  <script src="interface.js?v=0-07-000"></script>
   <!-- \ Tudo o que a pessoa vê e toca: as listas do painel, os cartões, os botões, os efeitos, o tutorial do Dw e o início da página. -->
-  <script src="motor.js?v=0-06-013"></script>
+  <script src="motor.js?v=0-07-000"></script>
   <!-- \ O motor de desenho (como cada parte vira pixels e se pendura nas outras) e o histórico (desfazer, refazer, memória). -->
-  <script src="cor.js?v=0-06-013"></script>
+  <script src="cor.js?v=0-07-000"></script>
   <!-- \ As cores: tom da pele, temperatura das sombras e horário do dia. -->
-  <script src="editor.js?v=0-06-013"></script>
+  <script src="editor.js?v=0-07-000"></script>
   <!-- \ O editor de partes (modo Desenvolvedor). -->
 </body>
 </html>
