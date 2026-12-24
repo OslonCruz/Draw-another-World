@@ -5,7 +5,7 @@
   \ SERVE PARA: A parte da tela, em 5 blocos, nesta ordem:
   \   1. as LISTAS que montam o painel (ETAPA 2): categorias, cartões, ícones, tons de pele, falas, expressões e perfis;
   \   2. o PAINEL (ETAPA 8): cartões, fileiras de miniaturas, roupas por tipo;
-  \   3. EXPORTAR o PNG, o tema e a ligação dos botões e do teclado (ETAPA 10, função ligarInterface);
+  \   3. EXPORTAR a imagem, o tema e a ligação dos botões e do teclado (ETAPA 10, função ligarInterface);
   \   4. os EFEITOS (ETAPA 9): realce, fundo, câmera, balão de fala, som e pulinho;
   \   5. o TUTORIAL DO DW (a cabeça dele, os passos e a boca que se mexe);
   \ e, no fim, a função iniciarPagina, que liga tudo quando a página abre (ETAPA 12).
@@ -344,7 +344,7 @@ function iconeSvg(linhas) {
 
 function guardarEstadoRapido() {
 /* \ SERVE PARA: Uma cópia rápida do que as miniaturas mexem (formas, comprimentos, estilos, corpo-base, cores, horário do dia, itens vestidos e por dentro, partes SEM), para desfazer depois de fotografar. */
-  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, horario: horarioAtual, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], alturasDosItens: Object.assign({}, alturasDosItens), golasDosItens: Object.assign({}, golasDosItens), camadasTiradas: [...camadasTiradas], sem: [...partesOcultas] };
+  return { formas: Object.assign({}, formas), comprimentos: Object.assign({}, comprimentos), estilos: Object.assign({}, estilosEscolhidos), temperatura: forcaDaTemperatura, horario: horarioAtual, sexo: sexoAtual, paleta: PALETA.slice(), itens: [...itensVestidos], porDentro: [...itensPorDentro], alturasDosItens: Object.assign({}, alturasDosItens), golasDosItens: Object.assign({}, golasDosItens), camadasTiradas: [...camadasTiradas], sem: [...partesOcultas], separados: Object.assign({}, ladosSeparados) };
 }
 
 function voltarEstadoRapido(copia) {
@@ -370,6 +370,24 @@ function voltarEstadoRapido(copia) {
   copia.camadasTiradas.forEach(camada => camadasTiradas.add(camada));
   partesOcultas.clear();
   copia.sem.forEach(nome => partesOcultas.add(nome));
+  Object.keys(ladosSeparados).forEach(idGrupo => delete ladosSeparados[idGrupo]);   // a foto de um perfil une os lados: o interruptor 'Separar' do usuário volta
+  Object.assign(ladosSeparados, copia.separados);
+}
+
+let versaoDosDesenhos = 0;
+/* \ SERVE PARA: (0-07-002) Muda ao sair do modo Desenvolvedor: os desenhos podem ter mudado, então as fotos guardadas não valem mais (veja assinaturaDaFoto). */
+
+function assinaturaDaFoto(comCor) {
+/*
+  \ SERVE PARA: (0-07-002) Um texto com tudo o que muda a foto de uma miniatura. Assinatura igual = foto igual: não precisa fotografar de novo.
+  \ Roda depois de 'simular', com o personagem do jeito que vai sair na foto.
+  \ As cores (pele, temperatura, horário e cores escolhidas) só entram nas fileiras de cor: as outras fotos são de manequim (vestirManequim).
+  \ CUIDADO: se um dia o motor de desenho consultar uma escolha nova do usuário, acrescente ela em guardarEstadoRapido (ou aqui).
+*/
+  const estado = guardarEstadoRapido();
+  delete estado.separados;   // só muda o painel, não o desenho
+  if (!comCor) { delete estado.paleta; delete estado.temperatura; delete estado.horario; }
+  return JSON.stringify([versaoDosDesenhos, estado, opacidadesEscolhidas, comCor ? coresDasPartes : 0]);
 }
 
 function vestirManequim() {
@@ -388,14 +406,24 @@ function renderizarFileira(fileira) {
   \ SERVE PARA: Fotografar cada opção de uma fileira de miniaturas, todas com o MESMO recorte (para dar para comparar).
   \ As fotos saem em cinza, como um manequim (vestirManequim), menos nas fileiras de cor (comCor: tom, temperatura e horário),
   \ que existem justamente para mostrar a cor.
+  \ DEVOLVE: true se fotografou alguma coisa; false se todas as fotos já estavam certas.
   \ ETAPAS:
-  \   1. Guarda o estado de agora.
+  \   1. Guarda o estado de agora. Simula cada opção e compara a assinatura dela com a da última foto (assinaturaDaFoto):
+  \      se nenhuma mudou, para aqui (0-07-002: é isso que deixa o clique rápido).
   \   2. Simula cada opção e mede onde as partes da fileira ficam; junta tudo num retângulo só.
   \   3. Transforma esse retângulo num quadrado (com 2 pixels de folga, no mínimo 14x14) centralizado nas partes.
-  \   4. Simula cada opção de novo, veste o manequim (se não for fileira de cor), monta o personagem e copia o quadrado para a miniatura dela.
+  \   4. Simula de novo cada opção que mudou (ou todas, se o quadrado mudou), veste o manequim (se não for fileira de cor), monta o personagem e copia o quadrado para a miniatura dela.
   \   5. Volta o estado de agora. (A miniatura do título do cartão é outra coisa: veja renderizarIdentificacao.)
 */
   const estadoReal = guardarEstadoRapido();
+  const assinaturas = fileira.valores.map(valor => {
+    voltarEstadoRapido(estadoReal);
+    fileira.simular(valor);
+    return assinaturaDaFoto(fileira.comCor);
+  });
+  const antigas = fileira.assinaturas || [];
+  if (assinaturas.every((assinatura, i) => assinatura === antigas[i])) { voltarEstadoRapido(estadoReal); return false; }
+
   let x1 = 64, y1 = 64, x2 = 0, y2 = 0;
   fileira.valores.forEach(valor => {
     voltarEstadoRapido(estadoReal);
@@ -408,6 +436,8 @@ function renderizarFileira(fileira) {
   const lado = Math.min(64, Math.max(14, Math.max(x2 - x1, y2 - y1) + 4));
   const recorteX = Math.max(0, Math.min(64 - lado, Math.round((x1 + x2 - lado) / 2)));
   const recorteY = Math.max(0, Math.min(64 - lado, Math.round((y1 + y2 - lado) / 2)));
+  const recorte = [recorteX, recorteY, lado].join();
+  const mesmoRecorte = recorte === fileira.recorte;
   const fotografar = miniatura => {
     miniatura.width = miniatura.height = lado;
     const pincel = miniatura.getContext('2d');
@@ -417,6 +447,7 @@ function renderizarFileira(fileira) {
   };
 
   fileira.valores.forEach((valor, i) => {
+    if (mesmoRecorte && assinaturas[i] === antigas[i]) return;   // esta foto já está certa
     voltarEstadoRapido(estadoReal);
     fileira.simular(valor);
     if (!fileira.comCor) vestirManequim();
@@ -426,6 +457,9 @@ function renderizarFileira(fileira) {
     fotografar(fileira.miniaturas[i]);
   });
   voltarEstadoRapido(estadoReal);
+  fileira.assinaturas = assinaturas;
+  fileira.recorte = recorte;
+  return true;
 }
 
 function partesDeIdentificacao(lista) {
@@ -448,15 +482,15 @@ function renderizarIdentificacao(identificacao) {
   \ cartões do Corpo, da Cabeça e da Cor mostram o personagem sem rosto, e o cartão Olhos mostra só o olho.
   \ PARTES PEQUENAS: o quadrado mínimo é de 8x8 (e não 14x14, como nas fileiras), para a parte encher a miniatura.
   \ ETAPAS:
-  \   1. Se nada que muda a foto mudou (gênero e opacidades), não faz nada (economiza tempo).
+  \   1. Se nada que muda a foto mudou (gênero, opacidades e desenhos), não faz nada (economiza tempo) e devolve false. No fim, devolve true.
   \   2. Guarda o estado de agora e monta o personagem padrão em cinza (vestirManequim e pintandoManequim),
   \      escondendo as partes do rosto que não são do cartão;
   \      'preparar' acrescenta o que o cartão pedir (ex.: vestir um modelo).
   \   3. Recorta um quadrado em volta das partes (2 pixels de folga, no mínimo 8x8) e copia para a miniatura.
   \   4. Volta o estado de agora.
 */
-  const chave = [sexoAtual, JSON.stringify(opacidadesEscolhidas)].join('|');
-  if (identificacao.chave === chave) return;
+  const chave = [versaoDosDesenhos, sexoAtual, JSON.stringify(opacidadesEscolhidas)].join('|');
+  if (identificacao.chave === chave) return false;
   identificacao.chave = chave;
   const estadoReal = guardarEstadoRapido();
   vestirManequim();
@@ -485,23 +519,33 @@ function renderizarIdentificacao(identificacao) {
   pincel.clearRect(0, 0, lado, lado);
   pincel.drawImage(canvasMontagem, recorteX, recorteY, lado, lado, 0, 0, lado, lado);
   voltarEstadoRapido(estadoReal);
+  return true;
 }
+
+const TEMPO_DAS_FOTOS = 12;
+/* \ SERVE PARA: (0-07-002) Quantos milissegundos seguidos as fotos podem ocupar o navegador. Passou disso, o resto fica para o próximo quadro. */
 
 let pedidoMiniaturas = 0;
 function agendarMiniaturas() {
 /*
-  \ SERVE PARA: Refazer as miniaturas no próximo quadro de animação do navegador.
+  \ SERVE PARA: Refazer as miniaturas logo depois do próximo quadro do navegador (o personagem muda na tela antes delas).
   \ COMO FUNCIONA: várias mudanças seguidas pedem várias vezes, mas só a primeira agenda; as fotos saem uma vez só.
+  \ (0-07-002) Só entram as fileiras que estão À VISTA: as de um cartão fechado, de outra aba ou dos detalhes fechados esperam
+  \ até aparecer. E as fotos saem aos poucos (TEMPO_DAS_FOTOS): num celular lento, a página continua respondendo entre uma fileira e outra.
+  \ Quando o tempo acaba, a função se agenda de novo; as fileiras já prontas são puladas (renderizarFileira devolve false).
   \ No fim redesenha o quadro, porque as fotos usaram a folha de montagem como rascunho.
 */
   if (pedidoMiniaturas) return;
-  pedidoMiniaturas = requestAnimationFrame(() => {
+  pedidoMiniaturas = requestAnimationFrame(() => setTimeout(() => {   // setTimeout: deixa o navegador mostrar o personagem antes das fotos
     pedidoMiniaturas = 0;
     if (editorAberto()) return;   // no modo Desenvolvedor o painel está escondido; ao sair, as fotos são refeitas
-    fileirasDeMiniaturas.forEach(renderizarFileira);
-    identificacoesDoPainel.forEach(renderizarIdentificacao);
+    const limite = performance.now() + TEMPO_DAS_FOTOS;
+    const passouDoTempo = fotografou => fotografou && performance.now() > limite;   // só conta depois de uma foto: assim sempre anda
+    const faltou = identificacoesDoPainel.some(identificacao => passouDoTempo(renderizarIdentificacao(identificacao)))
+      || fileirasDeMiniaturas.some(fileira => !fileira.caixa.closest('[hidden]') && passouDoTempo(renderizarFileira(fileira)));
     desenharTudo();
-  });
+    if (faltou) agendarMiniaturas();
+  }, 0));
 }
 
 
@@ -564,7 +608,7 @@ function criarFileira(config) {
   });
 
   const caixa = criarElemento('div', { className: 'seletor' }, [cabecalho, fila]);
-  const fileira = { miniaturas: miniaturas, botoes: botoes, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, comCor: !!config.comCor, nomes: rotulos };
+  const fileira = { miniaturas: miniaturas, botoes: botoes, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, comCor: !!config.comCor, nomes: rotulos, caixa: caixa };
   fileirasDeMiniaturas.push(fileira);
   caixa.fileira = fileira;
 
@@ -733,7 +777,7 @@ function criarControleDeOpacidade(nomes, letra) {
 
 function criarCartaoOpacidade() {
 /*
-  \ SERVE PARA: O cartão "Opacidade" da guia Cor: deixa o personagem INTEIRO transparente (de 10 a 100%), no quadro e no PNG.
+  \ SERVE PARA: O cartão "Opacidade" da guia Cor: deixa o personagem INTEIRO transparente (de 10 a 100%), no quadro e na imagem exportada.
   \ A transparência é aplicada uma vez só, sobre o personagem já montado (carimbarPersonagem): não aparecem emendas entre as partes.
 */
   return criarCartao({
@@ -742,7 +786,7 @@ function criarCartaoOpacidade() {
     partesFoco: null,
     montarConteudo: caixa => {
       caixa.append(criarDeslizanteDeOpacidade('Personagem', 10, () => opacidadeDoPersonagem, valor => definirOpacidadeDoPersonagem(valor, true)),
-        criarElemento('p', { className: 'dica', textContent: 'Deixa o personagem inteiro transparente, de uma vez. O PNG exportado sai igual.' }));
+        criarElemento('p', { className: 'dica', textContent: 'Deixa o personagem inteiro transparente, de uma vez. A imagem exportada sai igual.' }));
       return null;
     },
     resumo: () => Math.round(opacidadeDoPersonagem * 100) + '%'
@@ -1366,6 +1410,7 @@ function criarBuscaDoCartao(cartao, lugares) {
     const aberto = lugares.find(lugar => lugar.camada === lugarAberto(cartao, lugares.map(l => l.camada)));
     const comModelo = lugares.find(temModelo);
     if (comModelo && !temModelo(aberto)) { lugaresAbertos[cartao.id] = comModelo.camada; atualizarTela(); }
+    else agendarMiniaturas();   // a busca pode ter mostrado uma fileira que ainda não tem fotos
   };
   aplicarBusca();
   return { caixa: caixa, aviso: aviso };
@@ -1575,101 +1620,229 @@ function atualizarTela() {
 // =============================================================================
 
 const ENQUADRAMENTOS = [
-  { id: 'corpo',  rotulo: 'Corpo',        janela: 64, ampliar: 8, arquivo: 'personagem',       dica: 'Corpo inteiro, 64×64, fundo transparente, ampliado 8x sem borrar.' },
-  { id: 'rosto2', rotulo: 'Rosto 2x',     janela: 32, ampliar: 8, arquivo: 'personagem-rosto2x', dica: 'Foco no rosto, como o zoom 2x: janela de 32×32 pixels, ampliada 8x. Serve de retrato de diálogo ou ícone.' },
-  { id: 'rosto3', rotulo: 'Rosto 3x',     janela: 22, ampliar: 12, arquivo: 'personagem-rosto3x', dica: 'Foco mais fechado, como o zoom 3x: janela de 22×22 pixels, ampliada 12x. Serve de retrato de diálogo ou ícone.' }
+  { id: 'quadro', rotulo: 'Quadro', arquivo: 'personagem' },
+  { id: 'corpo',  rotulo: 'Corpo',    zoom: 1, janela: 64, arquivo: 'personagem' },
+  { id: 'rosto2', rotulo: 'Rosto',    zoom: 2, janela: 32, arquivo: 'personagem-rosto' },
+  { id: 'rosto3', rotulo: 'Expressão', zoom: 3, janela: 22, arquivo: 'personagem-expressao' }
 ];
 /*
-  \ SERVE PARA: Os enquadramentos da janela de exportação (um botão-aba para cada).
-  \   janela : quantos pixels do desenho entram (a janela é um quadrado centrado na cabeça; 64 = a folha toda).
-  \   ampliar: quantas vezes a imagem grande é ampliada (sem borrar). Os dois rostos ficam com 256 e 264 pixels.
-  \   arquivo: o começo do nome dos arquivos baixados. dica: a frase que aparece na janela.
-  \ Para criar mais um enquadramento (ex.: meio corpo), acrescente uma linha aqui: o resto da janela se ajusta sozinho.
+  \ SERVE PARA: Os botões 'Centralizar' da janela de exportar.
+  \   zoom   : o zoom da imagem (um dos ZOOMS). Sem zoom = copia a câmera, o fundo e o reflexo do quadro.
+  \   janela : quantos pixels do desenho aparecem com esse zoom (64 = a folha toda; menos que isso = centrado na cabeça).
+  \   arquivo: o começo do nome do arquivo baixado.
+  \ Para criar mais um (ex.: meio corpo), acrescente uma linha aqui: o resto da janela se ajusta sozinho.
 */
-let enquadramentoAtual = 'corpo';
 
-function carimbarPersonagem(pincel, janela, tamanho) {
+const TAMANHOS_DA_IMAGEM = [0, 512, 1024, 2048];
 /*
-  \ SERVE PARA: Copiar o personagem montado (a folha 64x64) para outro desenho: o quadro da tela ou o PNG exportado.
+  \ SERVE PARA: Os tamanhos de imagem oferecidos, em pixels. 0 = tamanho real (1 pixel do desenho = 1 pixel da imagem).
+  \ São tamanhos aproximados: a ampliação é sempre um número inteiro, para nenhum pixel borrar (veja medidaDaImagem).
+*/
+
+const FORMATOS_DA_IMAGEM = [
+  { id: 'png', rotulo: 'PNG', tipo: 'image/png' },
+  { id: 'jpg', rotulo: 'JPG', tipo: 'image/jpeg' }
+];
+/* \ SERVE PARA: Os formatos do arquivo. O JPG não guarda transparência: com o fundo transparente ele fica desligado. */
+
+const exportacao = { zoom: 1, focoX: 32, focoY: 32, fundo: 'transparente', cor: '#f7e94a', reflexo: false, enquadramento: 'quadro', tamanho: 1024, formato: 'png', pes: null };
+/*
+  \ SERVE PARA: As escolhas da janela de exportar. zoom, focoX e focoY são a câmera DELA: mexer aqui não muda o quadro.
+  \ enquadramento = o botão 'Centralizar' marcado, ou '' quando você moveu a imagem ou mudou o zoom.
+*/
+
+function carimbarPersonagem(pincel, folha) {
+/*
+  \ SERVE PARA: Copiar o personagem montado (uma folha 64x64) para outro desenho: o quadro da tela ou a imagem exportada.
   \ É AQUI que a opacidade do personagem inteiro entra: ele é copiado, já montado, com essa opacidade, UMA vez só.
   \ Assim não aparecem as emendas entre as partes (o que aconteceria deixando cada parte transparente).
-  \ RECEBE: o pincel do desenho de destino, a janela da folha que entra ({ x, y, lado }) e o tamanho em que ela é pintada
-  \ (a partir do canto 0,0).
 */
   pincel.save();
   pincel.globalAlpha = opacidadeDoPersonagem;
-  pincel.drawImage(canvasMontagem, janela.x, janela.y, janela.lado, janela.lado, 0, 0, tamanho, tamanho);
+  pincel.drawImage(folha, 0, 0);
   pincel.restore();
 }
 
-function janelaDoEnquadramento(enquadramento) {
+function focoDoEnquadramento(enquadramento) {
 /*
-  \ SERVE PARA: O quadrado do desenho que entra na imagem: { x, y, lado }.
-  \ COMO FUNCIONA: o rosto é centrado na caixa das partes do grupo Cabeça (muda com os formatos escolhidos e com a altura).
-  \ O corpo usa a folha toda. A janela nunca sai da folha de 64x64.
+  \ SERVE PARA: O ponto do desenho que fica no meio da imagem: [x, y].
+  \ COMO FUNCIONA: o rosto é centrado na caixa das partes do grupo Cabeça (muda com os formatos escolhidos e com a altura),
+  \ sem que a janela saia da folha de 64x64. O corpo usa o meio da folha.
 */
-  const lado = enquadramento.janela;
-  if (lado >= 64) return { x: 0, y: 0, lado: 64 };
+  const metade = enquadramento.janela / 2;
+  if (metade >= 32) return [32, 32];
   const cabeca = caixaDasPartes(CATEGORIAS.find(c => c.id === 'cabeca').grupos);
-  const centroX = Math.round((cabeca[0] + cabeca[2]) / 2), centroY = Math.round((cabeca[1] + cabeca[3]) / 2);
-  const limitar = v => Math.max(0, Math.min(64 - lado, v));
-  return { x: limitar(centroX - lado / 2), y: limitar(centroY - lado / 2), lado: lado };
+  const limitar = v => Math.max(metade, Math.min(64 - metade, v));
+  return [limitar(Math.round((cabeca[0] + cabeca[2]) / 2)), limitar(Math.round((cabeca[1] + cabeca[3]) / 2))];
 }
 
-function imagensDoEnquadramento(enquadramento) {
-/* \ SERVE PARA: As duas imagens (links de dados PNG) do enquadramento: { nativa (tamanho real), grande (ampliada sem borrar) }. */
-  const janela = janelaDoEnquadramento(enquadramento);
-  const fazer = tamanho => {
-    const folha = document.createElement('canvas');
-    folha.width = folha.height = tamanho;
-    const pincel = folha.getContext('2d');
-    pincel.imageSmoothingEnabled = false;
-    carimbarPersonagem(pincel, janela, tamanho);
-    return folha.toDataURL('image/png');
-  };
-  return { nativa: fazer(janela.lado), grande: fazer(janela.lado * enquadramento.ampliar) };
-}
-
-function mostrarEnquadramento(id) {
+function medidaDaImagem(tamanho) {
 /*
-  \ SERVE PARA: Trocar a aba da janela de exportação: mostra a imagem, a dica, o nome e o tamanho dos arquivos de baixar.
-  \ Usa o personagem montado em exportar(), então precisa que a folha de montagem esteja atual.
+  \ SERVE PARA: A conta de um tamanho de imagem no zoom de agora: { base, vezes, lado, zoom }.
+  \   base  : o lado da folha em que a cena é pintada; vezes: quantas vezes ela é ampliada (número inteiro, sem borrar);
+  \   lado  : o tamanho final (base x vezes); zoom: o zoom com que a cena é pintada na base.
+  \ No tamanho real (0) de perto, a base é só o pedaço que aparece (ex.: 32x32 no 2x), com o desenho sem ampliar.
+  \ O pedaço é arredondado para um número par, para o centro cair entre dois pixels, como no quadro (3x = 22x22).
 */
-  enquadramentoAtual = id;
+  const zoom = exportacao.zoom;
+  if (!tamanho && zoom > 1) {
+    const pedaco = 2 * Math.ceil(32 / zoom);
+    return { base: pedaco, vezes: 1, lado: pedaco, zoom: 1 };
+  }
+  const base = ladoDaFolha(zoom);
+  const vezes = Math.max(1, Math.round(tamanho / base));
+  return { base: base, vezes: vezes, lado: base * vezes, zoom: zoom };
+}
+
+function desenharExportacao() {
+/*
+  \ SERVE PARA: Desenhar, na janela, a imagem que vai ser baixada (a folha da janela É a imagem, no tamanho final).
+  \ ETAPAS:
+  \   1. Segura o foco, para o personagem não se perder longe demais da imagem.
+  \   2. Pinta a cena numa folha pequena, com as mesmas funções do quadro (apontarCamera e pintarCena).
+  \   3. Amplia essa folha para a folha da janela, um número inteiro de vezes e sem suavizar.
+*/
+  const alcance = 32 + 32 / exportacao.zoom;
+  exportacao.focoX = Math.max(32 - alcance, Math.min(32 + alcance, exportacao.focoX));
+  exportacao.focoY = Math.max(32 - alcance, Math.min(32 + alcance, exportacao.focoY));
+
+  const medida = medidaDaImagem(exportacao.tamanho);
+  const pequena = document.createElement('canvas');
+  pequena.width = pequena.height = medida.base;
+  const pincel = pequena.getContext('2d');
+  pincel.imageSmoothingEnabled = false;
+  apontarCamera(pincel, medida.base, { zoom: medida.zoom, focoX: exportacao.focoX, focoY: exportacao.focoY });
+  pintarCena(pincel, { fundo: exportacao.fundo, cor: exportacao.cor, reflexo: exportacao.reflexo, personagem: personagemExportado, semMarcas: personagemExportado, pes: exportacao.pes });
+
+  const folha = $('folhaExportar');
+  folha.width = folha.height = medida.lado;   // mudar o tamanho também apaga a imagem anterior
+  const pincelFinal = folha.getContext('2d');
+  pincelFinal.imageSmoothingEnabled = false;
+  pincelFinal.drawImage(pequena, 0, 0, medida.lado, medida.lado);
+}
+
+function atualizarExportacao() {
+/* \ SERVE PARA: Redesenhar a imagem e deixar todos os botões da janela iguais às escolhas (a lista exportacao). */
+  desenharExportacao();
+  mostrarZoom('barraZoomExportar', 'labelZoomExportar', exportacao.zoom);
+  marcarFundo('#opcoesFundo .fundo-bt', exportacao.fundo);
+  $('linhaDaCor').hidden = exportacao.fundo !== 'cor';
+  $('corExportar').value = exportacao.cor;
+  $('amostraDaCor').style.background = exportacao.cor;
+  $('reflexoExportar').checked = exportacao.reflexo;
+
+  const marcar = (idCaixa, valor) => $(idCaixa).querySelectorAll('button').forEach(botao => botao.setAttribute('aria-checked', botao.dataset.valor === String(valor) ? 'true' : 'false'));
+  marcar('opcoesCentralizar', exportacao.enquadramento);
+  marcar('opcoesTamanho', exportacao.tamanho);
+  marcar('opcoesFormato', exportacao.formato);
+  $('opcoesTamanho').querySelectorAll('button').forEach(botao => {      // os números mudam com o zoom (veja medidaDaImagem)
+    const lado = medidaDaImagem(Number(botao.dataset.valor)).lado;
+    botao.textContent = lado + '×' + lado;
+  });
+
+  const semFundo = exportacao.fundo === 'transparente';
+  $('opcoesFormato').querySelector('[data-valor="jpg"]').disabled = semFundo;
+  $('textoDicaExportar').textContent = semFundo ? 'O JPG não guarda transparência. Para usar, escolha um fundo.' : '';
+}
+
+function mudarExportacao(mudancas) {
+/*
+  \ SERVE PARA: Mudar uma ou mais escolhas da janela e atualizar tudo. Ex.: mudarExportacao({ fundo: 'verde' }).
+  \ Fundo transparente com JPG não existe: nesse caso o formato volta para PNG.
+*/
+  Object.assign(exportacao, mudancas);
+  if (exportacao.fundo === 'transparente') exportacao.formato = 'png';
+  atualizarExportacao();
+}
+
+function moverExportacao(x, y) {
+/* \ SERVE PARA: Andar com o personagem na imagem (setas do teclado): x e y em pixels do desenho. */
+  mudarExportacao({ focoX: Math.round(exportacao.focoX) - x, focoY: Math.round(exportacao.focoY) - y, enquadramento: '' });
+}
+
+function centralizarExportacao(id) {
+/* \ SERVE PARA: Os botões 'Centralizar': aponta a câmera da imagem para o corpo ou o rosto, ou copia o que o quadro mostra. */
   const enquadramento = ENQUADRAMENTOS.find(e => e.id === id);
-  const imagens = imagensDoEnquadramento(enquadramento);
-  const grande = enquadramento.janela * enquadramento.ampliar;
-  $('imgExportar').src = imagens.grande;
-  $('textoDicaExportar').textContent = enquadramento.dica + ' Fundo transparente. Se o botão não baixar, clique com o botão direito na imagem e escolha “Salvar imagem”.';
-  $('linkExportar8').href = imagens.grande;
-  $('linkExportar8').download = enquadramento.arquivo + '-' + grande + '.png';
-  $('linkExportar8').textContent = 'Baixar ' + grande + '×' + grande;
-  $('linkExportar1').href = imagens.nativa;
-  $('linkExportar1').download = enquadramento.arquivo + '-' + enquadramento.janela + '.png';
-  $('linkExportar1').textContent = 'Baixar ' + enquadramento.janela + '×' + enquadramento.janela;
-  $('abasExportar').querySelectorAll('button').forEach(aba => aba.setAttribute('aria-selected', aba.dataset.id === id ? 'true' : 'false'));
+  if (!enquadramento.zoom) {
+    mudarExportacao({ enquadramento: id, zoom: camera.zoom, focoX: camera.focoX, focoY: camera.focoY, fundo: fundoAtual, reflexo: reflexoLigado });
+    return;
+  }
+  const [focoX, focoY] = focoDoEnquadramento(enquadramento);
+  mudarExportacao({ enquadramento: id, zoom: enquadramento.zoom, focoX: focoX, focoY: focoY });
+}
+
+function prepararArquivo() {
+/* \ SERVE PARA: Na hora do clique em Baixar, põe a imagem e o nome do arquivo no link (ex.: personagem-rosto-1024x1024.png). */
+  const folha = $('folhaExportar'), link = $('linkExportar');
+  const formato = FORMATOS_DA_IMAGEM.find(f => f.id === exportacao.formato);
+  const enquadramento = ENQUADRAMENTOS.find(e => e.id === exportacao.enquadramento) || ENQUADRAMENTOS[0];
+  link.href = folha.toDataURL(formato.tipo, 1);   // 1 = qualidade máxima (só vale para o JPG)
+  link.download = enquadramento.arquivo + '-' + folha.width + 'x' + folha.height + '.' + formato.id;
 }
 
 function exportar() {
 /*
-  \ SERVE PARA: Gerar o PNG do personagem (fundo transparente) no enquadramento escolhido: corpo, rosto 2x ou rosto 3x.
+  \ SERVE PARA: Abrir a janela de exportar, começando com a mesma imagem que o quadro mostra.
   \ ETAPAS:
-  \   1. Monta só o personagem (sem marcas do editor).
-  \   2. Mostra o enquadramento escolhido por último (mostrarEnquadramento faz as imagens).
-  \   3. Redesenha o quadro e abre a janela, com o foco no botão Fechar (para o teclado).
+  \   1. Monta só o personagem (sem marcas do editor), mede os pés e guarda uma cópia dele para a janela.
+  \   2. Abre a janela com a câmera, o fundo e o reflexo do quadro. O tamanho e o formato são os últimos que você usou.
+  \   3. Redesenha o quadro e põe o foco no botão Fechar (para o teclado).
 */
   montarPersonagem();
-  mostrarEnquadramento(enquadramentoAtual);
+  exportacao.pes = medirOsPes();
+  pincelExportado.clearRect(0, 0, 64, 64);
+  pincelExportado.drawImage(canvasMontagem, 0, 0);
+  centralizarExportacao('quadro');
   desenharTudo();
   $('modalExportar').hidden = false;
-  $('btFecharModal').focus();
+  $('btFecharModal').focus({ preventScroll: true });
   tocarBip(5, 'triangle');
 }
 
 function fecharModal() {
-/* \ SERVE PARA: Fechar a janela de exportação e devolver o foco ao botão 'Exportar PNG'. */
+/* \ SERVE PARA: Fechar a janela de exportação e devolver o foco ao botão 'Exportar'. */
   $('modalExportar').hidden = true;
   $('btExportar').focus();
+}
+
+function ligarJanelaDeExportar() {
+/*
+  \ SERVE PARA: Criar os botões da janela de exportar (a partir das listas) e ligar tudo o que há nela.
+  \ ETAPAS: 1. os botões de centralizar, tamanho e formato; 2. o fundo e o reflexo; 3. mover e dar zoom na imagem
+  \ (arrastar, pinça, rodinha, setas e barra); 4. baixar e fechar.
+*/
+  const criarOpcoes = (idCaixa, opcoes, escolher) => opcoes.forEach(([valor, rotulo]) => {
+    const botao = criarElemento('button', { type: 'button', className: 'aba', textContent: rotulo, onclick: () => escolher(valor) });
+    botao.setAttribute('role', 'radio');
+    botao.dataset.valor = valor;
+    $(idCaixa).append(botao);
+  });
+  criarOpcoes('opcoesCentralizar', ENQUADRAMENTOS.map(e => [e.id, e.rotulo]), centralizarExportacao);
+  criarOpcoes('opcoesTamanho', TAMANHOS_DA_IMAGEM.map(t => [t, '']), tamanho => mudarExportacao({ tamanho: tamanho }));   // o texto é escrito em atualizarExportacao
+  criarOpcoes('opcoesFormato', FORMATOS_DA_IMAGEM.map(f => [f.id, f.rotulo]), formato => mudarExportacao({ formato: formato }));
+
+  document.querySelectorAll('#opcoesFundo .fundo-bt').forEach(botao => { botao.onclick = () => mudarExportacao({ fundo: botao.dataset.fundo }); });
+  $('corExportar').oninput = () => mudarExportacao({ cor: $('corExportar').value });
+  $('reflexoExportar').onchange = () => mudarExportacao({ reflexo: $('reflexoExportar').checked });
+
+  const folha = $('folhaExportar');
+  const mudarZoom = zoom => mudarExportacao({ zoom: zoom, enquadramento: '' });
+  const setas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  folha.addEventListener('pointerdown', evento => comecarArraste(evento, exportacao, mudarZoom));
+  folha.addEventListener('wheel', evento => { evento.preventDefault(); mudarZoom(zoomVizinho(exportacao.zoom, evento.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  folha.addEventListener('keydown', evento => { if (setas[evento.key]) { evento.preventDefault(); moverExportacao(...setas[evento.key]); } });
+  porIcone($('btExpMenos'), 'menos');
+  porIcone($('btExpMais'), 'mais');
+  $('btExpMenos').onclick = () => mudarZoom(zoomVizinho(exportacao.zoom, -1));
+  $('btExpMais').onclick = () => mudarZoom(zoomVizinho(exportacao.zoom, 1));
+  $('barraZoomExportar').max = ZOOMS.length - 1;
+  $('barraZoomExportar').oninput = () => mudarZoom(ZOOMS[$('barraZoomExportar').value]);
+
+  $('linkExportar').onclick = prepararArquivo;
+  $('btFecharModal').onclick = fecharModal;
+  let apertouFora = false;   // só fecha se o clique COMEÇOU fora da caixa: soltar um arraste lá fora não fecha a janela
+  $('modalExportar').onpointerdown = evento => { apertouFora = evento.target.id === 'modalExportar'; };
+  $('modalExportar').onclick = evento => { if (apertouFora && evento.target.id === 'modalExportar') fecharModal(); };
 }
 
 function aplicarTema(tema) {
@@ -1683,7 +1856,7 @@ function aplicarTema(tema) {
   porIcone(botao, noturno ? 'sol' : 'lua');
   botao.title = noturno ? 'Mudar para o modo diurno' : 'Mudar para o modo noturno';
   botao.setAttribute('aria-label', botao.title);
-  desenharLogo();
+  desenharLogos();
   try { localStorage.setItem('dw-tema', tema); } catch (erro) { /* sem memória: tudo bem */ }
 }
 
@@ -1730,7 +1903,7 @@ function ligarInterface() {
   \ ETAPAS:
   \   1. Desenha os ícones em pixel art nos botões (os de texto ganham ícone + texto).
   \   2. Liga os botões do topo, do painel e da janela de exportação.
-  \   3. Liga a câmera: arrastar, rodinha, duplo clique, barra e botões de zoom.
+  \   3. Liga a câmera: arrastar, pinça com dois dedos, rodinha, duplo clique, barra e botões de zoom.
   \   4. Liga os botões de fundo, a chave do reflexo, o tema, o teclado e o redimensionar da janela.
 */
   const icones = {
@@ -1748,18 +1921,14 @@ function ligarInterface() {
   $('btAleatorio').onclick = surpreender;
   $('btExportar').onclick = exportar;
   $('btTutorial').onclick = perguntarTutorial;
-  ENQUADRAMENTOS.forEach(enq => $('abasExportar').append(criarElemento('button', {
-    type: 'button', className: 'aba', role: 'tab', textContent: enq.rotulo, onclick: () => { montarPersonagem(); mostrarEnquadramento(enq.id); desenharTudo(); }
-  })));
-  $('abasExportar').querySelectorAll('button').forEach((aba, i) => { aba.dataset.id = ENQUADRAMENTOS[i].id; });
   $('botaoDev').onclick = alternarDesenvolvedor;
   $('btTodas').onclick = alternarTodas;
-  $('btFecharModal').onclick = fecharModal;
-  $('modalExportar').onclick = evento => { if (evento.target.id === 'modalExportar') fecharModal(); };   // clicou fora da caixa
+  ligarJanelaDeExportar();
 
-  canvasTela.addEventListener('pointerdown', comecarArraste);
+  canvasTela.addEventListener('pointerdown', evento => comecarArraste(evento, camera, definirZoom));
   window.addEventListener('pointermove', moverArraste);
-  window.addEventListener('pointerup', () => { arraste.ativo = false; });
+  window.addEventListener('pointerup', terminarArraste);
+  window.addEventListener('pointercancel', terminarArraste);   // o celular interrompeu o toque (ligação, gesto do sistema...)
   canvasTela.addEventListener('wheel', zoomPelaRodinha, { passive: false });   // passive: false deixa cancelar a rolagem da página
   canvasTela.addEventListener('dblclick', resetarCamera);
   $('barraZoom').max = ZOOMS.length - 1;
@@ -1768,7 +1937,7 @@ function ligarInterface() {
   $('btZoomMais').onclick = () => andarZoom(1);
   $('btCentralizar').onclick = resetarCamera;
 
-  document.querySelectorAll('.fundo-bt').forEach(botao => { botao.onclick = () => definirFundo(botao.dataset.fundo); });
+  document.querySelectorAll('.barra-palco .fundo-bt').forEach(botao => { botao.onclick = () => definirFundo(botao.dataset.fundo); });
   $('chaveReflexo').onchange = () => definirReflexo($('chaveReflexo').checked);
   aplicarTema(temaInicial());
   document.addEventListener('keydown', atalhosDoTeclado);
@@ -1883,7 +2052,7 @@ function medirOsPes() {
 function pintarSombraNoChao(pincel, pes) {
 /*
   \ SERVE PARA: Pintar uma sombrinha embaixo dos pés do personagem, no chão do fundo 'Tirinha' (0-06-013).
-  \ Ela é só do quadro: não entra no PNG exportado nem nas miniaturas, e nenhum pixel do personagem muda.
+  \ Ela é só da cena (o quadro e a imagem exportada): não aparece nas miniaturas, e nenhum pixel do personagem muda.
   \ COMO FUNCIONA: uma "pílula" de 2 linhas, com o pincel que já está com o zoom e a câmera do quadro: a de cima, na
   \ altura da sola, passa 3 pixels de cada lado (fica atrás dos pés, só as pontas aparecem); a de baixo passa 2.
   \ RECEBE: o pincel do quadro e a medida dos pés (medirOsPes). Sem medida, não pinta.
@@ -1897,20 +2066,20 @@ function pintarSombraNoChao(pincel, pes) {
 const FORCA_DO_REFLEXO = 0.5;
 /* \ SERVE PARA: A opacidade do reflexo no chão: 0 = invisível, 1 = igual ao personagem. */
 
-function pintarReflexo(pincel, pes) {
+function pintarReflexo(pincel, folha, pes) {
 /*
   \ SERVE PARA: Pintar o reflexo do personagem no chão, como num piso molhado (chave 'Reflexo', em qualquer fundo).
-  \ Ele é só do quadro: não entra no PNG exportado nem nas miniaturas.
+  \ Ele é só da cena (o quadro e a imagem exportada): não aparece nas miniaturas.
   \ COMO FUNCIONA: vira a folha de cabeça para baixo (scale(1, -1)) logo abaixo da sola dos pés, para o reflexo começar
   \ encostado no sapato, e a pinta meio transparente. Se o personagem está com opacidade, o reflexo acompanha.
-  \ RECEBE: o pincel do quadro, já com a câmera, e a medida dos pés (medirOsPes). Sem medida, não pinta.
+  \ RECEBE: o pincel, já com a câmera, a folha 64x64 com o personagem e a medida dos pés (medirOsPes). Sem medida, não pinta.
 */
   if (!pes) return;
   pincel.save();
   pincel.globalAlpha = FORCA_DO_REFLEXO * opacidadeDoPersonagem;
   pincel.translate(0, 2 * (pes.sola + 1));
   pincel.scale(1, -1);
-  pincel.drawImage(canvasReflexo, 0, 0);
+  pincel.drawImage(folha, 0, 0);
   pincel.restore();
 }
 
@@ -1922,15 +2091,20 @@ function definirReflexo(ligado) {
   desenharTudo();
 }
 
-function definirFundo(fundo) {
-/* \ SERVE PARA: Trocar o fundo do quadro ('tirinha', 'verde' ou 'transparente'), marcar o botão certo, salvar e redesenhar. */
-  fundoAtual = fundo;
-  $('quadro').dataset.fundo = fundo;
-  document.querySelectorAll('.fundo-bt').forEach(botao => {
+function marcarFundo(seletor, fundo) {
+/* \ SERVE PARA: Deixar marcado só o botão do fundo escolhido (no quadro e na janela de exportar). seletor = quais botões olhar. */
+  document.querySelectorAll(seletor).forEach(botao => {
     const ligado = botao.dataset.fundo === fundo;
     botao.classList.toggle('ativo', ligado);
     botao.setAttribute('aria-checked', ligado ? 'true' : 'false');
   });
+}
+
+function definirFundo(fundo) {
+/* \ SERVE PARA: Trocar o fundo do quadro ('tirinha', 'verde' ou 'transparente'), marcar o botão certo, salvar e redesenhar. */
+  fundoAtual = fundo;
+  $('quadro').dataset.fundo = fundo;
+  marcarFundo('.barra-palco .fundo-bt', fundo);
   salvarLocal();
   desenharTudo();
 }
@@ -1938,22 +2112,32 @@ function definirFundo(fundo) {
 
 // ---------- Câmera: zoom e arraste ----------
 
+function mostrarZoom(idBarra, idTexto, zoom) {
+/* \ SERVE PARA: Pôr a barra e o texto de um zoom no valor certo (a barra do quadro e a da janela de exportar). */
+  const texto = String(zoom).replace('.', ',') + 'x';
+  $(idBarra).value = ZOOMS.indexOf(zoom);
+  $(idBarra).setAttribute('aria-valuetext', texto);   // o leitor de tela diz '0,5x', e não a posição na lista
+  $(idTexto).textContent = texto;
+}
+
+function zoomVizinho(zoom, passo) {
+/* \ SERVE PARA: O próximo degrau da lista ZOOMS: mais perto (passo 1) ou mais longe (passo -1), sem passar das pontas. */
+  return ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + passo))];
+}
+
 function definirZoom(zoom) {
 /*
-  \ SERVE PARA: A ÚNICA função que muda o zoom (rodinha, barra, botões + e -).
+  \ SERVE PARA: A ÚNICA função que muda o zoom do quadro (rodinha, pinça, barra, botões + e -).
   \ RECEBE: um dos ZOOMS. Atualiza a barra (que guarda a posição na lista) e o texto ('2x', '0,5x') e redesenha.
 */
   camera.zoom = zoom;
-  const texto = String(zoom).replace('.', ',') + 'x';
-  $('barraZoom').value = ZOOMS.indexOf(zoom);
-  $('barraZoom').setAttribute('aria-valuetext', texto);   // o leitor de tela diz '0,5x', e não a posição na lista
-  $('labelZoom').textContent = texto;
+  mostrarZoom('barraZoom', 'labelZoom', zoom);
   desenharTudo();
 }
 
 function andarZoom(passo) {
 /* \ SERVE PARA: Aproximar (1) ou afastar (-1) um degrau da lista ZOOMS, sem passar das pontas. */
-  definirZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(camera.zoom) + passo))]);
+  definirZoom(zoomVizinho(camera.zoom, passo));
 }
 
 function resetarCamera() {
@@ -1963,27 +2147,89 @@ function resetarCamera() {
   definirZoom(1);
 }
 
-function comecarArraste(evento) {
-/* \ SERVE PARA: Apertou o botão do mouse (ou encostou o dedo) no quadro: começa o arraste e anota onde. */
-  arraste.ativo = true;
+const dedos = new Map();
+/* \ SERVE PARA: Os dedos que estão no quadro (ou na imagem da janela de exportar) agora (o mouse conta como um): o número de cada um e a posição { x, y } na tela. */
+
+let pinca = null;
+/*
+  \ SERVE PARA: O zoom de pinça em andamento, ou null: { distancia, zoom, planoX, planoY }.
+  \   distancia, zoom : a distância entre os dedos e o zoom no começo do gesto.
+  \   planoX, planoY  : o ponto do desenho que estava no meio dos dois dedos (ele continua ali enquanto o zoom muda).
+*/
+
+function medirDedos() {
+/* \ SERVE PARA: A distância entre os dois dedos e o meio deles, medido do centro da folha, em pixels do personagem no 1x. */
+  const [a, b] = [...dedos.values()], quadro = arraste.folha.getBoundingClientRect(), tamanhoPixel = quadro.width / 64;
+  return {
+    distancia: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+    meioX: ((a.x + b.x) / 2 - quadro.left) / tamanhoPixel - 32,
+    meioY: ((a.y + b.y) / 2 - quadro.top) / tamanhoPixel - 32
+  };
+}
+
+function comecarArraste(evento, qualCamera, mudarZoom) {
+/*
+  \ SERVE PARA: Apertou o botão do mouse (ou encostou o dedo) no quadro ou na imagem da janela de exportar: começa o arraste e anota onde.
+  \ Com o segundo dedo, o arraste vira pinça. Do terceiro dedo em diante, não faz nada.
+  \ RECEBE: o evento, a câmera que vai se mexer (a do quadro ou a da janela) e a função que põe o zoom nela e redesenha.
+*/
+  if (dedos.size >= 2) return;
+  Object.assign(arraste, { folha: evento.currentTarget, camera: qualCamera, mudarZoom: mudarZoom });
+  dedos.set(evento.pointerId, { x: evento.clientX, y: evento.clientY });
+  arraste.ativo = dedos.size === 1;
   arraste.ultimoX = evento.clientX;
   arraste.ultimoY = evento.clientY;
+  if (dedos.size === 2) {
+    const agora = medirDedos();
+    pinca = { distancia: agora.distancia, zoom: qualCamera.zoom, planoX: qualCamera.focoX + agora.meioX / qualCamera.zoom, planoY: qualCamera.focoY + agora.meioY / qualCamera.zoom };
+  }
+}
+
+function terminarArraste(evento) {
+/* \ SERVE PARA: Soltou o mouse ou levantou um dedo. Se ainda sobrou um dedo da pinça, ele continua arrastando dali, sem pulo. */
+  if (!dedos.delete(evento.pointerId)) return;
+  pinca = null;
+  const [resto] = dedos.values();
+  arraste.ativo = !!resto;
+  if (resto) { arraste.ultimoX = resto.x; arraste.ultimoY = resto.y; }
+}
+
+function moverPinca() {
+/*
+  \ SERVE PARA: O zoom com dois dedos: abrir aproxima, fechar afasta. Mover os dois juntos arrasta o personagem.
+  \ COMO FUNCIONA:
+  \   1. O zoom desejado é o do começo vezes o quanto os dedos abriram ou fecharam.
+  \   2. Usa o mais próximo da lista ZOOMS (comparado pela proporção), para os pixels não deformarem. Só troca se ele
+  \      for claramente melhor que o de agora (10%): assim o zoom não treme com os dedos parados entre dois degraus.
+  \   3. Move o foco para o mesmo ponto do desenho continuar no meio dos dedos.
+*/
+  const agora = medirDedos(), desejado = pinca.zoom * agora.distancia / pinca.distancia;
+  const longe = zoom => Math.abs(Math.log(zoom / desejado));
+  const melhor = ZOOMS.reduce((a, b) => longe(b) < longe(a) ? b : a);
+  const zoom = longe(melhor) < longe(arraste.camera.zoom) - 0.1 ? melhor : arraste.camera.zoom;
+  arraste.camera.focoX = pinca.planoX - agora.meioX / zoom;
+  arraste.camera.focoY = pinca.planoY - agora.meioY / zoom;
+  arraste.mudarZoom(zoom);
 }
 
 function moverArraste(evento) {
 /*
-  \ SERVE PARA: Mover a câmera enquanto arrasta.
+  \ SERVE PARA: Mover a câmera enquanto arrasta (no quadro ou na janela de exportar).
   \ COMO FUNCIONA: o mouse andou N pixels da TELA; dividindo pelo tamanho de um pixel do personagem na tela
   \ (largura do quadro / 64) e pelo zoom, sabemos quantos pixels do PLANO isso vale. A câmera anda ao contrário
   \ do mouse (arrastar para a direita mostra o que está à esquerda).
 */
+  const dedo = dedos.get(evento.pointerId);
+  if (!dedo) return;
+  dedo.x = evento.clientX; dedo.y = evento.clientY;
+  if (pinca) { moverPinca(); return; }
   if (!arraste.ativo) return;
-  const quadro = canvasTela.getBoundingClientRect();
-  camera.focoX -= (evento.clientX - arraste.ultimoX) / (quadro.width / 64) / camera.zoom;
-  camera.focoY -= (evento.clientY - arraste.ultimoY) / (quadro.height / 64) / camera.zoom;
+  const quadro = arraste.folha.getBoundingClientRect();
+  arraste.camera.focoX -= (evento.clientX - arraste.ultimoX) / (quadro.width / 64) / arraste.camera.zoom;
+  arraste.camera.focoY -= (evento.clientY - arraste.ultimoY) / (quadro.height / 64) / arraste.camera.zoom;
   arraste.ultimoX = evento.clientX;
   arraste.ultimoY = evento.clientY;
-  desenharTudo();
+  arraste.mudarZoom(arraste.camera.zoom);
 }
 
 function zoomPelaRodinha(evento) {
@@ -2290,15 +2536,15 @@ const PASSOS_DO_TUTORIAL = [
   { alvo: '#painel',      texto: 'Cada categoria tem os seus cartões. Clique nas miniaturas para mudar o formato e o comprimento de cada parte.',
                           textoCelular: 'Cada categoria tem os seus cartões. Toque nas miniaturas para mudar o formato e o comprimento de cada parte.' },
   { alvo: '#quadro',      texto: 'Este é o seu personagem! Arraste para mover, use a rodinha do mouse para dar zoom e dê dois cliques para centralizar.',
-                          textoCelular: 'Este é o seu personagem! Arraste com o dedo para mover e toque duas vezes para centralizar.' },
+                          textoCelular: 'Este é o seu personagem! Arraste com o dedo para mover, abra ou feche dois dedos para dar zoom e toque duas vezes para centralizar.' },
   { alvo: '.barra-palco', texto: 'Aqui embaixo você aproxima ou afasta o personagem, troca o fundo e liga o reflexo no chão.',
                           textoCelular: 'Aqui embaixo você aproxima ou afasta nos botões de mais e menos, troca o fundo e liga o reflexo no chão.' },
   { alvo: '#btAleatorio', texto: 'Sem ideia? O Surpreenda-me sorteia um personagem novo para você.',
                           textoCelular: 'Sem ideia? Toque no dado e ele sorteia um personagem novo para você.' },
   { alvo: '#btDesfazer',  texto: 'Errou? Use estas setas para desfazer e refazer. No teclado também dá: Ctrl Z desfaz e Ctrl Y refaz.',
                           textoCelular: 'Errou? Use estas setas para desfazer e refazer.' },
-  { alvo: '#btExportar',  texto: 'Quando terminar, exporte o seu personagem em PNG.',
-                          textoCelular: 'Quando terminar, toque na setinha de baixar para salvar o seu personagem em PNG.' },
+  { alvo: '#btExportar',  texto: 'Quando terminar, exporte o seu personagem: dá para escolher o fundo, o tamanho e o que aparece na imagem.',
+                          textoCelular: 'Quando terminar, toque na setinha de baixar para salvar o seu personagem com o fundo que quiser.' },
   { alvo: '#btTutorial',  texto: 'É isso! Se quiser me ouvir de novo, é só clicar aqui. Divirta-se!',
                           textoCelular: 'É isso! Se quiser me ouvir de novo, é só tocar aqui. Divirta-se!' }
 ];
@@ -2481,7 +2727,7 @@ const LOGO_DO_SITE = {
   ]
 };
 /*
-  \ SERVE PARA: Guardar a logo Draw'another World, que aparece no topo do site.
+  \ SERVE PARA: Guardar a logo Draw'another World, que aparece na abertura, no fim da página e na janela de exportar.
   \ COMO FUNCIONA: igual ao MONOGRAMA_DW. Os pixels foram lidos da imagem original (Draw-another-World.jpg), sem redesenhar
   \ nada: 107 de largura x 62 de altura.
   \ O "raw" usa o verde dos botões (8 = --verde, do CSS), com um tom mais escuro no contorno (7) e um mais claro no brilho (9).
@@ -2489,11 +2735,38 @@ const LOGO_DO_SITE = {
   \ 'another' e 'orld' não é pintado ali (pedido do dono). O desenho é o mesmo.
 */
 
-function desenharLogo() {
+function desenharLogos() {
 /*
-  \ SERVE PARA: Desenhar a logo no topo do site, com as cores do tema em uso (quem chama: aplicarTema, ao abrir a página e a cada troca).
+  \ SERVE PARA: Desenhar a logo em todos os lugares do site onde ela aparece (cada <canvas class="logo"> do index.html), com as
+  \ cores do tema em uso. Quem chama: aplicarTema, ao abrir a página e a cada troca de tema.
+  \ Para pôr a logo em mais um lugar, basta criar outro <canvas class="logo">: o tamanho é a variável --escala, no CSS.
 */
-  desenharLinhasDePixels($('logoDoSite'), LOGO_DO_SITE.linhas, document.documentElement.dataset.theme === 'dark' ? LOGO_DO_SITE.coresNoEscuro : LOGO_DO_SITE.cores);
+  const cores = document.documentElement.dataset.theme === 'dark' ? LOGO_DO_SITE.coresNoEscuro : LOGO_DO_SITE.cores;
+  document.querySelectorAll('canvas.logo').forEach(folha => desenharLinhasDePixels(folha, LOGO_DO_SITE.linhas, cores));
+}
+
+const TEMPO_DA_ABERTURA = 1100;
+/* \ SERVE PARA: Quantos milésimos de segundo a tela de abertura fica parada antes de sumir (1000 = 1 segundo). */
+
+function encerrarAbertura(depois) {
+/*
+  \ SERVE PARA: Tirar a tela de abertura (a logo grande) e só então começar as falas ('depois' é o que roda no fim).
+  \ ETAPAS:
+  \   1. Espera TEMPO_DA_ABERTURA. Um toque, clique ou tecla pula a espera.
+  \   2. A classe 'saindo' faz a tela clarear aos poucos (CSS); em seguida ela é apagada da página e 'depois' roda.
+*/
+  const abertura = $('abertura');
+  let saiu = false;
+  const sair = () => {
+    if (saiu) return;
+    saiu = true;
+    document.removeEventListener('keydown', sair);
+    abertura.classList.add('saindo');
+    setTimeout(() => { abertura.remove(); depois(); }, 300);   // 300 = a duração do 'saindo' no CSS
+  };
+  abertura.addEventListener('pointerdown', sair);
+  document.addEventListener('keydown', sair);
+  setTimeout(sair, TEMPO_DA_ABERTURA);
 }
 
 function porIconeNaAba() {
@@ -2752,10 +3025,12 @@ function iniciarPagina() {
   desenharLinhasDePixels($('marcaDagua'), MONOGRAMA_DW.linhas, MONOGRAMA_DW.cores);   // 8. a marca d'água DW no canto do quadro (só uma vez: ela não muda)
   porIconeNaAba();          // 9. o monograma na aba do navegador
 
-  if (usuarioJaRespondeuTutorial()) setTimeout(() => falar(sortearFala(FALAS.inicio), true), 500);
-  else setTimeout(perguntarTutorial, 500);
+  encerrarAbertura(() => {  // 10. a tela de abertura sai e alguém fala
+    if (usuarioJaRespondeuTutorial()) falar(sortearFala(FALAS.inicio), true);
+    else perguntarTutorial();
+  });
   /* \ Usuário novo (nunca respondeu à pergunta do tutorial): o Dw aparece e pergunta se ele quer ver o tutorial.
-     \ Quem já respondeu vê só a fala de boas-vindas do personagem (o oi vem meio segundo depois de abrir). */
+     \ Quem já respondeu vê só a fala de boas-vindas do personagem (o oi vem quando a tela de abertura sai). */
 }
 
 document.addEventListener('DOMContentLoaded', iniciarPagina);

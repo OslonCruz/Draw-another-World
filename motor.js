@@ -178,8 +178,11 @@ const camera = { zoom: 1, focoX: 32, focoY: 32 };
   \   focoX, focoY : o ponto do plano 64x64 que fica no MEIO do quadro (começa no centro, 32 e 32).
 */
 
-const arraste = { ativo: false, ultimoX: 0, ultimoY: 0 };
-/* \ SERVE PARA: O arraste da câmera com o mouse: se o botão está apertado e onde o mouse estava no último movimento. */
+const arraste = { ativo: false, ultimoX: 0, ultimoY: 0, folha: null, camera: null, mudarZoom: null };
+/*
+  \ SERVE PARA: O arraste com o mouse ou o dedo: se está acontecendo, onde o mouse estava no último movimento, em qual folha
+  \ ele começou (o quadro ou a janela de exportar), a câmera dela e a função que põe o zoom e redesenha.
+*/
 
 let atualizadoresDoPainel = [];
 /* \ SERVE PARA: Uma função por pedaço do painel que precisa se atualizar quando o personagem muda (valores, botões ativos...). */
@@ -235,12 +238,15 @@ ctxTela.imageSmoothingEnabled = false;
 const { folha: canvasMontagem, pincel: ctxMontagem } = criarFolha64();
 /*
   \ A folha de MONTAGEM: o personagem é montado aqui, parte por parte, no tamanho real (64x64).
-  \ Depois a câmera copia esta folha para a tela. As miniaturas e o PNG exportado também saem daqui.
+  \ Depois a câmera copia esta folha para a tela. As miniaturas e a imagem exportada também saem daqui.
   \ (A escrita "const { folha: a, pincel: b } = ..." pega os dois campos do objeto e dá nomes novos para eles.)
 */
 
 const { folha: canvasReflexo, pincel: ctxReflexo } = criarFolha64();
 /* \ Uma cópia do personagem montado, sem as marcas do editor: é ela que aparece de cabeça para baixo no reflexo. */
+
+const { folha: personagemExportado, pincel: pincelExportado } = criarFolha64();
+/* \ Outra cópia do personagem, feita ao abrir a janela de exportar: assim, mover a imagem não precisa montar tudo de novo. */
 
 const { folha: canvasRealce, pincel: ctxRealce } = criarFolha64();
 const { folha: canvasMascara, pincel: ctxMascara } = criarFolha64();
@@ -604,9 +610,16 @@ function rotuloDoEstilo(nome, id) {
   return estilo.rotulo || id;
 }
 
+const memoriaDeNomes = new Map();
+/* \ SERVE PARA: (0-07-002) Os nomes já procurados por nomeDaParte (objeto da parte -> nome). A procura passava por todas as peças de todos os itens, milhares de vezes por desenho. */
+
 function nomeDaParte(parte) {
 /* \ SERVE PARA: O nome (a chave em PARTES) de um objeto de parte. Ex.: o objeto do peito -> 'peito'. */
-  return Object.keys(PARTES).find(nome => PARTES[nome] === parte) || null;
+  const guardado = memoriaDeNomes.get(parte);
+  if (guardado && PARTES[guardado] === parte) return guardado;
+  const achado = Object.keys(PARTES).find(nome => PARTES[nome] === parte) || null;
+  if (achado) memoriaDeNomes.set(parte, achado);
+  return achado;
 }
 
 function desenhoDaPeca(peca, nivel) {
@@ -1142,9 +1155,17 @@ function curvaDoCinto() {
     for (let y = Math.min(...linhasDoAbdomen); y <= ultima + 3; y++) if (naCalca(x, y) && !coberto(x, y)) return y;
     return Infinity;
   };
-  const meio = Math.round((abdomen[ultima][0] + abdomen[ultima][1]) / 2), curva = { [meio]: borda(meio) };
+  const meio = Math.round((abdomen[ultima][0] + abdomen[ultima][1]) / 2), curva = {};
+  if (borda(meio) < Infinity) curva[meio] = borda(meio);
   [-1, 1].forEach(lado => {
-    for (let x = meio + lado; borda(x) <= curva[x - lado]; x += lado) curva[x] = Math.max(borda(x), curva[x - lado] - 1);
+    let x = meio + lado;
+    if (curva[meio] === undefined) {   // o meio é o vão entre as pernas: começa na primeira coluna que tem calça (0-07-002: antes a conta não acabava e o site travava)
+      while (borda(x) === Infinity && x > 0 && x < 63) x += lado;
+      if (borda(x) === Infinity) return;
+      curva[x] = borda(x);
+      x += lado;
+    }
+    for (; borda(x) <= curva[x - lado]; x += lado) curva[x] = Math.max(borda(x), curva[x - lado] - 1);
   });
   if (barrigaSobreACalca()) {
     const colunas = Object.keys(curva).map(Number), esquerda = Math.min(...colunas), direita = Math.max(...colunas);
@@ -1288,9 +1309,10 @@ function desenhoDaGola(nome) {
     const vao = temGravata && minha && vaos[linha - minha[1]];
     return !!vao && coluna - minha[0] >= vao[0] && coluna - minha[0] <= vao[1];
   };
+  const mapaGola = mapaDaGola(), tecido = mapaDaParte('peito');   // iguais para todos os pixels: calculados uma vez só (0-07-002)
   const temPeito = (coluna, linha) => {
     if (PARTES[nome].cresceCom) return true;
-    const naTela = mapaDaGola().mapY(linha), tecido = mapaDaParte('peito');   // a gola não estica e o peito sim: procura a linha do peito que está embaixo dela
+    const naTela = mapaGola.mapY(linha);   // a gola não estica e o peito sim: procura a linha do peito que está embaixo dela
     const doPeito = peito.linhas.findIndex((_, i) => naTela >= tecido.mapY(peito.y + i) && naTela <= tecido.mapY(peito.y + i) + (tecido.extras[peito.y + i] || 0));
     const celulas = doPeito < 0 ? [] : celulasDaLinha(peito.linhas[doPeito]);
     return celulas[coluna - peito.x] !== undefined && !pixelVazio(celulas[coluna - peito.x]);
@@ -1380,7 +1402,7 @@ function desenharAncoras(nome) {
 
 function montarPersonagem() {
 /*
-  \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelo quadro, pelas miniaturas e pelo PNG).
+  \ SERVE PARA: Deixar na folha de montagem só o personagem, sem marcas do editor (usado pelo quadro, pelas miniaturas e pela imagem exportada).
   \ O personagem sai com as cores do horário do dia escolhido no Cenário (veja paletaNoHorario).
 */
   ctxMontagem.clearRect(0, 0, 64, 64);
@@ -1462,7 +1484,7 @@ function montarVista() {
 /*
   \ SERVE PARA: Deixar na folha de montagem o personagem virado para a vista de agora (vistaAtual).
   \ Na primeira vista é o personagem de sempre (montarPersonagem). Nas outras é o manequim masculino normal.
-  \ Só o quadro usa esta função: as miniaturas e o PNG exportado continuam na vista de sempre.
+  \ Só o quadro usa esta função: as miniaturas e a imagem exportada continuam na vista de sempre.
 */
   if (vistaAtual === VISTAS[0]) { montarPersonagem(); return; }
   ctxMontagem.clearRect(0, 0, 64, 64);
@@ -1477,6 +1499,45 @@ function editorAberto() {
   return !!(editor.painel && !editor.painel.hidden);
 }
 
+function ladoDaFolha(zoom) {
+/* \ SERVE PARA: O lado da folha em que a cena é pintada: 64 de perto, e mais do que isso de longe (ex.: 128 no 0,5x). */
+  return Math.round(64 / Math.min(1, zoom));
+}
+
+function apontarCamera(pincel, lado, alvo) {
+/*
+  \ SERVE PARA: Deixar um pincel com o zoom e o foco de uma câmera ({ zoom, focoX, focoY }): o ponto do foco cai no meio da folha.
+  \ De longe (zoom menor que 1x) o pincel não encolhe nada: é a folha que é maior (ladoDaFolha).
+*/
+  pincel.translate(lado / 2, lado / 2);
+  pincel.scale(Math.max(1, alvo.zoom), Math.max(1, alvo.zoom));
+  pincel.translate(-Math.round(alvo.focoX), -Math.round(alvo.focoY));
+}
+
+function pintarCena(pincel, cena) {
+/*
+  \ SERVE PARA: Pintar o fundo, o reflexo (ou a sombra) e o personagem, com o pincel já apontado pela câmera (apontarCamera).
+  \ É a ÚNICA função que pinta a cena: o quadro e a janela de exportar usam esta, então os dois saem iguais.
+  \ RECEBE a cena:
+  \   fundo      : um dos FUNDOS, ou 'cor' (a cor livre da janela de exportar, que vem em 'cor');
+  \   reflexo    : true ou false. Com o reflexo, a sombra no chão some: é um ou outro;
+  \   personagem : a folha 64x64 com o personagem montado; semMarcas: a folha que vira o reflexo (sem as marcas do editor);
+  \   pes        : a medida dos pés (medirOsPes).
+*/
+  const coresDoFundo = horarioEscolhido().fundos;          // as cores do fundo mudam com o horário do dia
+  if (cena.fundo !== 'transparente') {                     // 'transparente': não pinta fundo (o CSS mostra o xadrez)
+    pincel.fillStyle = cena.fundo === 'tirinha' ? coresDoFundo.parede : cena.fundo === 'verde' ? coresDoFundo.verde : cena.cor;
+    pincel.fillRect(-400, -400, 864, 864);
+  }
+  if (cena.fundo === 'tirinha') {
+    pincel.fillStyle = coresDoFundo.chao;
+    pincel.fillRect(-400, CHAO_Y, 864, 500);
+  }
+  if (cena.reflexo) pintarReflexo(pincel, cena.semMarcas, cena.pes);
+  else if (cena.fundo === 'tirinha') pintarSombraNoChao(pincel, cena.pes);   // a sombrinha embaixo dos pés
+  carimbarPersonagem(pincel, cena.personagem);
+}
+
 function desenharTudo() {
 /*
   \ SERVE PARA: Redesenhar o quadro inteiro, sempre do zero, a partir das matrizes.
@@ -1487,12 +1548,11 @@ function desenharTudo() {
   \   4. A câmera: leva o ponto (0,0) ao centro, aplica o zoom e recua até o foco.
   \      Conta da câmera: posição na tela = (ponto - foco) x zoom + 32.
   \      De longe (zoom menor que 1x), a folha da tela é que cresce (ex.: 128x128 no 0,5x): nenhum pixel do personagem se perde.
-  \   5. Pinta o fundo (parede e chão da tirinha, ou verde, nas cores do horário do dia), o reflexo (se a chave está ligada,
-  \      em qualquer fundo), a sombra no chão (só na tirinha e sem o reflexo),
-  \      carimba o personagem e, se houver, o realce por cima.
+  \   5. Pinta a cena (pintarCena: fundo, reflexo ou sombra, e o personagem) e, se houver, o realce por cima.
+  \      A janela de exportar usa as mesmas funções (apontarCamera e pintarCena): por isso a imagem sai igual ao quadro.
   \   6. Se o balão de fala está aberto, reposiciona o risquinho (o personagem ou a câmera podem ter mudado).
 */
-  const ladoDaTela = Math.round(64 / Math.min(1, camera.zoom));   // quantos pixels do desenho cabem na folha da tela
+  const ladoDaTela = ladoDaFolha(camera.zoom);   // quantos pixels do desenho cabem na folha da tela
   if (canvasTela.width !== ladoDaTela) {
     canvasTela.width = canvasTela.height = ladoDaTela;
     ctxTela.imageSmoothingEnabled = false;                 // mudar o tamanho de um canvas apaga as opções do pincel
@@ -1516,24 +1576,8 @@ function desenharTudo() {
   if (editorAberto() && editor.verAncoras) desenharAncoras(editor.parte);
 
   ctxTela.save();                                          // guarda o pincel "limpo" (sem zoom)
-  ctxTela.translate(ladoDaTela / 2, ladoDaTela / 2);
-  ctxTela.scale(Math.max(1, camera.zoom), Math.max(1, camera.zoom));
-  ctxTela.translate(-Math.round(camera.focoX), -Math.round(camera.focoY));
-
-  const coresDoFundo = horarioEscolhido().fundos;           // as cores do fundo mudam com o horário do dia
-  if (fundoAtual === 'tirinha') {
-    ctxTela.fillStyle = coresDoFundo.parede;
-    ctxTela.fillRect(-400, -400, 864, 864);
-    ctxTela.fillStyle = coresDoFundo.chao;
-    ctxTela.fillRect(-400, CHAO_Y, 864, 500);
-  } else if (fundoAtual === 'verde') {
-    ctxTela.fillStyle = coresDoFundo.verde;
-    ctxTela.fillRect(-400, -400, 864, 864);
-  }                                                        // 'transparente': não pinta fundo (o CSS mostra o xadrez)
-  if (reflexoLigado) pintarReflexo(ctxTela, pes);          // com o reflexo, a sombra some: é um ou outro
-  else if (fundoAtual === 'tirinha') pintarSombraNoChao(ctxTela, pes);   // a sombrinha embaixo dos pés (veja pintarSombraNoChao)
-
-  carimbarPersonagem(ctxTela, { x: 0, y: 0, lado: 64 }, 64);
+  apontarCamera(ctxTela, ladoDaTela, camera);
+  pintarCena(ctxTela, { fundo: fundoAtual, reflexo: reflexoLigado, personagem: canvasMontagem, semMarcas: canvasReflexo, pes: pes });
   if (forcaRealce > 0) {
     ctxTela.globalAlpha = forcaRealce;
     ctxTela.drawImage(canvasRealce, 0, 0);

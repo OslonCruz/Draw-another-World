@@ -202,11 +202,11 @@ function parteNoPonto(x, y) {
 function ligarCliqueNoPersonagem() {
 /*
   \ SERVE PARA: No modo Desenvolvedor, clicar numa parte do personagem abre essa parte. Arrastar continua movendo a câmera:
-  \ só conta como clique se o mouse andou menos de 4 pixels da tela.
+  \ só conta como clique se o mouse andou menos de 4 pixels da tela. O segundo dedo de uma pinça não conta (isPrimary).
   \ A conta do ponto é o contrário da câmera de desenharTudo: plano = (tela - 32) / zoom + foco.
 */
   let inicio = null;
-  canvasTela.addEventListener('pointerdown', evento => { inicio = evento.button === 0 ? [evento.clientX, evento.clientY] : null; });
+  canvasTela.addEventListener('pointerdown', evento => { inicio = evento.button === 0 && evento.isPrimary ? [evento.clientX, evento.clientY] : null; });
   canvasTela.addEventListener('pointerup', evento => {
     if (!editorAberto() || !inicio || Math.hypot(evento.clientX - inicio[0], evento.clientY - inicio[1]) >= 4) return;
     const quadro = canvasTela.getBoundingClientRect();
@@ -2330,7 +2330,7 @@ function alternarDesenvolvedor() {
   if (ligar) editor.lugarDoPalco.append(palco); else $('app').insertBefore(palco, editor.painel);
   if (!ligar && vistaAtual !== VISTAS[0]) definirVista(VISTAS[0]);   // fora do modo Desenvolvedor o personagem fica sempre na vista normal
   if (ligar) { atualizarListaDoEditor(); editor.nivel = String(nivelEmUso(editor.parte)); carregarMatriz(); }
-  else atualizarTela();   // o painel do criador mostra o que foi desenhado
+  else { versaoDosDesenhos++; atualizarTela(); }   // o painel do criador mostra o que foi desenhado (as fotos guardadas não valem mais)
   aplicarMatriz(false);   // liga ou desliga o retângulo verde e redesenha
   window.scrollTo(0, 0);
   if (!ligar) return;

@@ -119,17 +119,41 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   align-items: center;             /* alinha os filhos pelo meio, na vertical */
   justify-content: space-between;  /* empurra o título para a esquerda e os botões para a direita */
   gap: 12px 24px;     /* espaço entre os filhos: 12px entre linhas, 24px entre colunas */
-  padding: 8px max(2vw, 16px);
+  padding: 12px max(2vw, 16px);
   /* \ padding = espaço INTERNO. vw = 1% da largura da tela. max() escolhe o maior: 2% da tela, mas nunca menos de 16px. */
   background: var(--papel);
   border-bottom: 3px solid var(--ink);   /* a linha de tinta embaixo do cabeçalho */
 }
-.marca { display: flex; align-items: center; gap: 16px; }
-.marca h1 { margin: 0; }
-.logo { display: block; width: 107px; height: 62px; image-rendering: pixelated; }   /* 1 pixel do desenho = 1 pixel da tela: a logo fica nítida */
-.marca p { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.marca h1 { font: 700 27px/1.05 var(--titulo); margin: 0; }
+.marca h1 span { color: var(--verde-texto); }   /* só o apóstrofo fica verde */
+.marca p { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--ink2); }
 /* \ margin com 3 valores: cima | lados | baixo. */
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- A logo Draw'another World ----------
+   \ --escala: quantos pixels da tela cada pixel do desenho ocupa. Use só números inteiros, para a logo não borrar. */
+.logo { --escala: 2; display: block; width: calc(107px * var(--escala)); height: calc(62px * var(--escala)); margin: 0 auto; image-rendering: pixelated; }
+.rodape { padding: 0 16px 40px; }
+#logoExportar { margin-top: 16px; }
+
+/* ---------- Tela de abertura ---------- */
+.abertura {
+  position: fixed;
+  inset: 0;
+  z-index: 60;                        /* por cima de tudo, até das janelas */
+  display: grid;
+  place-content: center;
+  gap: 24px;
+  background: var(--bg);
+  text-align: center;
+  animation: abertura-sai .3s 8s forwards;   /* segurança: se o script falhar, ela sai sozinha depois de 8 segundos */
+}
+.abertura .logo { --escala: 5; }
+.abertura p { margin: 0; font: 600 20px var(--titulo); color: var(--ink2); }
+.abertura.saindo { animation: abertura-sai .3s forwards; }
+@keyframes abertura-sai { to { opacity: 0; visibility: hidden; } }
+@media (max-width: 720px) { .abertura .logo { --escala: 3; } }
+@media (max-width: 340px) { .abertura .logo { --escala: 2; } }
 
 
 /* =============================================================================
@@ -775,22 +799,52 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   background: rgba(20, 18, 32, .55);  /* rgba = cor com transparência (.55 = 55%): escurece o fundo */
 }
 .modal-caixa {
-  width: min(460px, 100%);
+  width: min(880px, 100%);
   background: var(--papel);
   border: 3px solid var(--ink);
   border-radius: 14px;
   box-shadow: 8px 8px 0 var(--sombra);
   padding: 20px;
+  max-height: calc(100vh - 32px);     /* em tela baixa, a janela não passa da tela: o conteúdo dela rola */
+  overflow-y: auto;
 }
 .modal-caixa h2 { font: 700 28px var(--titulo); margin: 0 0 12px; }
-.modal-img {
+.modal-caixa h3 { font: 600 16px var(--titulo); margin: 12px 0 6px; }
+.exp-opcoes h3:first-child { margin-top: 0; }
+.exp-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }   /* a imagem de um lado, as opções do outro */
+.exp-opcoes { grid-column: 2; grid-row: 1 / span 2; }   /* ocupa as duas linhas: a imagem e, embaixo dela, a logo */
+.exp-opcoes .abas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.exp-opcoes .aba { min-height: 44px; padding: 6px 2px; border-width: 2px; font-size: 14px; }
+.exp-previa { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.exp-previa .modal-dica { margin: 0; }
+.exp-folha {
+  /* \ A imagem que vai ser baixada, por cima de um xadrez (aparece só quando o fundo é transparente). */
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
   background-color: #f4f4f4;
   background-image: conic-gradient(#e2e2e2 25%, #f4f4f4 0 50%, #e2e2e2 0 75%, #f4f4f4 0);
-  background-size: 24px 24px;
+  background-size: 6.25% 6.25%;
   border: 2px solid var(--ink);
   border-radius: 8px;
+  image-rendering: pixelated;
+  cursor: grab;
+  touch-action: none;                 /* arrastar o dedo move o personagem em vez de rolar a janela */
 }
-.modal-img img { display: block; width: 100%; image-rendering: pixelated; }
+.exp-folha:active { cursor: grabbing; }
+.exp-folha:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+.exp-fundos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.exp-cor { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 600; }
+.exp-cor[hidden] { display: none; }    /* o display: flex venceria o hidden do HTML */
+.exp-opcoes .chave { margin-top: 4px; }
+@media (max-width: 720px) {
+  .modal { padding: 8px; }
+  .modal-caixa { max-height: calc(100dvh - 16px); padding: 14px; border-width: 2px; box-shadow: none; }
+  .exp-colunas { grid-template-columns: minmax(0, 1fr); gap: 12px; }   /* no celular, a imagem em cima e as opções embaixo */
+  .exp-opcoes { grid-column: 1; grid-row: auto; }
+  #opcoesTamanho { grid-template-columns: 1fr 1fr; }
+  .exp-folha { width: min(100%, 38dvh); }
+}
 .modal-dica { font-size: 14px; color: var(--ink2); }
 .modal-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -1155,8 +1209,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
     white-space: nowrap;
   }
 
-  /* --- Topo: sem subtítulo; todos os botões viram quadrados só com ícone --- */
+  /* --- Topo: título menor, sem subtítulo; todos os botões viram quadrados só com ícone --- */
   .topo { position: static; padding: 8px 12px; gap: 6px; }   /* no celular o cabeçalho rola junto, para sobrar espaço */
+  .marca h1 { font-size: 19px; }
   .marca p { display: none; }
   .acoes { width: 100%; justify-content: space-between; gap: 4px; }   /* espalha os ícones pela largura toda */
   .acoes .bt { width: 40px; min-height: 40px; padding: 0; }
@@ -1223,15 +1278,16 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .pulo, .balao.entra { animation: none; }
   .mini, .bt, .seta::before { transition: none; }
 }
-/* --- Abas da janela de exportação (Corpo / Rosto 2x / Rosto 3x) ---
-   \ SERVE PARA: Trocar o enquadramento da imagem exportada. A aba escolhida (aria-selected="true") fica com o fundo verde. */
+/* --- Botões de escolha (as guias do editor e as opções da janela de exportar) ---
+   \ SERVE PARA: Escolher uma opção entre várias. A escolhida (aria-selected ou aria-checked) fica com o fundo verde. */
 .abas { display: flex; gap: 8px; flex-wrap: wrap; }
 .aba {
   font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer;
   background: var(--card, transparent); color: inherit;
   border: 3px solid var(--ink, #1b1b2b); border-radius: 8px;
 }
-.aba[aria-selected="true"] { background: var(--verde); color: #13240c; }
+.aba[aria-selected="true"], .aba[aria-checked="true"] { background: var(--verde); color: #13240c; }
+.aba:disabled { opacity: .4; cursor: default; }
 
 /* --- Cor das partes (olhos, sobrancelhas, boca) ---
    \ SERVE PARA: A linha de cor do cartão: amostras redondas, o seletor livre e o botão Padrão. A amostra .ativa tem anel. */
