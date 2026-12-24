@@ -82,8 +82,8 @@ const CATEGORIAS = [
   { id: 'cabeca',     nome: 'Cabeça',     desc: 'O formato da cabeça, acima e abaixo dos olhos.', grupos: ['testa', 'orelhas', 'bochecha'] },
   { id: 'rosto',      nome: 'Rosto',      desc: 'Olhos, sobrancelhas, nariz, boca e expressões.', grupos: ['olhos', 'sobrancelhas', 'nariz', 'boca'], expressoes: true },
   { id: 'cabelo',     nome: 'Cabelo',     desc: 'Cortes, volumes e franjas.', tipo: 'itens' },
-  { id: 'barba',      nome: 'Barba',      desc: 'Bigodes, cavanhaques e barbas cheias.', bloqueado: true },
-  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele, a cor do cabelo e a opacidade do personagem.', tipo: 'cor' },
+  { id: 'barba',      nome: 'Barba',      desc: 'Barbas, bigodes e detalhes do rosto, como as sardas.', tipo: 'itens', noFeminino: { nome: 'Maquiagem', desc: 'Sardas, manchas e outros detalhes do rosto.' } },
+  { id: 'cor',        nome: 'Cor',        desc: 'O tom de pele, a cor do cabelo e da barba e a opacidade do personagem.', tipo: 'cor' },
   { id: 'roupas',     nome: 'Roupas',     desc: 'Camisetas, calças, sapatos e uniformes.', tipo: 'itens' },
   { id: 'acessorios', nome: 'Acessórios', desc: 'Óculos, chapéus, controles e outros itens.', tipo: 'itens' },
   { id: 'cenario',    nome: 'Cenário',    desc: 'A hora do dia da cena: manhã, meio-dia, tarde ou noite.', tipo: 'cenario' },
@@ -99,13 +99,14 @@ const CATEGORIAS = [
   \                  'cenario' = o horário do dia (HORARIOS), que muda as cores do personagem e do fundo.
   \   expressoes   : a guia ganha o cartão 'Expressões' (receitas prontas de EXPRESSOES) antes dos grupos.
   \   perfis       : a guia ganha o cartão 'Perfis' (portes físicos prontos de PERFIS) no topo.
+  \   noFeminino  : (opcional) o nome e a descrição da guia no corpo feminino (veja textosDaCategoria). Ex.: Barba vira Maquiagem.
   \   bloqueado   : ainda não existe (mostra um esboço e o roteiro). Para liberar, tire o 'bloqueado' e dê os grupos.
   \   selo        : etiqueta pequena no botão (ex.: 'prévia').
 */
 
 const ROTEIRO = [
   ['sexo', 'agora'], ['corpo', 'feito'], ['cabeca', 'feito'], ['rosto', 'agora'], ['cabelo', 'agora'],
-  ['barba', 'depois'], ['cor', 'agora'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'agora'], ['animacoes', 'depois']
+  ['barba', 'agora'], ['cor', 'agora'], ['roupas', 'agora'], ['acessorios', 'agora'], ['cenario', 'agora'], ['animacoes', 'depois']
 ];
 /* \ SERVE PARA: A ordem das etapas do projeto (feito / agora / depois), mostrada nas categorias bloqueadas. */
 
@@ -141,16 +142,33 @@ const ICONES_BOTOES = {
   aleatorio:['111111111', '100000001', '101000101', '100000001', '100010001', '100000001', '101000101', '100000001', '111111111'],
   exportar: ['000010000', '000010000', '000010000', '001111100', '000111000', '000010000', '100000001', '100000001', '111111111'],
   dev:      ['000000000', '000000000', '001000100', '010000010', '100000001', '010000010', '001000100', '000000000', '000000000'],
-  // as ferramentas do editor (coluna da direita da grade, modo Desenvolvedor)
+  girarEsq: ['000010000', '000110000', '001110000', '011111111', '111111111', '011111111', '001110000', '000110000', '000010000'],   // a barra de girar (modo Desenvolvedor)
+  // as ferramentas do editor (modo Desenvolvedor)
   pincel:   ['000000110', '000001111', '000011110', '000111100', '001111000', '011110000', '011100000', '110000000', '100000000'],
   selecao:  ['111010111', '100000001', '100000001', '000000000', '100000001', '000000000', '100000001', '100000001', '111010111'],
   ancora:   ['000111000', '000101000', '000111000', '000010000', '011111110', '000010000', '100010001', '010010010', '001111100'],
   elastica: ['000010000', '000111000', '001111100', '000010000', '111111111', '000010000', '001111100', '000111000', '000010000'],
+  medidas:  ['111111111', '100000001', '101111101', '100000001', '000000000', '000010000', '010010010', '111111111', '010000010'],
+  linhasColunas: ['111111111', '100100101', '100100101', '111111111', '100100101', '100100101', '111111111', '100100101', '111111111'],
+  gota:     ['000010000', '000010000', '000111000', '001111100', '011111110', '011111010', '011111010', '001100100', '000111000'],
+  borracha: ['000011100', '000111110', '001111111', '011011111', '110001110', '100000100', '110001000', '011010000', '001100000'],
+  sombrear: ['001111100', '010001110', '100001111', '100001111', '100001111', '100001111', '100001111', '010001110', '001111100'],
+  balde:    ['000100000', '001010000', '010011000', '100001100', '111111110', '011111101', '001111001', '000110001', '000000001'],
+  linha:    ['000000011', '000000011', '000000100', '000001000', '000010000', '000100000', '001000000', '110000000', '110000000'],
+  retangulo:['000000000', '111111111', '100000001', '100000001', '100000001', '100000001', '100000001', '111111111', '000000000'],
+  elipse:   ['000000000', '001111100', '010000010', '100000001', '100000001', '100000001', '010000010', '001111100', '000000000'],
+  contagotas:['000000110', '000001111', '000101111', '000011110', '000101000', '001000100', '010001000', '010010000', '101100000'],
+  varinha:  ['001000100', '000010000', '001111100', '000010000', '001101100', '000011000', '000001100', '000000110', '000000011'],
+  mover:    ['000010000', '000111000', '000010000', '010010010', '111111111', '010010010', '000010000', '000111000', '000010000'],
+  espelharH:['000010000', '001000100', '011010110', '111000111', '111010111', '111000111', '011010110', '001000100', '000010000'],
+  espelharV:['000111000', '001111100', '011111110', '000000000', '101010101', '000000000', '011111110', '001111100', '000111000'],
+  girar90:  ['000010000', '000011000', '011111100', '100011000', '100010000', '100000001', '100000001', '010000010', '001111100'],
   olho:     ['000000000', '000111000', '011000110', '100111001', '101111101', '100111001', '011000110', '000111000', '000000000'],
   alvo:     ['001111100', '010000010', '100111001', '101000101', '101010101', '101000101', '100111001', '010000010', '001111100']
 };
 ICONES_BOTOES.refazer = ICONES_BOTOES.desfazer.map(linha => linha.split('').reverse().join(''));
-/* \ O refazer é o desfazer espelhado: cada linha de texto é lida de trás para frente. */
+ICONES_BOTOES.girarDir = ICONES_BOTOES.girarEsq.map(linha => linha.split('').reverse().join(''));
+/* \ O refazer é o desfazer espelhado, e o girarDir é o girarEsq: cada linha de texto é lida de trás para frente. */
 
 const TONS_PELE = [
 /*
@@ -206,6 +224,8 @@ const FALAS = {
               'Tá na moda isso?', 'Serviu certinho!'],
   dentro:    ['Arrumadinho!', 'Pronto pra entrevista.', 'Camisa no lugar.', 'Do jeito que a vó gosta.'],
   tirar:     ['Mais à vontade.', 'Tirei.', 'Ufa, que alívio.', 'Hora de lavar isso.', 'Ei, tá ventando aqui!'],
+  farda:     ['Visual no padrão do quartel!', 'Regulamento é regulamento!', 'Um trato no visual, ordem do comandante!'],
+  baixa:     ['Dei baixa! Voltei ao meu visual.', 'À paisana, com o meu visual de volta!'],
   vazio:     ['Nada para desfazer.', 'Não tem mais volta, foi tudo.', 'Já tô no começo!']
 };
 
@@ -244,6 +264,13 @@ const NIVEIS = [-2, -1, 0, 1, 2];
 /* \ SERVE PARA: Os níveis padrão de uma fileira de miniaturas (altura e comprimento sempre usam estes cinco). */
 
 const FUNDOS = ['tirinha', 'verde', 'transparente'];
+
+const ZOOMS = [0.25, 0.4, 0.5, 0.8, 1, 2, 3, 4, 5, 6];
+/*
+  \ SERVE PARA: As distâncias da câmera, da mais longe à mais perto. A barra de zoom anda por esta lista, de uma em uma.
+  \ Abaixo de 1, use só números em que 64 dividido por ele dá um número par inteiro (0,8 = 80, 0,5 = 128...): é o tamanho
+  \ da folha da tela, e assim os pixels do personagem não se perdem. Acima de 1, só números inteiros.
+*/
 
 const TELA_CELULAR = window.matchMedia('(max-width: 720px)');
 /*
@@ -470,6 +497,7 @@ function agendarMiniaturas() {
   if (pedidoMiniaturas) return;
   pedidoMiniaturas = requestAnimationFrame(() => {
     pedidoMiniaturas = 0;
+    if (editorAberto()) return;   // no modo Desenvolvedor o painel está escondido; ao sair, as fotos são refeitas
     fileirasDeMiniaturas.forEach(renderizarFileira);
     identificacoesDoPainel.forEach(renderizarIdentificacao);
     desenharTudo();
@@ -489,13 +517,14 @@ function criarFileira(config) {
   \   escolher   : função que muda de verdade (com histórico), ao clicar.
   \   simular    : função que muda só para a foto da miniatura (sem histórico).
   \   partesFoco : as partes que a miniatura recorta (null = o corpo todo).
+  \   bloqueado  : (opcional) função que diz se uma opção está proibida agora: o botão dela fica apagado e não funciona.
   \   comCor     : true nas fileiras que mostram COR (tom, temperatura, horário): as fotos não saem em cinza de manequim.
   \ A opção de valor 'sem' (partes que podem faltar, como os olhos) ganha a classe .mini-sem: um visual próprio, para ser notada.
   \ ETAPAS:
   \   1. Monta o cabeçalho (nome + valor atual) e um botão com <canvas> para cada opção.
   \   2. Liga as setas do teclado (trocam a opção, como num grupo de rádio).
   \   3. Registra a fileira para as fotos e um atualizador que marca a opção ativa e rola até ela, se precisar.
-  \ DEVOLVE: a caixa da fileira (com .fileira: as fotos e os botões dela, que a busca dos cartões de itens usa).
+  \ DEVOLVE: a caixa da fileira (com .fileira: as fotos, os botões e os nomes dela, que os cartões de itens usam).
 */
   const valores = config.valores || NIVEIS;
   const rotulos = config.rotulos || valores.map(comSinal);
@@ -528,14 +557,14 @@ function criarFileira(config) {
     evento.preventDefault();
     const atual = valores.indexOf(config.lerValor());
     let novo = (atual < 0 ? Math.floor(valores.length / 2) : atual) + passo;
-    while (botoes[novo] && botoes[novo].hidden) novo += passo;   // pula os modelos que a busca do cartão escondeu
+    while (botoes[novo] && (botoes[novo].hidden || botoes[novo].disabled)) novo += passo;   // pula os modelos escondidos pela busca e os proibidos
     if (!botoes[novo]) return;                                   // já está na ponta da fileira
     config.escolher(valores[novo]);
     botoes[novo].focus();
   });
 
   const caixa = criarElemento('div', { className: 'seletor' }, [cabecalho, fila]);
-  const fileira = { miniaturas: miniaturas, botoes: botoes, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, comCor: !!config.comCor };
+  const fileira = { miniaturas: miniaturas, botoes: botoes, simular: config.simular, partesFoco: config.partesFoco || null, valores: valores, comCor: !!config.comCor, nomes: rotulos };
   fileirasDeMiniaturas.push(fileira);
   caixa.fileira = fileira;
 
@@ -546,6 +575,7 @@ function criarFileira(config) {
       const ligado = i === escolhida;
       botao.classList.toggle('ativo', ligado);
       botao.setAttribute('aria-checked', ligado ? 'true' : 'false');
+      if (config.bloqueado) botao.disabled = config.bloqueado(valores[i]);
       // Só um botão da fileira recebe o Tab (o escolhido, ou o do meio se nenhum estiver): as setas fazem o resto.
       botao.tabIndex = (ligado || (escolhida < 0 && i === Math.floor(valores.length / 2))) ? 0 : -1;
     });
@@ -648,10 +678,11 @@ function cartaoEmBreve(titulo) {
   ]);
 }
 
-function criarLinhaDeCor(rotulo, nomes, letra) {
+function criarLinhaDeCor(rotulo, nomes, letra, semOpacidade) {
 /*
   \ SERVE PARA: A linha de cor de uma área (letra) no cartão: amostras (as 'opcoes'), um seletor livre e o botão 'Padrão' (volta à cor do código).
   \ RECEBE: o nome da linha, as partes que ela pinta de uma vez (o grupo unido) ou só uma (um lado) e a letra da área.
+  \   semOpacidade: true = sem o deslizante embaixo (nos itens de vestir, a opacidade fica nos Detalhes).
 */
   const opcoes = PARTES[nomes[0]].cores[letra].opcoes;
   const amostras = opcoes.map(hex => criarElemento('button', {
@@ -663,9 +694,9 @@ function criarLinhaDeCor(rotulo, nomes, letra) {
   const padrao = criarElemento('button', { type: 'button', className: 'bt bt-pequeno', textContent: 'Padrão', title: 'Volta à cor padrão do código', onclick: () => definirCor(nomes, letra, null) });
   const linha = criarElemento('div', { className: 'cor-linha' }, [
     criarElemento('span', { className: 'seletor-nome', textContent: rotulo }),
-    criarElemento('div', { className: 'amostras' }, amostras.concat([livre, padrao])),
-    criarControleDeOpacidade(nomes, letra)
+    criarElemento('div', { className: 'amostras' }, amostras.concat([livre, padrao]))
   ]);
+  if (!semOpacidade) linha.append(criarControleDeOpacidade(nomes, letra));
   atualizadoresDoPainel.push(() => {
     const atual = corDaArea(nomes[0], letra).toLowerCase();
     amostras.forEach((botao, i) => botao.classList.toggle('ativa', opcoes[i].toLowerCase() === atual));
@@ -929,11 +960,11 @@ function criarCartaoAltura() {
 
 function criarCartoesDeCorUnica() {
 /*
-  \ SERVE PARA: Os cartões da guia Cor para os tipos com 'corUnica' (TIPOS_DE_ITEM, no itens.js). Hoje é um só: "Cor do cabelo".
+  \ SERVE PARA: Os cartões da guia Cor para os tipos com 'corUnica' (TIPOS_DE_ITEM, no itens.js): "Cor do cabelo" e "Cor da barba".
   \ COMO FUNCIONA: a cor é UMA para o tipo inteiro (veja donoDaCor), então vale para qualquer corte e fica guardada mesmo com o
   \ personagem careca: ele já nasce com a cor certa quando o usuário escolher um cabelo.
   \ REGRA DO DONO (23/12): sem nenhum modelo vestido (careca), o cartão não some: fica acinzentado (veja 'inativo' em criarCartao).
-  \ Tipo sem nenhum modelo para o gênero de agora não ganha cartão. Assim a futura barba, só com modelos masculinos,
+  \ Tipo sem nenhum modelo para o gênero de agora não ganha cartão. Assim a barba, só com modelos masculinos,
   \ mostra "Cor da barba" só no masculino, e acinzentada quando o personagem estiver sem barba.
   \ DEVOLVE: a lista de cartões.
 */
@@ -944,12 +975,12 @@ function criarCartoesDeCorUnica() {
     const nome = tipo.nome.toLowerCase();
     return criarCartao({
       id: 'cor-' + tipo.id,
-      titulo: 'Cor do ' + nome,
+      titulo: (tipo.artigo === 'a' ? 'Cor da ' : 'Cor do ') + nome,
       partesFoco: ids.flatMap(pecasDoItem),
       identificacao: { partes: pecasDoItem(ids[0]), preparar: () => aplicarItem(ids[0], true) },
       montarConteudo: caixa => {
         const pecas = pecasDoItem(ids[0]), cores = ITENS[ids[0]].cores;
-        Object.keys(cores).forEach(letra => caixa.append(criarLinhaDeCor(cores[letra].rotulo, [pecas[0]], letra)));
+        caixa.append(criarLinhaDeCor(cores.A.rotulo, [pecas[0]], 'A'));
         caixa.append(criarElemento('p', { className: 'dica', textContent: 'Vale para todos os modelos: trocar de ' + nome + ' mantém a cor.' }));
         return null;
       },
@@ -1051,6 +1082,14 @@ const buscasDeItens = {};
   \ Fica guardado por cartão: trocar de guia e voltar mantém a busca.
 */
 
+const lugaresAbertos = {};
+/*
+  \ SERVE PARA: Qual lugar está à vista em cada cartão de itens (a posição em CAMADAS): lugaresAbertos.cima = 2 (Por cima).
+  \ Sem escolha, vale a camada principal. É só a aba aberta no painel: não muda o personagem nem entra no Desfazer.
+*/
+const detalhesAbertos = new Set();
+/* \ SERVE PARA: Os itens com o bloco "Detalhes do item" aberto. Todos começam fechados, para o cartão ficar curto. */
+
 function textoParaBusca(texto) {
 /*
   \ SERVE PARA: Deixar um texto pronto para comparar numa busca: tudo minúsculo e sem acentos ('Calça' -> 'calca').
@@ -1073,31 +1112,77 @@ function itemPassaNaBusca(idItem, busca) {
   return textoParaBusca(busca).split(/\s+/).filter(Boolean).every(palavra => texto.includes(palavra));
 }
 
-function criarDetalhesDoModelo(idItem) {
+function criarOpcoesDoItem(idItem) {
 /*
-  \ SERVE PARA: O que aparece no cartão quando ESTE modelo está vestido:
-  \   - o nome do modelo (um cartão pode ter dois vestidos, ex.: tênis e meia);
-  \   - a chave "Por dentro da calça", nas roupas de cima (ehRoupaDeCima), quando há um cós vestido;
-  \   - a fileira "Gola", nas roupas que cobrem o peito (temGola), com os tipos de GOLAS;
-  \   - a fileira "Altura", nos itens com 'alturaAjustavel' (ex.: o chapéu mais baixo ou mais alto na cabeça);
-  \   - uma fileira Com/Sem para cada camada opcional (ex.: a franja do cabelo);
-  \   - uma linha de cor (com a opacidade) para cada área do modelo (vale para todas as peças dele). Num tipo com
-  \     'corUnica' (o cabelo) ela não aparece aqui: a cor tem um cartão próprio na guia Cor (criarCartoesDeCorUnica);
-  \   - os balõezinhos que identificam o modelo: a camada, o gênero e as etiquetas (ex.: 'edu').
-  \ DEVOLVE: a caixa com tudo isso (quem chama esconde a caixa quando o modelo não está vestido).
+  \ SERVE PARA: O que aparece embaixo dos modelos quando ESTE item está vestido:
+  \   - sempre à vista: a cor principal (o ajuste mais usado) e o botão "Detalhes do item";
+  \   - o resto, só depois de clicar no botão (criarDetalhesDoItem).
+  \ Num tipo com 'corUnica' (o cabelo), a cor principal não aparece aqui: ela tem um cartão próprio na guia Cor (criarCartoesDeCorUnica).
+  \ Só aparecem as áreas a mais que o modelo tiver, como o elástico da maria-chiquinha. Uma área que segue outra ('segue') ou que é 'fixa' (as cores da bandeira) não se escolhe.
+  \ DEVOLVE: a caixa com tudo isso (quem chama esconde a caixa quando o item não está vestido).
 */
   const item = ITENS[idItem];
   const pecas = pecasDoItem(idItem);
-  const caixa = criarElemento('div', { className: 'detalhes-do-modelo' }, [criarElemento('h4', { className: 'detalhes-nome', textContent: item.nome })]);
-  if (ehRoupaDeCima(idItem)) {
-    // A chave "Por dentro": só aparece quando há uma roupa de baixo com cós vestida, na mesma camada.
-    const chave = criarChave('Por dentro da calça (ou saia)', dentro => definirPorDentro(idItem, dentro));
-    caixa.append(chave.rotulo);
-    atualizadoresDoPainel.push(() => {
-      chave.rotulo.hidden = !(itensVestidos.has(idItem) && temCosVestido(camadaDoItem(idItem)));
-      chave.caixa.checked = itensPorDentro.has(idItem);
-    });
-  }
+  const tipo = TIPOS_DE_ITEM.find(t => t.id === item.tipo);
+  const corUnica = !!(tipo && tipo.corUnica);
+  const letras = pecas.length ? Object.keys(item.cores).filter(letra => !item.cores[letra].fixa && (!corUnica || (letra !== 'A' && !item.cores[letra].segue))) : [];
+  const caixa = criarElemento('div', { className: 'opcoes-do-item' });
+  if (letras.length) caixa.append(criarLinhaDeCor('Cor · ' + item.cores[letras[0]].rotulo, [pecas[0]], letras[0], true));
+
+  const detalhes = criarDetalhesDoItem(idItem, pecas, letras);
+  detalhes.id = 'detalhes-' + idItem;
+  const seta = criarElemento('span', { className: 'seta' });
+  seta.setAttribute('aria-hidden', 'true');
+  const botao = criarElemento('button', { type: 'button', className: 'bt bt-detalhes', onclick: () => {
+    if (detalhesAbertos.has(idItem)) detalhesAbertos.delete(idItem); else detalhesAbertos.add(idItem);
+    atualizarTela();
+  } }, [
+    criarElemento('span', { className: 'detalhes-textos' }, [
+      criarElemento('span', { textContent: 'Detalhes do item' }),
+      criarElemento('small', { textContent: resumoDosDetalhes(idItem, pecas, letras) })
+    ]), seta]);
+  botao.setAttribute('aria-controls', detalhes.id);
+  caixa.append(botao, detalhes);
+  atualizadoresDoPainel.push(() => {
+    const aberto = detalhesAbertos.has(idItem);
+    detalhes.hidden = !aberto;
+    botao.classList.toggle('aberto', aberto);
+    botao.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+  });
+  return caixa;
+}
+
+function resumoDosDetalhes(idItem, pecas, letras) {
+/* \ SERVE PARA: A linha pequena do botão "Detalhes do item", que conta o que há lá dentro. Ex.: 'gola, barra, opacidade'. */
+  const item = ITENS[idItem];
+  const nomes = [];
+  if (temGola(idItem)) nomes.push('gola');
+  if (podeIrPorDentro(idItem)) nomes.push('barra');
+  if (item.alturaAjustavel) nomes.push('altura');
+  pecas.filter(nome => PARTES[nome].opcional).forEach(nome => nomes.push(PARTES[nome].opcional.toLowerCase()));
+  if (letras.some((letra, i) => i > 0 && letra !== COR_DA_GOLA)) nomes.push('outras cores');
+  if (letras.length) nomes.push('opacidade');
+  return nomes.join(', ') || 'etiquetas';
+}
+
+function podeIrPorDentro(idItem) {
+/* \ SERVE PARA: Saber se o item tem a escolha da barra (para fora ou por dentro da calça): só as roupas de cima da camada das calças. */
+  return ehRoupaDeCima(idItem) && CAMADAS[camadaDoItem(idItem)].id === 'principal';
+}
+
+function criarDetalhesDoItem(idItem, pecas, letras) {
+/*
+  \ SERVE PARA: O conteúdo do bloco "Detalhes do item". Só entra o que o item tem:
+  \   - "Gola": os tipos de GOLAS, com a cor da gola logo embaixo (a gola só recortada não tem cor);
+  \   - "Barra": para fora ou por dentro da calça. Sem calça ou saia vestida, um aviso explica o que falta;
+  \   - "Altura", nos itens com 'alturaAjustavel' (ex.: o chapéu mais baixo ou mais alto na cabeça);
+  \   - uma fileira Com/Sem para cada camada opcional (ex.: a franja do cabelo);
+  \   - as outras cores (ex.: a lente dos óculos);
+  \   - a opacidade de cada área;
+  \   - os balõezinhos que identificam o modelo: a camada, o gênero e as etiquetas (ex.: 'edu').
+*/
+  const item = ITENS[idItem];
+  const caixa = criarElemento('div', { className: 'detalhes-do-item' });
   if (temGola(idItem)) {
     const fileiraDaGola = criarFileira({
       rotulo: 'Gola', partesFoco: ['peito'],
@@ -1108,6 +1193,28 @@ function criarDetalhesDoModelo(idItem) {
     });
     fileiraDaGola.classList.add('seletor-modelos');   // nomes compridos, como os dos modelos
     caixa.append(fileiraDaGola);
+    if (letras.includes(COR_DA_GOLA)) {
+      const corDaGola = criarLinhaDeCor('Cor da gola', [pecas[0]], COR_DA_GOLA, true);
+      caixa.append(corDaGola);
+      atualizadoresDoPainel.push(() => { corDaGola.hidden = !camadaDaGola(idItem); });
+    }
+  }
+  if (podeIrPorDentro(idItem)) {
+    const camada = camadaDoItem(idItem);
+    const fileiraDaBarra = criarFileira({
+      rotulo: 'Barra', partesFoco: ['abdomen', 'quadril'],
+      valores: ['fora', 'dentro'], rotulos: ['Para fora', 'Por dentro'],
+      lerValor: () => (itensPorDentro.has(idItem) ? 'dentro' : 'fora'),
+      escolher: valor => definirPorDentro(idItem, valor === 'dentro'),
+      simular: valor => {
+        [...itensVestidos].filter(outro => camadaDoItem(outro) > camada).forEach(outro => itensVestidos.delete(outro));   // o casaco taparia a barra
+        if (valor === 'dentro') itensPorDentro.add(idItem); else itensPorDentro.delete(idItem);
+      }
+    });
+    fileiraDaBarra.classList.add('seletor-modelos');
+    const aviso = criarElemento('p', { className: 'aviso-barra', textContent: 'Barra: vista uma calça ou saia para escolher se esta peça fica para fora ou por dentro.' });
+    caixa.append(fileiraDaBarra, aviso);
+    atualizadoresDoPainel.push(() => { aviso.hidden = temCosVestido(camada); fileiraDaBarra.hidden = !aviso.hidden; });
   }
   if (item.alturaAjustavel) {
     const { min, max } = item.alturaAjustavel;
@@ -1129,11 +1236,14 @@ function criarDetalhesDoModelo(idItem) {
       simular: valor => { aplicarItem(idItem, true); if (valor === 'com') camadasTiradas.delete(camada); else camadasTiradas.add(camada); }
     }));
   });
-  const tipo = TIPOS_DE_ITEM.find(t => t.id === item.tipo);
-  if (pecas.length && !(tipo && tipo.corUnica)) Object.keys(item.cores).forEach(letra => {
-    const linha = criarLinhaDeCor('Cor · ' + item.cores[letra].rotulo, [pecas[0]], letra);
+  letras.slice(1).filter(letra => !(letra === COR_DA_GOLA && temGola(idItem))).forEach(letra => {
+    caixa.append(criarLinhaDeCor('Cor · ' + item.cores[letra].rotulo, [pecas[0]], letra, true));
+  });
+  if (letras.length) caixa.append(criarElemento('span', { className: 'seletor-nome opacidade-titulo', textContent: 'Opacidade' }));
+  letras.forEach(letra => {
+    const linha = criarDeslizanteDeOpacidade(item.cores[letra].rotulo, 0, () => alfaDaArea(pecas[0], letra), valor => definirOpacidade([pecas[0]], letra, valor, true));
     caixa.append(linha);
-    if (letra === COR_DA_GOLA && temGola(idItem)) atualizadoresDoPainel.push(() => { linha.hidden = !camadaDaGola(idItem); });   // a gola só recortada não tem cor
+    if (letra === COR_DA_GOLA && temGola(idItem)) atualizadoresDoPainel.push(() => { linha.hidden = !camadaDaGola(idItem); });
   });
   const camada = CAMADAS[camadaDoItem(idItem)];
   caixa.append(criarElemento('div', { className: 'etiquetas' }, [
@@ -1172,49 +1282,91 @@ function cartoesDaGuia(idGuia) {
   return grupos.filter(grupo => grupo.ids.length);
 }
 
-function criarFileirasDeModelos(ids) {
-/*
-  \ SERVE PARA: As fileiras de miniaturas de um cartão de itens: uma para cada CAMADA que o cartão tem, com "Sem" e os modelos dela.
-  \ POR QUÊ: na mesma camada um modelo tira o outro (calça ou bermuda), mas camadas diferentes se usam juntas (tênis e meia;
-  \ camiseta e casaco). A camada principal vem primeiro, depois a de cima e a de baixo. Com uma camada só, a fileira se chama 'Modelo'.
-  \ DEVOLVE: [{ caixa, ids }] (a caixa da fileira e os modelos dela, na ordem das miniaturas).
-*/
-  const principal = CAMADAS.findIndex(camada => camada.id === 'principal');
-  const camadas = [...new Set(ids.map(camadaDoItem))].sort((a, b) => (b === principal) - (a === principal) || b - a);
-  return camadas.map(camada => {
-    const daCamada = ids.filter(idItem => camadaDoItem(idItem) === camada);
-    const caixa = criarFileira({
-      rotulo: camadas.length > 1 ? CAMADAS[camada].nome : 'Modelo',
-      partesFoco: [...new Set(daCamada.flatMap(pecasDoItem))],
-      valores: ['sem'].concat(daCamada), rotulos: ['Sem'].concat(daCamada.map(idItem => ITENS[idItem].nome)),
-      lerValor: () => daCamada.find(idItem => itensVestidos.has(idItem)) || 'sem',
-      escolher: valor => escolherModelo(daCamada, valor),
-      simular: valor => { itensVestidos.clear(); itensPorDentro.clear(); if (valor !== 'sem') aplicarItem(valor, true); }   // o modelo sozinho, sem as outras roupas por cima
-    });
-    caixa.classList.add('seletor-modelos');   // nomes compridos: letra e espaços menores com 7 opções, e no celular quebra em linhas (veja o style.css)
-    return { caixa: caixa, ids: daCamada };
-  });
+function camadasDoCartao(ids) {
+/* \ SERVE PARA: As camadas (posições em CAMADAS) que os modelos de um cartão usam, de dentro para fora. */
+  return [...new Set(ids.map(camadaDoItem))].sort((a, b) => a - b);
 }
 
-function criarBuscaDoCartao(cartao, fileiras) {
+function lugarAberto(cartao, camadas) {
+/* \ SERVE PARA: Qual lugar (camada) está à vista no cartão: o escolhido, ou a camada principal, ou a única que houver. */
+  const principal = CAMADAS.findIndex(camada => camada.id === 'principal');
+  return [lugaresAbertos[cartao.id], principal, camadas[0]].find(camada => camadas.includes(camada));
+}
+
+function criarLugaresDoCartao(cartao, ids, camadas) {
+/*
+  \ SERVE PARA: Os LUGARES de um cartão com mais de uma camada (ex.: Por baixo | Camisa | Por cima), como abas.
+  \ POR QUÊ: na mesma camada um modelo tira o outro, mas camadas diferentes se usam juntas (camiseta e casaco; meia e tênis).
+  \ Cada aba mostra a foto e o nome do que está vestido ali. O clique só troca o que o cartão mostra: não veste nem tira nada.
+  \ O nome de cada aba vem de 'lugares', em CARTOES_DE_ITENS.
+*/
+  const vestidoEm = camada => ids.find(idItem => camadaDoItem(idItem) === camada && itensVestidos.has(idItem));
+  const caixa = criarFileira({
+    rotulo: 'Onde você quer mexer?', partesFoco: [...new Set(ids.flatMap(pecasDoItem))], comCor: true,
+    valores: camadas, rotulos: camadas.map(camada => (cartao.lugares && cartao.lugares[CAMADAS[camada].id]) || CAMADAS[camada].nome),
+    lerValor: () => lugarAberto(cartao, camadas),
+    escolher: camada => { lugaresAbertos[cartao.id] = camada; atualizarTela(); },
+    simular: camada => { const vestido = vestidoEm(camada); itensVestidos.clear(); itensPorDentro.clear(); if (vestido) itensVestidos.add(vestido); }
+  });
+  caixa.classList.add('lugares');
+  caixa.fileira.botoes.forEach((botao, i) => {
+    const nome = criarElemento('small', { className: 'lugar-vestido' });
+    botao.append(nome);
+    atualizadoresDoPainel.push(() => {
+      const vestido = vestidoEm(camadas[i]);
+      nome.textContent = vestido ? ITENS[vestido].nome : 'vazio';
+      botao.classList.toggle('lugar-vazio', !vestido);
+      botao.setAttribute('aria-label', caixa.fileira.nomes[i] + ': ' + nome.textContent);
+    });
+  });
+  return caixa;
+}
+
+function criarFileiraDeModelos(ids) {
+/*
+  \ SERVE PARA: As miniaturas dos modelos de UM lugar (uma camada) do cartão: "Sem" e os modelos. O clique veste.
+  \ RECEBE: os modelos daquela camada, na ordem das miniaturas.
+*/
+  const caixa = criarFileira({
+    rotulo: 'Modelo',
+    partesFoco: [...new Set(ids.flatMap(pecasDoItem))],
+    valores: ['sem'].concat(ids), rotulos: ['Sem'].concat(ids.map(idItem => ITENS[idItem].nome)),
+    lerValor: () => ids.find(idItem => itensVestidos.has(idItem)) || 'sem',
+    escolher: valor => escolherModelo(ids, valor),
+    bloqueado: valor => valor !== 'sem' && proibidoPeloRegulamento(valor),   // a farda não aceita qualquer cabelo ou barba
+    simular: valor => { itensVestidos.clear(); itensPorDentro.clear(); if (valor !== 'sem') aplicarItem(valor, true); }   // o modelo sozinho, sem as outras roupas por cima
+  });
+  caixa.classList.add('seletor-modelos');   // nomes compridos: letra e espaços menores com 7 opções, e no celular quebra em linhas (veja o style.css)
+  return caixa;
+}
+
+function criarBuscaDoCartao(cartao, lugares) {
 /*
   \ SERVE PARA: A caixa de busca DENTRO de um cartão de itens: esconde as miniaturas que não passam (itemPassaNaBusca).
-  \ O "Sem" continua sempre à vista. Fileira sem nenhum modelo que passe some, e se todas sumirem aparece um aviso.
+  \ RECEBE: o cartão e os lugares dele: [{ camada, ids, fileira }].
+  \ O "Sem" continua sempre à vista. Se o lugar aberto não tem nada com a busca, mas outro tem, o cartão abre esse outro
+  \ (ex.: na aba Camisa, buscar 'casaco' leva para Por cima). Se nenhum tem, aparece um aviso.
   \ A busca só esconde: o que está vestido continua vestido, e o cursor não sai da caixa enquanto você digita.
   \ DEVOLVE: { caixa, aviso } (os dois pedaços, para o cartão pôr no lugar certo).
 */
   const caixa = criarElemento('input', { type: 'search', className: 'busca-itens', value: buscasDeItens[cartao.id] || '',
     placeholder: 'Buscar… (ex.: ' + cartao.exemplos + ')', ariaLabel: 'Buscar em ' + cartao.nome });
   const aviso = criarElemento('p', { className: 'aviso-itens', textContent: 'Nenhum item com essa busca.' });
+  const temModelo = lugar => lugar.ids.some(idItem => itemPassaNaBusca(idItem, caixa.value));
   const aplicarBusca = () => {
-    fileiras.forEach(fileira => {
-      const passam = fileira.ids.map(idItem => itemPassaNaBusca(idItem, caixa.value));
-      fileira.caixa.fileira.botoes.slice(1).forEach((botao, i) => { botao.hidden = !passam[i]; });   // slice(1): pula o "Sem"
-      fileira.caixa.hidden = !passam.includes(true);
+    lugares.forEach(lugar => {
+      lugar.fileira.fileira.botoes.slice(1).forEach((botao, i) => { botao.hidden = !itemPassaNaBusca(lugar.ids[i], caixa.value); });   // slice(1): pula o "Sem"
+      lugar.fileira.hidden = !temModelo(lugar);
     });
-    aviso.hidden = fileiras.some(fileira => !fileira.caixa.hidden);
+    aviso.hidden = lugares.some(temModelo);
   };
-  caixa.oninput = () => { buscasDeItens[cartao.id] = caixa.value; aplicarBusca(); };
+  caixa.oninput = () => {
+    buscasDeItens[cartao.id] = caixa.value;
+    aplicarBusca();
+    const aberto = lugares.find(lugar => lugar.camada === lugarAberto(cartao, lugares.map(l => l.camada)));
+    const comModelo = lugares.find(temModelo);
+    if (comModelo && !temModelo(aberto)) { lugaresAbertos[cartao.id] = comModelo.camada; atualizarTela(); }
+  };
   aplicarBusca();
   return { caixa: caixa, aviso: aviso };
 }
@@ -1222,42 +1374,54 @@ function criarBuscaDoCartao(cartao, fileiras) {
 function criarCartaoDeItens(cartao, ids) {
 /*
   \ SERVE PARA: UM cartão de itens (ex.: "Calças e shorts"), com todos os modelos daquele lugar do corpo dentro.
-  \ ETAPAS:
-  \   1. A busca do cartão (criarBuscaDoCartao). Com um modelo só ela não aparece: não há o que filtrar.
-  \   2. As fileiras de modelos (criarFileirasDeModelos): o clique veste.
-  \   3. Embaixo, os detalhes de cada modelo vestido (cor, opacidade, "por dentro" e os balõezinhos de identificação).
-  \   4. A miniatura do título mostra o primeiro modelo vestido num personagem padrão (identificação fixa: não muda
-  \      com o personagem de agora, para o usuário achar o cartão de primeira).
+  \ ETAPAS (na ordem em que aparecem, de cima para baixo):
+  \   1. Os lugares (criarLugaresDoCartao), quando o cartão tem mais de uma camada. Só UM lugar fica à vista por vez.
+  \   2. A busca do cartão (criarBuscaDoCartao). Com um modelo só ela não aparece: não há o que filtrar.
+  \   3. Os modelos do lugar aberto (criarFileiraDeModelos): o clique veste.
+  \   4. As opções do item vestido ali (criarOpcoesDoItem): a cor e o botão "Detalhes do item".
+  \ A miniatura do título mostra o primeiro modelo vestido num personagem padrão (identificação fixa: não muda
+  \ com o personagem de agora, para o usuário achar o cartão de primeira).
 */
-  const vestidos = () => ids.filter(idItem => itensVestidos.has(idItem));
+  const camadas = camadasDoCartao(ids);
   return criarCartao({
     id: 'itens-' + cartao.id,
     titulo: cartao.nome,
     partesFoco: [...new Set(ids.flatMap(pecasDoItem))],
     identificacao: { partes: pecasDoItem(ids[0]), preparar: () => aplicarItem(ids[0], true) },
     montarConteudo: caixa => {
-      const fileiras = criarFileirasDeModelos(ids);
+      if (camadas.length > 1) caixa.append(criarLugaresDoCartao(cartao, ids, camadas));
+      const lugares = camadas.map(camada => {
+        const daCamada = ids.filter(idItem => camadaDoItem(idItem) === camada);
+        return { camada: camada, ids: daCamada, fileira: criarFileiraDeModelos(daCamada) };
+      });
       if (ids.length > 1) {
-        const busca = criarBuscaDoCartao(cartao, fileiras);
+        const busca = criarBuscaDoCartao(cartao, lugares);
         caixa.append(busca.caixa, busca.aviso);
       }
-      caixa.append(...fileiras.map(fileira => fileira.caixa));
-      const dica = criarElemento('p', { className: 'dica', textContent: 'Escolha um modelo para ver as opções dele.' });
-      caixa.append(dica);
-      ids.forEach(idItem => {
-        const detalhes = criarDetalhesDoModelo(idItem);
-        caixa.append(detalhes);
-        atualizadoresDoPainel.push(() => { detalhes.hidden = !itensVestidos.has(idItem); });
+      const avisoDaFarda = criarElemento('p', { className: 'aviso-itens' });
+      caixa.append(avisoDaFarda);
+      atualizadoresDoPainel.push(() => {
+        avisoDaFarda.hidden = !ids.some(proibidoPeloRegulamento);
+        avisoDaFarda.textContent = avisoDaFarda.hidden ? '' : regulamentoVestido().aviso;
       });
-      atualizadoresDoPainel.push(() => { dica.hidden = !!vestidos().length; });
+      lugares.forEach(lugar => {
+        const secao = criarElemento('div', { className: 'lugar' }, [lugar.fileira]);
+        lugar.ids.forEach(idItem => {
+          const opcoes = criarOpcoesDoItem(idItem);
+          secao.append(opcoes);
+          atualizadoresDoPainel.push(() => { opcoes.hidden = !itensVestidos.has(idItem); });
+        });
+        caixa.append(secao);
+        atualizadoresDoPainel.push(() => { secao.hidden = lugar.camada !== lugarAberto(cartao, camadas); });
+      });
     },
-    resumo: () => vestidos().map(idItem => ITENS[idItem].nome).join(' · ') || 'Sem'
+    resumo: () => ids.filter(idItem => itensVestidos.has(idItem)).map(idItem => ITENS[idItem].nome).join(' · ') || 'Sem'
   });
 }
 
 function painelItens(categoria) {
 /*
-  \ SERVE PARA: As guias Cabelo, Roupas e Acessórios: um cartão para cada lugar do corpo (cartoesDaGuia e criarCartaoDeItens),
+  \ SERVE PARA: As guias Cabelo, Barba, Roupas e Acessórios: um cartão para cada lugar do corpo (cartoesDaGuia e criarCartaoDeItens),
   \ ou um aviso quando a guia ainda não tem itens.
   \ DEVOLVE: os pedaços do painel, prontos para pôr na caixa.
 */
@@ -1295,13 +1459,18 @@ function painelEmBreve(categoria) {
   return pedacos;
 }
 
+function textosDaCategoria(categoria) {
+/* \ SERVE PARA: O nome e a descrição de uma guia para o corpo-base de agora: { nome, desc }. No feminino valem os de 'noFeminino', se houver. */
+  return sexoAtual === 'feminino' && categoria.noFeminino ? categoria.noFeminino : categoria;
+}
+
 function criarTrilho() {
 /* \ SERVE PARA: Montar os botões de categoria (coluna da esquerda), um para cada item de CATEGORIAS. */
   const trilho = $('trilho');
   CATEGORIAS.forEach(categoria => {
     const botao = criarElemento('button', { type: 'button', className: 'trilho-bt' + (categoria.bloqueado ? ' bloqueado' : ''), innerHTML: iconeSvg(ICONES_CATEGORIAS[categoria.id]) });
     botao.dataset.id = categoria.id;
-    botao.append(criarElemento('span', { className: 'trilho-nome', textContent: categoria.nome }));
+    botao.append(criarElemento('span', { className: 'trilho-nome', textContent: textosDaCategoria(categoria).nome }));
     const selo = categoria.bloqueado ? 'em breve' : categoria.selo;
     if (selo) botao.append(criarElemento('span', { className: 'trilho-selo', textContent: selo }));
     botao.onclick = () => abrirCategoria(categoria.id, true);
@@ -1318,8 +1487,8 @@ function abrirCategoria(id, peloClique) {
   categoriaAtual = id;
   const categoria = CATEGORIAS.find(c => c.id === id);
   document.querySelectorAll('.trilho-bt').forEach(botao => botao.setAttribute('aria-current', botao.dataset.id === id ? 'true' : 'false'));
-  $('tituloCategoria').textContent = categoria.nome;
-  $('descCategoria').textContent = categoria.desc;
+  $('tituloCategoria').textContent = textosDaCategoria(categoria).nome;
+  $('descCategoria').textContent = textosDaCategoria(categoria).desc;
   renderizarPainel();
   $('btTodas').hidden = !!(categoria.bloqueado || (categoria.tipo && categoria.tipo !== 'itens'));   // cor e gênero só têm um cartão; itens têm vários
   if (peloClique && categoria.bloqueado) falar(sortearFala(FALAS.breve), true);
@@ -1376,7 +1545,11 @@ function atualizarBotaoTodas() {
 }
 
 function atualizarIconeGenero() {
-/* \ SERVE PARA: Trocar o símbolo do botão Gênero (trilho da esquerda) para o do corpo-base escolhido. */
+/* \ SERVE PARA: Deixar o trilho da esquerda igual ao corpo-base escolhido: o símbolo do botão Gênero e os nomes que mudam (Barba ou Maquiagem). */
+  CATEGORIAS.filter(categoria => categoria.noFeminino).forEach(categoria => {
+    const nome = document.querySelector('.trilho-bt[data-id="' + categoria.id + '"] .trilho-nome');
+    if (nome) nome.textContent = textosDaCategoria(categoria).nome;
+  });
   const botao = document.querySelector('.trilho-bt[data-id="sexo"]');
   if (!botao) return;
   botao.firstElementChild.outerHTML = iconeSvg(SEXOS.find(sexo => sexo.id === sexoAtual).icone);
@@ -1510,6 +1683,7 @@ function aplicarTema(tema) {
   porIcone(botao, noturno ? 'sol' : 'lua');
   botao.title = noturno ? 'Mudar para o modo diurno' : 'Mudar para o modo noturno';
   botao.setAttribute('aria-label', botao.title);
+  desenharLogo();
   try { localStorage.setItem('dw-tema', tema); } catch (erro) { /* sem memória: tudo bem */ }
 }
 
@@ -1538,12 +1712,12 @@ function alternarSom() {
 function atalhosDoTeclado(evento) {
 /*
   \ SERVE PARA: Os atalhos da página: Esc fecha a janela de exportação ou o tutorial; Ctrl+Z desfaz; Ctrl+Y ou Ctrl+Shift+Z refaz.
-  \ Não age dentro do editor (ele tem os seus próprios atalhos) nem quando você está digitando num campo.
+  \ No modo Desenvolvedor, quem cuida das teclas é o editor (atalhosDoEditor). Não age quando você está digitando num campo.
 */
   if (evento.key === 'Escape' && !$('modalExportar').hidden) { fecharModal(); return; }
   if (evento.key === 'Escape' && !$('tutorial').hidden) { fecharTutorial('visto'); return; }
+  if (editorAberto()) { atalhosDoEditor(evento); return; }
   const alvo = evento.target;
-  if (alvo.closest && alvo.closest('#editor-partes')) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(alvo.tagName)) return;
   const ctrl = evento.ctrlKey || evento.metaKey, tecla = evento.key.toLowerCase();
   if (ctrl && tecla === 'z' && !evento.shiftKey) { evento.preventDefault(); desfazerPersonagem(); }
@@ -1557,7 +1731,7 @@ function ligarInterface() {
   \   1. Desenha os ícones em pixel art nos botões (os de texto ganham ícone + texto).
   \   2. Liga os botões do topo, do painel e da janela de exportação.
   \   3. Liga a câmera: arrastar, rodinha, duplo clique, barra e botões de zoom.
-  \   4. Liga os botões de fundo, o tema, o teclado e o redimensionar da janela.
+  \   4. Liga os botões de fundo, a chave do reflexo, o tema, o teclado e o redimensionar da janela.
 */
   const icones = {
     btDesfazer: 'desfazer', btRefazer: 'refazer', btZoomMenos: 'menos', btZoomMais: 'mais', btCentralizar: 'centro',
@@ -1588,12 +1762,14 @@ function ligarInterface() {
   window.addEventListener('pointerup', () => { arraste.ativo = false; });
   canvasTela.addEventListener('wheel', zoomPelaRodinha, { passive: false });   // passive: false deixa cancelar a rolagem da página
   canvasTela.addEventListener('dblclick', resetarCamera);
-  $('barraZoom').oninput = () => definirZoom($('barraZoom').value);
-  $('btZoomMenos').onclick = () => definirZoom(camera.zoom - 1);
-  $('btZoomMais').onclick = () => definirZoom(camera.zoom + 1);
+  $('barraZoom').max = ZOOMS.length - 1;
+  $('barraZoom').oninput = () => definirZoom(ZOOMS[$('barraZoom').value]);
+  $('btZoomMenos').onclick = () => andarZoom(-1);
+  $('btZoomMais').onclick = () => andarZoom(1);
   $('btCentralizar').onclick = resetarCamera;
 
   document.querySelectorAll('.fundo-bt').forEach(botao => { botao.onclick = () => definirFundo(botao.dataset.fundo); });
+  $('chaveReflexo').onchange = () => definirReflexo($('chaveReflexo').checked);
   aplicarTema(temaInicial());
   document.addEventListener('keydown', atalhosDoTeclado);
   window.addEventListener('resize', posicionarBalao);   // a tela mudou de tamanho: o risquinho se ajusta
@@ -1718,6 +1894,34 @@ function pintarSombraNoChao(pincel, pes) {
   pincel.fillRect(pes.esquerda - 2, pes.sola + 1, pes.direita - pes.esquerda + 5, 1);
 }
 
+const FORCA_DO_REFLEXO = 0.5;
+/* \ SERVE PARA: A opacidade do reflexo no chão: 0 = invisível, 1 = igual ao personagem. */
+
+function pintarReflexo(pincel, pes) {
+/*
+  \ SERVE PARA: Pintar o reflexo do personagem no chão, como num piso molhado (chave 'Reflexo', em qualquer fundo).
+  \ Ele é só do quadro: não entra no PNG exportado nem nas miniaturas.
+  \ COMO FUNCIONA: vira a folha de cabeça para baixo (scale(1, -1)) logo abaixo da sola dos pés, para o reflexo começar
+  \ encostado no sapato, e a pinta meio transparente. Se o personagem está com opacidade, o reflexo acompanha.
+  \ RECEBE: o pincel do quadro, já com a câmera, e a medida dos pés (medirOsPes). Sem medida, não pinta.
+*/
+  if (!pes) return;
+  pincel.save();
+  pincel.globalAlpha = FORCA_DO_REFLEXO * opacidadeDoPersonagem;
+  pincel.translate(0, 2 * (pes.sola + 1));
+  pincel.scale(1, -1);
+  pincel.drawImage(canvasReflexo, 0, 0);
+  pincel.restore();
+}
+
+function definirReflexo(ligado) {
+/* \ SERVE PARA: Ligar ou desligar o reflexo no chão, deixar a chave na posição certa, salvar e redesenhar. */
+  reflexoLigado = ligado;
+  $('chaveReflexo').checked = ligado;
+  salvarLocal();
+  desenharTudo();
+}
+
 function definirFundo(fundo) {
 /* \ SERVE PARA: Trocar o fundo do quadro ('tirinha', 'verde' ou 'transparente'), marcar o botão certo, salvar e redesenhar. */
   fundoAtual = fundo;
@@ -1737,12 +1941,19 @@ function definirFundo(fundo) {
 function definirZoom(zoom) {
 /*
   \ SERVE PARA: A ÚNICA função que muda o zoom (rodinha, barra, botões + e -).
-  \ COMO FUNCIONA: arredonda, mantém entre 1x e 6x, atualiza a barra e o texto ('2x') e redesenha.
+  \ RECEBE: um dos ZOOMS. Atualiza a barra (que guarda a posição na lista) e o texto ('2x', '0,5x') e redesenha.
 */
-  camera.zoom = Math.max(1, Math.min(6, Math.round(Number(zoom) || 1)));
-  $('barraZoom').value = camera.zoom;
-  $('labelZoom').textContent = camera.zoom + 'x';
+  camera.zoom = zoom;
+  const texto = String(zoom).replace('.', ',') + 'x';
+  $('barraZoom').value = ZOOMS.indexOf(zoom);
+  $('barraZoom').setAttribute('aria-valuetext', texto);   // o leitor de tela diz '0,5x', e não a posição na lista
+  $('labelZoom').textContent = texto;
   desenharTudo();
+}
+
+function andarZoom(passo) {
+/* \ SERVE PARA: Aproximar (1) ou afastar (-1) um degrau da lista ZOOMS, sem passar das pontas. */
+  definirZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(camera.zoom) + passo))]);
 }
 
 function resetarCamera() {
@@ -1778,7 +1989,7 @@ function moverArraste(evento) {
 function zoomPelaRodinha(evento) {
 /* \ SERVE PARA: A rodinha do mouse sobre o quadro: para cima aproxima, para baixo afasta (sem rolar a página). */
   evento.preventDefault();
-  definirZoom(camera.zoom + (evento.deltaY < 0 ? 1 : -1));
+  andarZoom(evento.deltaY < 0 ? 1 : -1);
 }
 
 
@@ -2080,8 +2291,8 @@ const PASSOS_DO_TUTORIAL = [
                           textoCelular: 'Cada categoria tem os seus cartões. Toque nas miniaturas para mudar o formato e o comprimento de cada parte.' },
   { alvo: '#quadro',      texto: 'Este é o seu personagem! Arraste para mover, use a rodinha do mouse para dar zoom e dê dois cliques para centralizar.',
                           textoCelular: 'Este é o seu personagem! Arraste com o dedo para mover e toque duas vezes para centralizar.' },
-  { alvo: '.barra-palco', texto: 'Aqui embaixo você muda o zoom e o fundo: tirinha, verde ou transparente.',
-                          textoCelular: 'Aqui embaixo você muda o zoom, nos botões de mais e menos, e o fundo: tirinha, verde ou transparente.' },
+  { alvo: '.barra-palco', texto: 'Aqui embaixo você aproxima ou afasta o personagem, troca o fundo e liga o reflexo no chão.',
+                          textoCelular: 'Aqui embaixo você aproxima ou afasta nos botões de mais e menos, troca o fundo e liga o reflexo no chão.' },
   { alvo: '#btAleatorio', texto: 'Sem ideia? O Surpreenda-me sorteia um personagem novo para você.',
                           textoCelular: 'Sem ideia? Toque no dado e ele sorteia um personagem novo para você.' },
   { alvo: '#btDesfazer',  texto: 'Errou? Use estas setas para desfazer e refazer. No teclado também dá: Ctrl Z desfaz e Ctrl Y refaz.',
@@ -2201,9 +2412,109 @@ const MONOGRAMA_DW = {
   \ Os pixels foram lidos da imagem original (DW-monograma.jpg), sem redesenhar nada: 66 de largura x 62 de altura.
 */
 
+const LOGO_DO_SITE = {
+  cores: { 1: '#1b1b1b', 2: '#2d2d2d', 3: '#4a4a4a', 4: '#767676', 5: '#9c9c9c', 6: '#ffffff', 7: '#4c9a30', 8: '#6cc24a', 9: '#8fdc70' },
+  coresNoEscuro: { 1: '#ecebf3', 2: '#4a4a4a', 3: '#5e5e5e', 4: '#9c9c9c', 5: '#c4c4c4', 6: 'transparent', 7: '#4c9a30', 8: '#6cc24a', 9: '#8fdc70' },
+  linhas: [
+    '00000000000000111111111110000000000000000000000000000000000000000000000000000000000000000000000000000000000',
+    '00000000001111555555555551111000000000000000000000000000000000000000000000000000000000000000000000000000000',
+    '00000001115555333333333335551110000000000000000000000000000000000000000000000000000000000000000000000000000',
+    '00000115553333333333333333335551100000000000000000000000000000000000000000000000000000000000000000000000000',
+    '00001553333333333333333333333335511000000000000000000000000000000000000000000011100000000000000000000000000',
+    '00001533333333335555555555553333355100000000000000000000000000000000000000000145100000000000000000000000000',
+    '00001533333335551111111111115533333510000000000000000000000000000000000000000153510000000000000000000000000',
+    '00015333335551111111111111111155333351000000000000000000000000000000000000000153510000000000000000000000000',
+    '00015333551111115510000000001111533335100000000000000000000000000000000000000153510000000000000000000000000',
+    '00153355111115553510000000000011153333510000077007770000777700007700000077000015510000000000000000000000000',
+    '01533431110015333351000000000000114333351000799779997007999970079970000799700153510000000000000000000000000',
+    '01534111000014333351000000000000011533351000079797887079877897079870000798701533510000000000000000000000000',
+    '15351110000001533351000000000000001153335100079870787007700788779870000788701444110000000000000000000000000',
+    '15411000000001533351000000000000000153335100078870070000777788779870770788701111100000000000000000000000000',
+    '13110000000001533351000000000000000015333510078700000077999988707887997887000111000000000000000000000000000',
+    '01100000000001533351000000000000000015333510078700000799777788707887887887000500050000000000000000000000000',
+    '00000000000000153335100000000000000015333410078700007887000788707887887887005650565000000000000000000000000',
+    '00000000000000153335100000000000000001533351078700007887007888707888888887005650565000000000000000000000000',
+    '00000000000000153335100000000000000001533351078700007788778888700788778870005650565000000000000000000000000',
+    '00000000000000153335100000000000000001533351078700000788887788700788778870005650565000000000000000000000000',
+    '00000000000000153335100000000000000001433251007000000077770077000077007700550055505000000000000000000000000',
+    '00000000000000153335100000000000000001433251000000000000000000000000000005660000505000000000000000000000000',
+    '00000000000000152335100000000000000001532351000000000000000000000000000000555055505000000000000000000000000',
+    '00000000000000153235100000000000000001522251000055550000550055500000055550005050505055500000055500055005550',
+    '00000000000000152325100000000000000001422241000566665005605566650000566605005050505566050000566650560556665',
+    '00000000000000142224100000000000000014222511005665500500505055005005005500505050505000005005655005050505005',
+    '00000000000000142224100000001111110013222410056050050050500500505005050050505050500055505056500505050050505',
+    '00000000000000142224100001115555510142222410000555550050505500505050500050505050500500505056500505050500050',
+    '00000000000001422224100115553333351142223110005500000011111111111156500050505050505000505050055050050500000',
+    '00000000000001422224100155333333351422241100050055550015555555555150500050505050505000505050000500050500000',
+    '00000000000001422224100111115333335222241100560500050011333333335150500050505050505000505050555000050500000',
+    '00000000000001422224100011111533335222411000560500500050113333351150500050505050505000505050500005050500000',
+    '00000000000014222224100000001153335224110000500055000050551153351550055505005050505000505050055555050500000',
+    '00000000000014222224100000001153333511100000050000550050505153511005000050005005505000505005000050050500000',
+    '00000000000142222224100000011153333511000000005555005500551533510000555500000550550000550000555500055500000',
+    '00000000000144444444100011144115333510000000000000000000001533510000000000000000000000000000000000000000000',
+    '00000000000111111111111155322215333510000000000000000000015335110000000000000000000000000000000000000000000',
+    '00000011111111111111145522222215333351000000000000000000015335100000000000000000000000000000500000000000000',
+    '00000015555555555555422222224411533351000000000000000000153351100000000000000000500000000005050000000000000',
+    '00000011422222222222222222441111533351000000000000000000153351000000000000000005650000000056050000000000000',
+    '00000001142222222222222444111101533335100000011100000000153511000000000000000005650000000056050000000000000',
+    '00000000111422222222244111110000153335100000155510000001533510000000000000000005650000000056050000000000000',
+    '00000000001142222224411111000000143335100000153510000001433310000000000000000005650000000056050000000000000',
+    '00000000000111422441111000000000153335100001533351000015335110000000000000000005650000000056050000000000000',
+    '00000000000011144111100000000000015333510001433351000015223100000000000000000005650000000056050000000000000',
+    '00000000000000111110000000000000014233510015333351000144241100055550005500555005650000055550050000000000000',
+    '00000000000000011000000000000000014232410015333335100152241000566605056055666505050000566600050000000000000',
+    '00000000000000000000000000000000014223251143342325100152311005605500505056500505050005665500050000000000000',
+    '00000000000000000000000000000000001422241142422232411422411005050050505005050505050056050050050000000000000',
+    '00000000000000000000000000000000001422241422414222411422410056500050505050005005050056500050050000000000000',
+    '00000000000000000000000000000000001422224424114222224224110056500050505050000005050560500050050000000000000',
+    '00000000000000000000000000000000000142224224111422242224100050500050505050000005050560500050050000000000000',
+    '00000000000000000000000000000000000142222241101422222241100050500050505050000005050500500050050000000000000',
+    '00000000000000000000000000000000000142222241101422222241000050500050505050000005050500500050050000000000000',
+    '00000000000000000000000000000000000014222411000142222411000050055505005050000005050500055500050000000000000',
+    '00000000000000000000000000000000000014222411000142222410000005000050005050000005005050000055005000000000000',
+    '00000000000000000000000000000000000014222410000014224110000000555500005550000000550005555500550000000000000',
+    '00000000000000000000000000000000000011424110000014224110000000000000000000000000000000000000000000000000000',
+    '00000000000000000000000000000000000001424100000001441100000000000000000000000000000000000000000000000000000',
+    '00000000000000000000000000000000000001441100000001441100000000000000000000000000000000000000000000000000000',
+    '00000000000000000000000000000000000001111000000001111000000000000000000000000000000000000000000000000000000',
+    '00000000000000000000000000000000000000111000000000111000000000000000000000000000000000000000000000000000000',
+  ]
+};
+/*
+  \ SERVE PARA: Guardar a logo Draw'another World, que aparece no topo do site.
+  \ COMO FUNCIONA: igual ao MONOGRAMA_DW. Os pixels foram lidos da imagem original (Draw-another-World.jpg), sem redesenhar
+  \ nada: 107 de largura x 62 de altura.
+  \ O "raw" usa o verde dos botões (8 = --verde, do CSS), com um tom mais escuro no contorno (7) e um mais claro no brilho (9).
+  \ coresNoEscuro: no tema escuro o contorno preto sumiria no fundo, então ele fica claro. O brilho branco (6) das letras
+  \ 'another' e 'orld' não é pintado ali (pedido do dono). O desenho é o mesmo.
+*/
+
+function desenharLogo() {
+/*
+  \ SERVE PARA: Desenhar a logo no topo do site, com as cores do tema em uso (quem chama: aplicarTema, ao abrir a página e a cada troca).
+*/
+  desenharLinhasDePixels($('logoDoSite'), LOGO_DO_SITE.linhas, document.documentElement.dataset.theme === 'dark' ? LOGO_DO_SITE.coresNoEscuro : LOGO_DO_SITE.cores);
+}
+
+function porIconeNaAba() {
+/*
+  \ SERVE PARA: Usar o monograma DW como ícone da aba do navegador (favicon).
+  \ COMO FUNCIONA: desenha o monograma no meio de um quadrado cinza-claro (para aparecer também em abas escuras) e entrega
+  \ essa imagem para a etiqueta <link id="iconeDaAba"> do index.html.
+*/
+  const monograma = document.createElement('canvas'), quadrado = document.createElement('canvas');
+  desenharLinhasDePixels(monograma, MONOGRAMA_DW.linhas, MONOGRAMA_DW.cores);
+  quadrado.width = quadrado.height = 72;
+  const pincel = quadrado.getContext('2d');
+  pincel.fillStyle = '#e2e2e2';
+  pincel.fillRect(0, 0, 72, 72);
+  pincel.drawImage(monograma, 3, 5);
+  $('iconeDaAba').href = quadrado.toDataURL('image/png');
+}
+
 function desenharLinhasDePixels(folha, linhas, cores) {
 /*
-  \ SERVE PARA: Desenhar numa folha (<canvas>) um desenho guardado como linhas de dígitos (a cabeça do Dw e o monograma).
+  \ SERVE PARA: Desenhar numa folha (<canvas>) um desenho guardado como linhas de dígitos (a cabeça do Dw, o monograma e a logo).
   \ COMO FUNCIONA: a folha fica do tamanho exato do desenho (1 pixel da folha = 1 pixel do desenho) e o CSS define o
   \ tamanho na tela. Cada dígito diferente de 0 vira um quadradinho da cor dele.
 */
@@ -2434,10 +2745,12 @@ function iniciarPagina() {
   criarTrilho();            // 2. monta os botões de categoria
   ligarInterface();         // 3. liga botões, câmera, teclado e tema
   criarEditor();            // 4. constrói o editor (escondido até apertar 'Desenvolvedor')
-  definirFundo(fundoAtual); // 5. aplica o fundo salvo
+  $('chaveReflexo').checked = reflexoLigado;
+  definirFundo(fundoAtual); // 5. aplica o fundo e o reflexo salvos
   abrirCategoria('corpo');  // 6. monta os cartões do Corpo
   desenharTudo();           // 7. primeiro desenho (não precisa esperar imagem: as partes estão no partes.js)
   desenharLinhasDePixels($('marcaDagua'), MONOGRAMA_DW.linhas, MONOGRAMA_DW.cores);   // 8. a marca d'água DW no canto do quadro (só uma vez: ela não muda)
+  porIconeNaAba();          // 9. o monograma na aba do navegador
 
   if (usuarioJaRespondeuTutorial()) setTimeout(() => falar(sortearFala(FALAS.inicio), true), 500);
   else setTimeout(perguntarTutorial, 500);

@@ -259,9 +259,9 @@ function corDoPixel(nome, pixel) {
 }
 
 function alfaPadraoDaArea(nome, letra) {
-/* \ SERVE PARA: A opacidade de uma área quando o usuário não escolheu nenhuma: a do código ('alfa'; sem ele = 1) ou, com 'segue', a da área que ela acompanha. */
+/* \ SERVE PARA: A opacidade de uma área quando o usuário não escolheu nenhuma: a do código ('alfa'; sem ele = 1) ou, com 'segue' e sem 'alfa', a da área que ela acompanha. */
   const area = PARTES[nome].cores && PARTES[nome].cores[letra];
-  if (area && area.segue) return alfaDaArea(nome, area.segue);
+  if (area && area.segue && area.alfa === undefined) return alfaDaArea(nome, area.segue);
   return area && area.alfa !== undefined ? area.alfa : 1;
 }
 

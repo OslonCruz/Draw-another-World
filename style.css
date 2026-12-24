@@ -29,8 +29,16 @@
    \ :root = a raiz da página (o <html>). Variáveis criadas aqui valem em todo lugar.
    \ Uma variável começa com dois traços (--nome) e é usada com var(--nome).
    \ Vantagem: para trocar uma cor do site inteiro, você muda UMA linha aqui.
-   \ light-dark(A, B): usa A no tema claro e B no tema escuro do sistema. */
+   \ light-dark(A, B): usa A no tema claro e B no tema escuro do sistema.
+   \
+   \ IDENTIDADE VISUAL (aprovada em 24/12). Use sempre as variáveis abaixo, nunca uma cor escrita à mão:
+   \   - ligado ou ação principal : --verde, com contorno --ink;
+   \   - escolhido numa lista     : --verde-fundo, com contorno --ink;
+   \   - botão comum              : --papel, com contorno e sombra --ink;
+   \   - brilhos pequenos         : --amarelo (foco do teclado, tom escolhido), nunca como fundo de botão;
+   \   - azul                     : não usar em botões nem destaques. */
 :root {
+  accent-color: #6cc24a;      /* caixinhas de marcar e controles deslizantes em verde (o padrão do navegador é azul) */
   color-scheme: light dark;   /* avisa ao navegador que a página sabe ficar clara ou escura */
   --bg: light-dark(#eceaf1, #14131c);      /* fundo da página (atrás de tudo) */
   --papel: light-dark(#ffffff, #1f1d2b);   /* fundo das caixas (painel, botões) */
@@ -42,12 +50,13 @@
   --verde: #6cc24a;                        /* verde principal (botão Surpreenda-me, interruptores) */
   --verde-fundo: light-dark(#e8f6df, #22361d);
   --verde-texto: light-dark(#2f6d1f, #9be07a);
+  --detalhe-fundo: light-dark(#c6c5cc, #6c6c70);   /* o cinza da caixa "Detalhes do item" (escolha do dono, 24/12) */
+  --detalhe-topo: light-dark(#aeadb6, #505054);    /* a faixa de título dessa caixa, quando aberta (um tom mais escuro) */
   --amarelo: #f7e94a;                      /* o brilho amarelo (foco do teclado, losango da miniatura ativa) */
-  --azul: #2f6fdb;                         /* azul de "ferramenta ligada" e do destaque da parte em edição no quadro */
   /* \ Cores do editor (modo Desenvolvedor). O fundo é o cinza do chão da tirinha (#dedede), para o editor ficar
      \ destacado do painel branco mas na mesma família de cores do site. No tema escuro vira um cinza-azulado. */
   --ed-fundo: light-dark(#dedede, #262433);
-  --ed-bloco: light-dark(#eaeaea, #2f2d3f);  /* blocos que abrem e fecham e cabeçalhos da grade */
+  --ed-bloco: light-dark(#eaeaea, #2f2d3f);  /* cabeçalhos da grade */
   --ed-borda: light-dark(#c2c2c2, #44425a);  /* linhas finas dentro do editor */
   --ed-grade: light-dark(#a9a9a9, #111111);  /* as linhas entre as células da grade */
   --titulo: 'Fredoka', 'Nunito', system-ui, sans-serif;
@@ -110,14 +119,15 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   align-items: center;             /* alinha os filhos pelo meio, na vertical */
   justify-content: space-between;  /* empurra o título para a esquerda e os botões para a direita */
   gap: 12px 24px;     /* espaço entre os filhos: 12px entre linhas, 24px entre colunas */
-  padding: 12px max(2vw, 16px);
+  padding: 8px max(2vw, 16px);
   /* \ padding = espaço INTERNO. vw = 1% da largura da tela. max() escolhe o maior: 2% da tela, mas nunca menos de 16px. */
   background: var(--papel);
   border-bottom: 3px solid var(--ink);   /* a linha de tinta embaixo do cabeçalho */
 }
-.marca h1 { font: 700 27px/1.05 var(--titulo); margin: 0; }
-.marca h1 span { color: var(--verde-texto); }   /* só o apóstrofo fica verde */
-.marca p { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.marca { display: flex; align-items: center; gap: 16px; }
+.marca h1 { margin: 0; }
+.logo { display: block; width: 107px; height: 62px; image-rendering: pixelated; }   /* 1 pixel do desenho = 1 pixel da tela: a logo fica nítida */
+.marca p { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink2); }
 /* \ margin com 3 valores: cima | lados | baixo. */
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -161,8 +171,6 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
 .bt-verde:hover { background: #7ed35b; }
 .bt-pequeno { min-height: 40px; padding: 6px 12px; font-size: 15px; box-shadow: 0 2px 0 var(--ink); }
 .bt-pequeno.ativo { background: var(--verde-fundo); }
-.bt[aria-pressed="true"].bt-dev { background: var(--ink); color: var(--papel); }
-/* \ Dois seletores colados (sem espaço) = o MESMO elemento precisa ter as duas coisas. Aqui: o botão Dev quando ligado fica "invertido". */
 #btSom[aria-pressed="false"] { opacity: .6; }   /* som desligado: o ícone (nota com X) fica mais apagado */
 :focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 /* \ Contorno amarelo em quem foi escolhido pelo TECLADO (Tab). Com o mouse ele não aparece. */
@@ -184,12 +192,6 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   max-width: 1480px;        /* em telas enormes, não passa disso... */
   margin: 0 auto;           /* ...e fica centralizado (auto nos lados = sobra dividida igualmente) */
   padding: 24px max(2vw, 16px) 48px;
-}
-.app.dev {
-  /* \ Modo Desenvolvedor: 4 colunas: [trilho] [quadro] [editor] [painel]. O tamanho do quadro é controlado pela .moldura (seção 7). */
-  grid-template-columns: 84px minmax(260px, 1fr) minmax(400px, 500px) minmax(330px, 390px);
-  max-width: none;          /* usa a tela toda */
-  gap: 20px;
 }
 
 
@@ -258,7 +260,6 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   /* \ min() escolhe o MENOR valor: a largura da coluna, a altura que sobra na tela (100vh = altura da tela) ou 680px.
      \ Assim o quadro nunca fica maior que a tela, nem na largura nem na altura. */
 }
-.app.dev .moldura { width: min(100%, calc(100vh - var(--topo) - 130px), 560px); }
 
 .quadro {
   position: relative;
@@ -359,18 +360,38 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   to { opacity: 1; transform: scale(1) rotate(0); }
 }
 
+/* ---------- Barra de girar (só no modo Desenvolvedor) ---------- */
+.barra-vistas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.barra-vistas select {
+  min-height: 44px;
+  min-width: 150px;
+  padding: 6px 10px;
+  font: 600 15px var(--titulo);
+  color: var(--ink);
+  background: var(--papel);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.aviso-vista { flex-basis: 100%; margin: 0; font-size: 14px; text-align: center; }   /* flex-basis: 100% = o aviso ocupa uma linha só dele */
+
 /* ---------- Barra embaixo do quadro: zoom e fundos ---------- */
 .barra-palco {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 12px 20px;
+  gap: 12px 14px;
 }
 .grupo-zoom { display: flex; align-items: center; gap: 8px; }
-.grupo-zoom input[type="range"] { width: 120px; accent-color: var(--ink); cursor: pointer; }
+.grupo-zoom input[type="range"] { width: 90px; accent-color: var(--ink); cursor: pointer; }
 /* \ accent-color pinta a barra deslizante com a cor escolhida, sem precisar redesenhar o controle. */
-.zoom-valor { font: 600 16px var(--titulo); min-width: 28px; text-align: center; }
+.zoom-valor { font: 600 16px var(--titulo); min-width: 44px; text-align: center; }   /* cabe '0,25x': a barra não pula quando o número muda */
 
 .fundos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .fundo-bt {
@@ -378,7 +399,7 @@ button { cursor: pointer; }      /* mãozinha ao passar o mouse */
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 6px 12px;
+  padding: 6px 8px;
   font: 600 15px var(--titulo);
   background: var(--papel);
   border: 2px solid var(--linha);
@@ -686,7 +707,41 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   border-radius: 10px;
   margin-bottom: 12px;                /* a busca fica dentro do cartão, em cima dos modelos */
 }
-.detalhes-nome { margin: 14px 0 4px; font: 600 16px/1.2 var(--titulo); }   /* de qual modelo são as cores e etiquetas logo abaixo */
+/* \ Os LUGARES do cartão (Por baixo | Camisa | Por cima): abas largas, com a foto e o nome do que está vestido ali. */
+.lugares { margin-bottom: 14px; }
+.lugares .seletor-valor { display: none; }            /* a aba acesa já diz qual é */
+.lugares .miniaturas { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+.lugares .mini { padding: 6px 4px; }
+.lugares .mini canvas { width: 52px; }
+.lugares .mini .mini-num { font-size: 14px; color: var(--ink); }
+.lugar-vestido { font-size: 12px; line-height: 1.2; text-align: center; color: var(--ink2); }
+.lugar-vazio canvas { opacity: .35; }
+.lugar-vazio .lugar-vestido { font-style: italic; }
+/* \ O que aparece embaixo dos modelos: a cor do item vestido e o botão "Detalhes do item", que abre o resto. */
+.opcoes-do-item { margin-top: 14px; }
+.bt-detalhes { width: 100%; justify-content: space-between; margin-top: 10px; text-align: left; }
+.detalhes-textos { display: flex; flex-direction: column; }
+.detalhes-textos small { font: 400 13px/1.2 'Nunito', system-ui, sans-serif; color: var(--ink2); }
+.bt-detalhes .seta { flex: none; width: 26px; height: 26px; }
+/* \ Dentro de um cartão aberto a setinha seria sempre escura e para cima (regra .cartao.aberto .seta): aqui ela segue o próprio botão. */
+.cartao.aberto .bt-detalhes .seta { background: transparent; border-color: var(--ink); }
+.cartao.aberto .bt-detalhes .seta::before { border-color: var(--ink); transform: translateY(-2px) rotate(45deg); }
+.cartao.aberto .bt-detalhes.aberto .seta { background: var(--ink); }
+.cartao.aberto .bt-detalhes.aberto .seta::before { border-color: var(--detalhe-topo); transform: translateY(2px) rotate(-135deg); }
+/* \ O botão é cinza e, ABERTO, vira a faixa de título e gruda na caixa de baixo, com o mesmo contorno.
+   \ Assim os dois formam UMA caixa só, separada do resto do cartão: o usuário vê que ali ficam os ajustes avançados do item. */
+.bt-detalhes, .bt-detalhes:hover { background: var(--detalhe-fundo); color: var(--ink); }
+.bt-detalhes:hover, .bt-detalhes.aberto { background: var(--detalhe-topo); }
+.bt-detalhes.aberto { border-radius: 10px 10px 0 0; box-shadow: none; }
+.bt-detalhes.aberto:active { transform: none; }
+.bt-detalhes small { color: var(--ink); }
+.detalhes-do-item { padding: 12px; background: var(--detalhe-fundo); border: 2px solid var(--ink); border-top: 0; border-radius: 0 0 10px 10px; box-shadow: 0 3px 0 var(--ink); }
+.detalhes-do-item { --ink2: light-dark(#3f3d4d, #dddbe6); }   /* textos secundários mais fortes que o normal, para ler bem sobre o cinza */
+.detalhes-do-item .opacidade-deslizante { accent-color: light-dark(#3f8a24, #6cc24a); }   /* verde, um tom mais escuro no modo claro */
+.detalhes-do-item .cor-linha:first-child { margin-top: 0; }
+.detalhes-do-item > * + .seletor { margin-top: 14px; }
+.aviso-barra { margin: 12px 0 0; font-size: 14px; color: var(--ink2); }
+.opacidade-titulo { display: block; margin-top: 14px; }
 .etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 .etiqueta {
   /* \ As etiquetas DENTRO do cartão do item: só para ler (não são botões), por isso mais discretas. */
@@ -701,7 +756,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
    \ SERVE PARA: A linha "Opacidade" debaixo de cada linha de cor e no cartão "Opacidade" da guia Cor (criarDeslizanteDeOpacidade). O deslizante ocupa o que sobra da linha; o número fica com largura fixa para não pular. */
 .opacidade-linha { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .opacidade-rotulo { font-size: 14px; color: var(--ink2); min-width: 72px; }
-.opacidade-deslizante { flex: 1; min-width: 120px; accent-color: var(--azul); }   /* accent-color = a cor da bolinha e da trilha */
+.opacidade-deslizante { flex: 1; min-width: 120px; }
 .opacidade-numero { font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; font-weight: 700; }
 
 .aviso-itens { margin: 4px 0; font-size: 14px; color: var(--ink2); }
@@ -743,109 +798,220 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 /* =============================================================================
    10. EDITOR DE PARTES (MODO DESENVOLVEDOR)
    =============================================================================
-   \ O editor usa as cores do site, com o fundo no cinza do chão da tirinha (--ed-fundo): fica destacado do painel
-   \ branco, mas na mesma família (decisão do dono em 05/12; antes era um visual escuro de "oficina").
-   \ Ele tem duas partes (montadas pela função criarEditor):
-   \   .editor-fixo   : guias, busca, parte, nível, ferramentas, paleta, a GRADE e os avisos. Fica grudada no alto ao rolar,
-   \                    então a grade está sempre à vista enquanto você usa as ferramentas.
-   \   .editor-blocos : os blocos que abrem e fecham (<details>), um por assunto. Rolam por baixo da parte fixa. */
+   \ Uma tela própria: a classe "modo-dev" no <body> esconde o criador e mostra o editor (função alternarDesenvolvedor).
+   \ São 3 colunas, na ordem do trabalho (montadas pela função criarEditor):
+   \   .ed-escolher : 1. as miniaturas das partes;
+   \   .ed-desenhar : 2. ferramentas, grade, cores e tamanhos;
+   \   .ed-lado     : o personagem, 3. guardar o desenho.
+   \ Os botões de ajuste (.ed-ajustes) abrem as janelinhas (.ed-janelinha), que flutuam por cima e não travam a tela.
+   \ A tela tem a altura da janela: cada coluna rola sozinha, e a grade fica sempre à vista. */
+.acoes[hidden] { display: none; }      /* o display: flex de .acoes venceria o hidden do HTML */
+.so-dev, .modo-dev .so-criador, .modo-dev .acoes:not(#acoesDev), .modo-dev .trilho, .modo-dev .painel { display: none; }
+.modo-dev .so-dev { display: block; }
+.modo-dev .app { display: block; max-width: none; padding: 16px max(1.5vw, 12px); }
+
 .painel-editor {
-  /* \ O editor ocupa a altura da tela e é dividido em duas partes empilhadas (display: flex em coluna):
-     \   em cima, a parte FIXA (sempre inteira à vista); embaixo, os BLOCOS, com rolagem própria.
-     \ Antes a parte fixa "grudava" por cima dos blocos e escondia o bloco aberto; agora cada uma tem o seu espaço. */
-  position: sticky;
-  top: calc(var(--topo) + 16px);
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) 340px;
+  gap: 16px;
   height: calc(100vh - var(--topo) - 32px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;                                /* quem rola é só a parte dos blocos */
-  background-color: var(--ed-fundo);
-  color: var(--ink);
+  min-height: 560px;
+}
+.painel-editor[hidden], .painel-editor [hidden] { display: none; }
+.ed-cartao {
+  background-color: var(--papel);
   border: 3px solid var(--ink);
   border-radius: 14px;
-  box-shadow: 6px 6px 0 var(--sombra);
-  padding: 0;                         /* o espaço interno fica nas duas partes (a fixa precisa ir de borda a borda) */
+  padding: 14px;
+  min-width: 0;                       /* deixa a coluna encolher sem o conteúdo empurrar */
 }
-.painel-editor h3 { margin: 0 0 6px; font: 700 16px var(--titulo); }
+.ed-passo { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 600 18px/1.2 var(--titulo); }
+.ed-passo em {                        /* a bolinha verde com o número do passo */
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--verde);
+  color: #13240c;
+  font-style: normal;
+  font-size: 15px;
+}
 
-.editor-fixo {
-  flex: none;                         /* a parte fixa tem a altura do que ela tem dentro (não encolhe) */
-  background-color: var(--ed-fundo);
-  padding: 10px 14px 4px;
-  border-bottom: 2px solid var(--ink); /* a linha que separa a parte fixa dos blocos */
-}
-.editor-blocos {
-  flex: 1;                            /* os blocos ficam com toda a altura que sobra... */
-  min-height: 150px;
-  overflow: auto;                     /* ...e rolam sozinhos */
-  padding: 8px 14px 16px;
+/* ---------- Passo 1: escolha a parte ---------- */
+.ed-escolher { display: flex; flex-direction: column; min-height: 0; }
+.ed-escolher .ed-passo, .editor-busca, .ed-sexo, .editor-guias { flex: none; }   /* só a lista de miniaturas encolhe e rola */
+.editor-busca { width: 100%; font: inherit; padding: 7px 10px; margin-bottom: 10px; border: 2px solid var(--linha); border-radius: 8px; background-color: var(--papel); color: var(--ink); }
+.ed-sexo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.editor-guias { gap: 6px; margin-bottom: 12px; }
+.painel-editor .editor-guias .aba { padding: 3px 9px; border: 2px solid var(--linha); font-size: 13px; }
+.painel-editor .editor-guias .aba[aria-selected="true"] { background: var(--verde); border-color: var(--verde); color: #13240c; }
+.ed-partes { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; padding: 2px 4px 6px 2px; }
+.ed-partes h3 { grid-column: 1 / -1; margin: 8px 0 0; font: 600 14px var(--titulo); }
+.ed-partes .editor-dica { grid-column: 1 / -1; }
+.painel-editor .ed-parte, .painel-editor .ed-nivel {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px 5px;
+  border: 2px solid var(--linha);
+  border-radius: 8px;
+  font: 700 12px/1.15 'Nunito', sans-serif;
+  overflow-wrap: anywhere;
+}
+.painel-editor .ed-parte[aria-pressed="true"], .painel-editor .ed-nivel[aria-pressed="true"], .painel-editor .ed-letra.ativo, .ed-sexo button[aria-pressed="true"] {
+  border-color: var(--ink);           /* o que está aberto: verde claro com contorno de tinta */
+  background-color: var(--verde-fundo);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.ed-parte-foto { display: grid; place-items: center; width: 100%; height: 48px; }
+.ed-parte canvas, .ed-nivel canvas { display: block; image-rendering: pixelated; }
+
+/* ---------- Passo 2: desenhe ---------- */
+.ed-desenhar {
+  /* \ grid-template-areas desenha a planta da coluna com nomes: cada linha de texto é uma linha da grade. */
+  display: grid;
+  grid-template-columns: 158px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "titulo titulo" "ferramentas mesa" "cores cores" "tamanhos tamanhos";
+  gap: 10px 14px;
+}
+.ed-titulo { grid-area: titulo; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ed-titulo .ed-passo { margin: 0; }
+.ed-titulo > select { flex: none; }
+.ed-ajustes { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.painel-editor .ed-ajuste { display: flex; align-items: center; gap: 6px; }
+.ed-ajuste svg { width: 16px; height: 16px; fill: currentColor; }
+.painel-editor .ed-ajuste[aria-expanded="true"] { background-color: var(--verde-fundo); box-shadow: 0 3px 0 var(--ink); }   /* a janelinha dele está aberta */
+.ed-ferramentas { grid-area: ferramentas; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.ed-ferramentas small { margin: 6px 0 1px; font-weight: 700; color: var(--ink2); }
+.painel-editor .ed-ferramenta { flex: none; display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-color: transparent; font: 600 14px var(--titulo); text-align: left; }
+.painel-editor .editor-linha .ed-ferramenta { border-color: var(--ink); }   /* nas janelinhas, com contorno de botão */
+.ed-ferramenta svg { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.ed-ferramenta span { flex: 1; }
+.ed-ferramenta kbd { font: 700 11px 'Nunito', sans-serif; color: var(--ink2); border: 1px solid var(--linha); border-radius: 4px; padding: 0 5px; }
+.painel-editor .ed-ferramenta.ativo, .painel-editor .editor-linha > button.ativo { background-color: var(--verde); border-color: var(--ink); color: #13240c; }   /* ligado: verde com contorno de tinta */
+.ed-ferramenta.ativo kbd { color: inherit; border-color: currentColor; }
+.ed-mesa { grid-area: mesa; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.ed-grade { position: relative; flex: 1; min-height: 160px; background-color: var(--ed-fundo); border-radius: 10px; overflow: hidden; }
+.ed-sair { background: var(--ink); color: var(--papel); }   /* a saída se destaca dos outros botões do topo */
+.ed-aviso, .ed-selecao {              /* flutuam por cima do palco da grade: aparecer e sumir não empurra o desenho */
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: calc(100% - 16px);
+  background: var(--papel);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.ed-aviso { top: 8px; width: max-content; }
+.ed-aviso:empty { display: none; }
+.ed-selecao { bottom: 8px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: max-content; font-weight: 700; }
+.ed-cores { grid-area: cores; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.ed-cores b, .ed-tamanhos b { font: 600 15px var(--titulo); }
+.ed-tons, .ed-letras { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ed-tons { margin-right: auto; }
+.painel-editor .ed-letra { display: flex; align-items: center; gap: 6px; min-height: 34px; border-color: var(--linha); font: 600 14px var(--titulo); }
+.ed-letra i { width: 14px; height: 14px; border: 1px solid var(--ink); border-radius: 3px; }
+.ed-letra.nova { color: var(--ink2); }
+.ed-letra.nova i { display: none; }
+.ed-tamanhos { grid-area: tamanhos; }
+.ed-niveis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(88px, 1fr); gap: 8px; margin-top: 6px; padding-bottom: 4px; overflow-x: auto; }
+.ed-nivel canvas { width: 72px; height: 72px; }
+
+/* ---------- Coluna da direita: personagem e passo 3 ---------- */
+.ed-lado { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; }
+.ed-lado > * { flex: none; }
+.ed-lado .palco { position: static; gap: 10px; }
+.ed-lado .moldura { width: min(100%, 38vh); min-width: 200px; margin: 0; }   /* em tela baixa o quadro encolhe, para o passo 3 continuar à vista */
+.ed-lado .quadro { border-width: 2px; box-shadow: none; }
+.modo-dev .balao, .modo-dev .rabo { display: none; }   /* aqui o personagem não fala: o balão cobriria o desenho */
+.ed-lado .bt-icone { width: 36px; min-height: 36px; }
+.ed-lado .barra-vistas select { min-height: 36px; min-width: 0; padding: 4px 8px; }
+.ed-lado .barra-palco { gap: 8px; }
+.ed-lado .grupo-zoom input[type="range"], .ed-lado .fundo-bt .bt-texto { display: none; }   /* só os botões e as amostras: o nome aparece ao passar o mouse */
+.ed-lado .fundo-bt { min-height: 36px; padding: 6px 8px; }
+.ed-personagem > .editor-dica { margin: 10px 0 8px; text-align: center; }
+.painel-editor .ed-centro { justify-content: center; margin: 0; }
+.painel-editor .ed-copiar { width: 100%; padding: 11px; margin-bottom: 8px; background-color: var(--verde); color: #13240c; font: 600 16px var(--titulo); }
+.ed-guardar .editor-linha { margin: 8px 0; }
+.ed-codigo summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; }
+
+/* ---------- Janelinhas de ajuste (Posição, Linhas, Âncoras, Elásticas e Cores) ---------- */
+.ed-janelinha { position: fixed; z-index: 30; max-width: calc(100vw - 16px); padding: 12px 14px; background: var(--papel); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 8px 24px rgba(20, 18, 32, .35); }
+.ed-janelinha header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; cursor: move; touch-action: none; user-select: none; }
+.ed-janelinha h3 { margin: 0; font: 600 17px var(--titulo); }
+.ed-janelinha > .editor-dica { margin-bottom: 10px; }
+
+/* ---------- Janelas: Criar item novo e Como usar ---------- */
+.ed-janela { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; background: var(--papel); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; }
+.ed-janela::backdrop { background: rgba(20, 18, 32, .55); }   /* o fundo escurecido atrás da janela */
+.ed-janela-caixa { padding: 20px; }
+.ed-janela header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ed-janela h2 { margin: 0; font: 700 24px var(--titulo); }
+.ed-janela h3 { margin: 16px 0 8px; font: 600 17px var(--titulo); }
+.ed-ajuda { margin: 8px 0 12px; padding-left: 22px; }
+.ed-ajuda li { margin-bottom: 8px; }
+.editor-atalhos { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 5px 12px; margin: 0; font-size: 0.85rem; }
+.editor-atalhos dt { font-weight: bold; }
+.editor-atalhos dd { margin: 0; }
+@media (max-width: 640px) { .editor-atalhos { grid-template-columns: max-content 1fr; } }
+
+/* ---------- Telas menores ---------- */
+@media (max-height: 900px) {
+  /* Notebook: as ferramentas usam a altura toda e as cores e os tamanhos ficam ao lado delas. Sobra mais altura para a grade. */
+  .ed-desenhar { grid-template-areas: "titulo titulo" "ferramentas mesa" "ferramentas cores" "ferramentas tamanhos"; }
+  .painel-editor .ed-ferramenta { padding-block: 3px; }
+  .ed-nivel canvas { width: 52px; height: 52px; }
+  .ed-lado .moldura { width: min(100%, 30vh); }
+}
+@media (min-width: 961px) and (max-width: 1500px) {
+  /* Notebook: sem os ícones, os botões de ajuste cabem numa linha só, ao lado do título. */
+  .ed-ajuste svg { display: none; }
+  .painel-editor .ed-ajuste { padding-inline: 7px; }
+  .ed-titulo { gap: 8px; }
+  .ed-ajustes { gap: 4px; flex-wrap: nowrap; }
+}
+@media (max-width: 1280px) {
+  .painel-editor { grid-template-columns: 200px minmax(0, 1fr) 270px; gap: 10px; }
+  .ed-partes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ed-desenhar { grid-template-columns: 140px minmax(0, 1fr); }
+  .ed-cartao { padding: 10px; }
+}
+@media (max-width: 960px) {
+  /* Tablet: uma coluna, na ordem dos passos; quem rola é a página. */
+  .painel-editor { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .ed-partes { max-height: 260px; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .ed-grade { min-height: 380px; }
 }
 
-/* ---------- Blocos que abrem e fecham ----------
-   \ <details> é uma etiqueta do HTML que já sabe abrir e fechar: o <summary> é o título clicável.
-   \ Aqui só mudamos o visual: o título vira uma faixa com uma setinha que gira quando o bloco abre. */
-.editor-bloco {
-  background-color: var(--ed-bloco);
-  border: 2px solid var(--ed-borda);
-  border-radius: 8px;
-}
-.editor-bloco > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  font: 600 15px var(--titulo);
-  cursor: pointer;
-  list-style: none;                   /* tira o triângulo padrão do navegador (usamos o nosso, abaixo) */
-}
-.editor-bloco > summary::-webkit-details-marker { display: none; }   /* o mesmo, no Safari */
-.editor-bloco > summary::before {
-  /* \ A setinha: um "V" feito com duas bordas e girado. Fechado aponta para a direita; aberto, para baixo. */
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
-  transform: rotate(-45deg);
-  transition: transform .15s;
-}
-.editor-bloco[open] > summary::before { transform: rotate(45deg); }
-.editor-bloco > summary:hover { background-color: var(--papel); border-radius: 8px; }
-.editor-bloco[open] > summary { border-bottom: 2px solid var(--ed-borda); }
-.editor-bloco > :not(summary) { margin: 8px 12px; }   /* o conteúdo do bloco aberto ganha margem dos lados */
 .editor-dica { font-size: 0.8rem; color: var(--ink2); margin: 0; }
 
-/* Campos x, y, Largura e Altura: uma grade de 4 colunas iguais (assim nenhum campo quebra a linha sozinho). */
-.editor-campos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.editor-campo { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--ink2); }
+/* Campos x, y, Largura e Altura: uma grade de 2 colunas iguais. */
+.editor-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.editor-campo { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; font-size: 0.8rem; color: var(--ink2); }
 .editor-campo input, .editor-campo select { width: 100%; }
 
-/* Bloco "Criar item novo": um formulário em 2 colunas (Nome | Guia, Etiquetas | Prende em, Largura | Altura). */
-.editor-formulario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-.painel-editor .editor-botao-criar { background-color: var(--verde); color: #13240c; }   /* verde: a ação principal do bloco */
-.painel-editor .editor-botao-criar:disabled { opacity: .45; cursor: not-allowed; }
-/* \ Desligado (ainda sem catálogo de itens): fica apagado e o cursor mostra que não dá para clicar. */
+/* Janela "Criar item novo": um formulário em 2 colunas. */
+.editor-formulario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 12px 0; }
+.painel-editor .editor-botao-criar { background-color: var(--verde); color: #13240c; padding: 8px 16px; font-size: 15px; }   /* verde: a ação principal */
 .painel-editor button {
   /* \ Os botões do editor seguem os do site (papel branco com contorno de tinta), só que menores. */
   background-color: var(--papel);
   color: var(--ink);
   border: 2px solid var(--ink);
-  padding: 2px 7px;
+  padding: 4px 9px;
   border-radius: 6px;
-  font-weight: bold;
-  font-size: 0.75rem;                 /* rem = proporcional ao tamanho de letra da página (0.75 x 16px = 12px) */
+  font: 600 13px var(--titulo);
 }
 .painel-editor button:hover { background-color: var(--papel2); }
 
-.editor-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
-.editor-linha-parte { flex-wrap: wrap; row-gap: 6px; }
-.editor-linha-parte .editor-rotulo { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; min-width: 170px; }
-.editor-linha-parte .editor-rotulo select { flex: 1; min-width: 0; }   /* só o seletor Parte estica; o Nível fica do tamanho do texto */
-/* \ A linha Parte | Nível | Estilo | + Novo: o seletor 'Parte' estica para ocupar o que sobra,
-   \ mas nunca fica com menos de 170px (o nome da parte tem que dar para ler); quando não cabe tudo, o resto desce para a linha de baixo. */
+.editor-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .editor-rotulo { font-size: 0.85rem; margin: 6px 0 4px; }
 .painel-editor select,
 .painel-editor input[type="number"],
@@ -856,20 +1022,23 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   border: 2px solid var(--ed-borda);
   border-radius: 6px;
   padding: 4px 6px;
+  max-width: 100%;
 }
-.campo-curto { width: 52px; }
+.campo-curto { width: 56px; }
 .campo-nome { width: 130px; }
 
 /* A grade de pixels: cada célula é uma <div>. As linhas de 1px entre elas são o fundo escuro aparecendo pelo "gap". */
-.editor-caixa { overflow: auto; max-height: min(40vh, 400px); margin: 8px 0 4px; }
-/* \ A grade tem altura máxima (46% da tela) para a parte fixa não ocupar o editor inteiro: parte grande rola dentro dela.
-   \ Era 38%: com a paleta e as ferramentas ao lado da grade (e não mais em cima), sobrou altura. */
+.editor-caixa { position: absolute; inset: 0; overflow: auto; display: grid; padding: 8px; }
+/* \ Ocupa todo o palco cinza (.ed-grade) e rola quando a grade está aproximada. */
 .editor-grade {
+  position: relative;                 /* a linha do eixo da simetria (.g-eixo) se posiciona a partir daqui */
   display: grid;
   gap: 1px;
   background-color: var(--ed-grade);
   padding: 1px;
   width: max-content;                 /* a grade tem a largura que precisar (a caixa de fora rola) */
+  height: max-content;
+  margin: auto;                       /* no meio do palco enquanto couber */
   user-select: none;                  /* arrastar o mouse não seleciona o texto das células */
   -webkit-user-select: none;
 }
@@ -885,7 +1054,7 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .g-canto, .g-col { height: 16px; }
 .g-lin { height: var(--cel); }        /* --cel: tamanho da célula, calculado pelo script conforme a largura da parte */
 .g-cab.sel { background-color: var(--amarelo); color: #1d1b2e; }
-.g-cab.elastica { background-color: var(--azul); color: #ffffff; font-weight: bold; font-size: 10px; overflow: hidden; white-space: nowrap; }
+.g-cab.elastica { background-color: var(--verde); color: #13240c; font-weight: bold; font-size: 10px; overflow: hidden; white-space: nowrap; }
 .g-cel {
   position: relative;
   height: var(--cel);
@@ -895,6 +1064,11 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   font: 10px monospace;
   cursor: crosshair;                  /* cursor em cruz: "aqui se pinta" */
 }
+.editor-grade.sem-codigos .g-cel, .editor-grade.sem-numeros .g-col, .editor-grade.sem-numeros .g-lin { font-size: 0; }   /* só as cores: o texto continua lá, com tamanho 0 */
+.editor-grade[data-ferramenta="mover"] .g-cel { cursor: move; }
+.editor-grade[data-ferramenta="contagotas"] .g-cel { cursor: copy; }
+.g-cel:hover { outline: 1px solid var(--ink); outline-offset: -1px; z-index: 1; }   /* mostra qual célula está debaixo do mouse */
+.g-eixo { position: absolute; top: 18px; bottom: 0; width: 2px; background-color: #ff2f92; pointer-events: none; z-index: 3; }   /* o eixo da simetria */
 .g-cel.vazio, .paleta-botao.vazio {   /* o dígito 0 (transparente) mostra um xadrez claro, como o fundo Transparente do quadro */
   background-color: #f2f2f2;
   background-image: conic-gradient(#ffffff 25%, #e6e6e6 0 50%, #ffffff 0 75%, #e6e6e6 0);
@@ -924,52 +1098,21 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .g-cel.ancora { box-shadow: inset 0 0 0 2px var(--ac, #ff00ff); }
 .g-cel.herdada { outline: 2px dashed var(--ac, #ff00ff); outline-offset: -2px; }
 
-/* ---------- A mesa de desenho: paleta | grade | ferramentas ----------
-   \ SERVE PARA: Juntar o que se usa ao pintar ao redor da grade, em 3 colunas (pedido do dono, 06/12):
-   \   esquerda : a paleta em pé (tons 0 a 7 e, embaixo, "pele" e as letras A a D);
-   \   meio     : a grade (estica para ocupar o que sobra);
-   \   direita  : as ferramentas, só com ícones (o nome aparece ao passar o mouse).
-   \ "auto minmax(0, 1fr) auto" = as colunas dos lados têm a largura dos botões; a do meio fica com o resto. */
-.editor-mesa { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; margin: 4px 0; }
-.editor-mesa .editor-caixa { margin: 0; }
-.editor-paleta { display: flex; flex-direction: column; gap: 3px; }
-.editor-ferramentas { display: flex; flex-direction: column; gap: 4px; }
-.editor-ferramentas hr { width: 100%; margin: 2px 0; border: none; border-top: 2px solid var(--ed-borda); }
-.painel-editor .editor-icone {
-  /* \ Botão quadrado só com o ícone em pixel art (o mesmo desenho dos botões do topo). Ligado = azul (.ativo). */
-  width: 28px;
-  height: 28px;
-  padding: 4px;
-  display: grid;
-  place-items: center;
-}
+/* ---------- Opções da ferramenta e tons ---------- */
+.painel-editor .editor-icone { width: 28px; height: 28px; padding: 4px; display: grid; place-items: center; }   /* botão quadrado só com o ícone */
 .editor-icone svg { width: 100%; height: 100%; fill: currentColor; }
-.painel-editor .paleta-botao {
-  width: 32px;
-  height: 20px;
-  border: 2px solid var(--ed-borda);
-  border-radius: 4px;
-  font: 11px monospace;
-  color: var(--ink2);
-  padding: 0;
-}
-.paleta-botao.ativo { border-color: var(--ink) !important; box-shadow: 0 0 0 2px var(--amarelo); }
-.painel-editor .editor-linha > button.ativo, .painel-editor .editor-icone.ativo { background-color: var(--azul); border-color: var(--azul); color: #ffffff; }
-.painel-editor:focus { outline: none; }
-.editor-status {
-  /* \ Os avisos debaixo da grade: texto de tinta numa faixa de papel com um traço azul do lado (antes eram letras amarelas). */
-  font-size: 0.8rem;
-  color: var(--ink);
-  background: var(--papel);
-  border-left: 4px solid var(--azul);
-  border-radius: 4px;
-  padding: 4px 8px;
-  margin: 4px 0;
-  min-height: 1.2em;
-}
-.editor-status:empty { display: none; }   /* aviso vazio não ocupa espaço */
+.editor-opcoes { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 34px; font-size: 0.85rem; }
+/* \ A faixa de opções em cima da grade: à esquerda, as da ferramenta em uso; à direita, os códigos e o zoom (sempre). */
+.editor-opcao { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.editor-opcoes-fixas { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.painel-editor .paleta-botao { width: 34px; height: 34px; padding: 0; border: 2px solid var(--ed-borda); border-radius: 8px; font: 700 12px 'Nunito', sans-serif; }
+.painel-editor .paleta-botao.vazio { color: #5e5b70; background-color: #f2f2f2; }
+.painel-editor .paleta-botao.ativo { border-color: var(--ink); box-shadow: 0 0 0 3px var(--amarelo); }
+.editor-status { font-size: 0.8rem; background: var(--papel2); border-radius: 4px; padding: 4px 8px; }   /* o aviso da âncora escolhida */
 .editor-codigo {
   width: 100%;
+  max-height: 260px;
+  margin-top: 6px;
   background-color: var(--papel);
   color: var(--ink);
   border: 2px solid var(--ed-borda);
@@ -994,17 +1137,6 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .palco { position: static; }        /* static = deixa de grudar (o painel está embaixo, não ao lado) */
 }
 
-@media (max-width: 1280px) {
-  /* Desenvolvedor em tela média: o quadro fica preso à esquerda; editor e painel ficam empilhados à direita. */
-  .app.dev { grid-template-columns: 84px minmax(280px, 1fr) minmax(0, 1.25fr); }
-  .app.dev .palco { position: sticky; grid-row: 1 / span 2; }
-  .app.dev .painel-editor { grid-column: 3; position: static; }
-  .app.dev .editor-fixo { border-radius: 12px 12px 0 0; }
-  /* \ Aqui o editor fica empilhado com o painel, sem grudar; continua com a altura da tela e os blocos rolando dentro dele. */
-  .app.dev .painel { grid-column: 3; }
-  .app.dev .trilho { grid-row: 1 / span 2; }
-}
-
 @media (max-width: 720px) {
   /*
     \ CELULAR: uma coluna só, pouco texto e ícones no lugar de nomes.
@@ -1023,9 +1155,8 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
     white-space: nowrap;
   }
 
-  /* --- Topo: título menor, sem subtítulo; todos os botões viram quadrados só com ícone --- */
+  /* --- Topo: sem subtítulo; todos os botões viram quadrados só com ícone --- */
   .topo { position: static; padding: 8px 12px; gap: 6px; }   /* no celular o cabeçalho rola junto, para sobrar espaço */
-  .marca h1 { font-size: 19px; }
   .marca p { display: none; }
   .acoes { width: 100%; justify-content: space-between; gap: 4px; }   /* espalha os ícones pela largura toda */
   .acoes .bt { width: 40px; min-height: 40px; padding: 0; }
@@ -1033,9 +1164,9 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .bt-dev { display: none; }          /* o editor de pixels precisa de tela grande: no celular o botão sai */
 
   /* --- Grade: uma coluna só --- */
-  .app, .app.dev { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px 40px; }
-  .painel, .app.dev .painel, .painel-editor, .app.dev .painel-editor { grid-column: 1; }
-  .app.dev .palco, .app.dev .trilho { grid-row: auto; }
+  .app { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px 40px; }
+  .painel { grid-column: 1; }
+  .trilho { grid-row: auto; }
 
   /* --- Categorias: uma fileira de ícones (o nome aparece no título do painel) --- */
   .trilho { position: static; flex-direction: row; justify-content: space-between; gap: 2px; overflow-x: auto; }
@@ -1045,10 +1176,10 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .trilho-selo { display: none; }     /* 'em breve' sai: os ícones bloqueados já aparecem apagados */
 
   /* --- Quadro: menor e grudado no alto da tela enquanto o painel rola --- */
-  .palco, .app.dev .palco { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 12px 8px; margin-inline: -12px; gap: 8px; }
+  .palco { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 12px 8px; margin-inline: -12px; gap: 8px; }
   /* \ margin-inline negativa + padding igual: o fundo do palco vai de ponta a ponta da tela e cobre a sombra do painel
      \ quando ele passa por baixo ao rolar (sem isso, aparecia uma faixa escura do lado direito). */
-  .moldura, .app.dev .moldura { width: min(100% - 24px, 32vh); margin-top: 18px; }
+  .moldura { width: min(100% - 24px, 32vh); margin-top: 18px; }
   /* \ 32vh = 32% da altura da tela: o personagem continua à vista, e sobra mais da metade da tela para o painel. */
   .quadro { box-shadow: 4px 4px 0 var(--sombra); border-width: 2px; }
   .balao { bottom: calc(100% - 18px); font-size: 14px; padding: 6px 10px 8px; max-width: 80%; border-width: 2px; box-shadow: 3px 3px 0 #1d1b2e; }
@@ -1056,14 +1187,15 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .rabo-linha { stroke-width: 3.5; }
 
   /* --- Barra do quadro: só ícones e amostras, numa linha --- */
-  .barra-palco { flex-wrap: nowrap; gap: 8px; }
-  .grupo-zoom { gap: 4px; }
+  .barra-palco { flex-wrap: nowrap; gap: clamp(2px, 2.2vw, 8px); }
+  .grupo-zoom { gap: clamp(1px, 1.1vw, 4px); }
   .grupo-zoom input[type="range"] { display: none; }   /* a barra deslizante sai: os botões - e + fazem o mesmo */
   .barra-palco .bt-icone { width: 36px; min-height: 36px; }
   .barra-palco .bt-icone svg { width: 18px; height: 18px; }
-  .zoom-valor { min-width: 22px; font-size: 14px; }
+  .zoom-valor { min-width: 36px; font-size: 14px; }
+  .chave-reflexo { flex-direction: column; justify-content: center; gap: 2px; min-height: 36px; font-size: 11px; }   /* o nome vai para baixo do interruptor: cabe na mesma linha */
   .fundos { flex-wrap: nowrap; gap: 4px; }
-  .fundo-bt { min-height: 36px; padding: 6px 8px; }   /* só a amostra de cor (o nome fica escondido) */
+  .fundo-bt { min-height: 36px; padding: 6px clamp(4px, calc(10vw - 28px), 8px); }   /* só a amostra de cor (o nome fica escondido) */
 
   /* --- Painel focado: sem textos de apoio, cartões compactos, um aberto por vez (o script cuida disso) --- */
   .painel { padding: 12px 12px 4px; border-width: 2px; box-shadow: 4px 4px 0 var(--sombra); }
@@ -1084,7 +1216,6 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
   .seletor-modelos .miniaturas { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* roupas e cabelos: com mais de 5, continua na linha de baixo */
   .mini-num { font-size: 13px; }
   .chave { min-height: 40px; }
-  .painel-editor { position: static; max-height: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1102,15 +1233,6 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 }
 .aba[aria-selected="true"] { background: var(--verde); color: #13240c; }
 
-/* --- Filtro e busca do editor (modo Desenvolvedor) ---
-   \ SERVE PARA: Os botões de guia (reaproveitam .aba) e a caixa de busca acima do seletor 'Parte'. */
-.editor-guias { margin-bottom: 8px; gap: 6px; }
-.painel-editor .editor-guias .aba { padding: 2px 8px; border-width: 2px; font-size: 12px; }   /* guias compactas: a parte fixa precisa caber na tela */
-.editor-busca { font: inherit; padding: 5px 8px; border: 2px solid var(--ink); border-radius: 8px; min-width: 200px; flex: 1; background-color: var(--papel); color: var(--ink); }
-/* \ A busca tem o mesmo visual da busca de itens do painel e ocupa o espaço que sobra na linha. */
-.editor-contagem { font-size: 13px; color: var(--ink2); }
-.editor-guias .aba[aria-selected="true"] { background: var(--verde); color: #13240c; border-color: var(--verde); }
-
 /* --- Cor das partes (olhos, sobrancelhas, boca) ---
    \ SERVE PARA: A linha de cor do cartão: amostras redondas, o seletor livre e o botão Padrão. A amostra .ativa tem anel. */
 .cor-linha { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
@@ -1118,7 +1240,6 @@ button.cartao-cab:hover .seta { border-color: var(--ink); }
 .amostra { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 2px solid var(--ink, #1b1b2b); cursor: pointer; }
 .amostra.ativa { outline: 3px solid var(--verde); outline-offset: 2px; }
 .cor-livre { width: 32px; height: 28px; padding: 0; border: 2px solid var(--ink, #1b1b2b); border-radius: 6px; background: none; cursor: pointer; }
-.letra-botao { min-width: 34px; font-size: 12px; }
 
 /* --- Cores de origem das letras (editor do Desenvolvedor) ---
    \ SERVE PARA: Um seletor de cor para cada letra (A a D). Letra que a parte ainda não tem fica apagada (.sem-area). */

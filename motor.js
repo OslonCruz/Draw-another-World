@@ -53,6 +53,12 @@ Object.keys(ITENS).forEach(registrarPecasDoItem);
   \ Veja registrarPecasDoItem (ETAPA 4) para saber o que cada peça ganha.
 */
 
+registrarPartesDasVistas();
+/*
+  \ SERVE PARA: (0-07-001) Pôr os desenhos das vistas novas (vistas.js) dentro de PARTES, com o nome 'vista.parte'
+  \ (ex.: 'costasDireita.peito'), do mesmo jeito que as peças dos itens. Veja AS VISTAS (ETAPA 4).
+*/
+
 const PARTES_ORIGINAIS = JSON.parse(JSON.stringify(PARTES));
 /*
   \ SERVE PARA: Uma cópia intacta das PARTES, feita antes de qualquer edição.
@@ -142,6 +148,12 @@ const itensPorDentro = new Set();
 const itensVestidos = new Set();
 /* \ SERVE PARA: Os ids dos itens (de ITENS) que o personagem está vestindo agora. Ex.: Set { 'calcaJeansEdu', 'tenisEdu' }. */
 
+const guardadosPelaFarda = {};
+/*
+  \ SERVE PARA: O cabelo e a barba que o uniforme tirou, para voltarem quando ele sair (veja seguirRegulamento).
+  \ Ex.: { cabelo: { era: 'cabeloLongo', entrou: 'cabeloMilitar' }, barba: { era: 'barbaCurta', entrou: null } }.
+*/
+
 let sexoAtual = 'masculino';
 /* \ SERVE PARA: O corpo-base escolhido na guia Gênero: o id de um item de SEXOS. Muda qual desenho cada parte usa (veja desenhoDoNivel). */
 
@@ -151,8 +163,10 @@ let tomAtual = 'cinza';
 
 // ---------- A tela (não entra no histórico) ----------
 
+let vistaAtual = VISTAS[0];     // a direção em que o personagem está virado (só muda no modo Desenvolvedor)
 let categoriaAtual = 'corpo';   // a categoria aberta no painel
 let fundoAtual = 'tirinha';     // um dos FUNDOS
+let reflexoLigado = false;      // a chave 'Reflexo' embaixo do quadro: o reflexo do personagem no chão
 let horarioAtual = 'meiodia';   // o id de um dos HORARIOS (o horário do dia escolhido no Cenário)
 let pintandoNoHorario = false;  // true só enquanto montarPersonagem pinta: aí corDoPixel usa as cores do horário
 let somLigado = true;
@@ -160,7 +174,7 @@ let somLigado = true;
 const camera = { zoom: 1, focoX: 32, focoY: 32 };
 /*
   \ SERVE PARA: A câmera do quadro.
-  \   zoom         : 1x a 6x (sempre inteiro, para os pixels não deformarem).
+  \   zoom         : um dos ZOOMS (interface.js). De 1x a 6x aproxima; abaixo de 1x afasta, para ver o personagem de longe.
   \   focoX, focoY : o ponto do plano 64x64 que fica no MEIO do quadro (começa no centro, 32 e 32).
 */
 
@@ -179,7 +193,7 @@ let identificacoesDoPainel = [];
   \ { canvas, partes, preparar, chave } e é fotografada por renderizarIdentificacao.
 */
 
-const cartoesAbertos = new Set(['altura', 'tom', 'sexo', 'expressoes', 'itens-cabelo', 'cor-cabelo']);
+const cartoesAbertos = new Set(['altura', 'tom', 'sexo', 'expressoes', 'itens-cabelo', 'cor-cabelo', 'itens-barba', 'itens-pele']);
 /* \ SERVE PARA: Quais cartões estão com as variações à mostra. Começa com a Altura (Corpo), o Tom (Cor) o Gênero e as Expressões. */
 
 const historico = { passado: [], futuro: [] };
@@ -189,7 +203,7 @@ const editor = { painel: null, destaque: null };
 /*
   \ SERVE PARA: O estado do editor de partes (modo Desenvolvedor). O resto dos campos é criado em criarEditor.
   \   painel   : a caixa do editor no HTML (ou null se a página não tiver uma).
-  \   destaque : o retângulo azul que marca a parte em edição sobre o desenho (ou null).
+  \   destaque : o retângulo verde que marca a parte em edição sobre o desenho (ou null).
   \ Fica aqui em cima porque o desenho (desenharTudo) também consulta o editor.
 */
 
@@ -224,6 +238,9 @@ const { folha: canvasMontagem, pincel: ctxMontagem } = criarFolha64();
   \ Depois a câmera copia esta folha para a tela. As miniaturas e o PNG exportado também saem daqui.
   \ (A escrita "const { folha: a, pincel: b } = ..." pega os dois campos do objeto e dá nomes novos para eles.)
 */
+
+const { folha: canvasReflexo, pincel: ctxReflexo } = criarFolha64();
+/* \ Uma cópia do personagem montado, sem as marcas do editor: é ela que aparece de cabeça para baixo no reflexo. */
 
 const { folha: canvasRealce, pincel: ctxRealce } = criarFolha64();
 const { folha: canvasMascara, pincel: ctxMascara } = criarFolha64();
@@ -370,10 +387,18 @@ function itensSeCobrem(idItem, outro) {
   \ SERVE PARA: Saber se dois itens disputam o mesmo lugar: mesma camada E alguma parte do corpo em comum com linhas em comum.
   \ Peça sem 'cobre' (formato próprio, como um chapéu) conta como cobrindo a parte inteira.
   \ O CÓS não conta: é a faixa da cintura da roupa de baixo, que divide o lugar com a barra da camisa (por dentro ou por fora).
+  \ O CANO da bota também não conta: ele fica por cima da calça.
+  \ Fora da guia Roupas (acessórios, barba), a disputa é pelo CARTÃO: um boné tira o gorro, mas o boné, o lápis na orelha
+  \ e o fone, que têm cartões ou lugares diferentes, se usam juntos. Assim um acessório também nunca tira uma roupa.
 */
   if (camadaDoItem(idItem) !== camadaDoItem(outro)) return false;
+  if (ITENS[idItem].guia !== ITENS[outro].guia) return false;
+  if (ITENS[idItem].guia !== 'roupas') {
+    const cartoesDe = id => (TIPOS_DE_ITEM.find(tipo => tipo.id === ITENS[id].tipo) || { cartoes: [] }).cartoes;
+    if (cartoesDe(idItem).length) return cartoesDe(idItem).some(cartao => cartoesDe(outro).includes(cartao));
+  }
   return pecasDoItem(idItem).some(minha => pecasDoItem(outro).some(dele => {
-    if (parteGuia(minha) !== parteGuia(dele) || PARTES[minha].cos || PARTES[dele].cos) return false;
+    if (parteGuia(minha) !== parteGuia(dele) || PARTES[minha].cos || PARTES[dele].cos || PARTES[minha].cano || PARTES[dele].cano) return false;
     const linhasDele = linhasCobertas(dele);
     return linhasCobertas(minha).some(linha => linhasDele.includes(linha));
   }));
@@ -402,6 +427,7 @@ function parteDoTamanho(nome) {
   \ SERVE PARA: A parte do corpo que dita o NÍVEL (o tamanho) do desenho: a própria parte ou a que a peça veste.
   \ Peça presa por âncora tem um desenho só (null), a não ser que tenha 'cresceCom': a gola alta cresce com a bochecha.
 */
+  if (PARTES[nome].vista) return null;   // o desenho de uma vista nova tem um tamanho só, por enquanto (vistas.js)
   if (ehPecaPresa(nome)) return PARTES[nome].cresceCom || null;
   return parteGuia(nome);
 }
@@ -416,7 +442,7 @@ function donoDaCor(nome) {
   \ SERVE PARA: Onde a cor escolhida fica guardada em coresDasPartes: no ITEM, para as peças (a calça muda inteira); na própria
   \ parte, para o corpo; e no TIPO, quando ele tem 'corUnica' (o cabelo: todos os cortes usam a mesma cor).
 */
-  if (!ehPeca(nome)) return nome;
+  if (!ehPeca(nome)) return parteOriginal(nome);   // o olho do perfil usa a cor escolhida para o olho
   const idItem = PARTES[nome].item;
   const tipo = TIPOS_DE_ITEM.find(t => t.id === ITENS[idItem].tipo);
   return tipo && tipo.corUnica ? tipo.id : idItem;
@@ -431,8 +457,8 @@ function areasDoDono(dono) {
 }
 
 function partesDoCorpo() {
-/* \ SERVE PARA: Os nomes de PARTES que são do corpo (sem as peças dos itens). */
-  return Object.keys(PARTES).filter(nome => !ehPeca(nome));
+/* \ SERVE PARA: Os nomes de PARTES que são do corpo (sem as peças dos itens e sem os desenhos das vistas novas). */
+  return Object.keys(PARTES).filter(nome => !ehPeca(nome) && !PARTES[nome].vista);
 }
 
 function pecasDoItem(idItem) {
@@ -450,14 +476,24 @@ function pecaTirada(nome) {
   return ehPeca(nome) && !!PARTES[nome].opcional && camadasTiradas.has(camadaDaPeca(nome));
 }
 
+function parteEscondida(nome) {
+/*
+  \ SERVE PARA: Saber se uma parte do corpo está escondida por um item vestido: o campo 'esconde' do item (itens.js) lista as partes.
+  \ Ex.: o hijab cobre as orelhas. O que veste a parte escondida (um brinco) some junto,
+  \ menos o próprio item que esconde.
+*/
+  return [...itensVestidos].some(idItem => (ITENS[idItem].esconde || []).includes(parteGuia(nome)) && PARTES[nome].item !== idItem);
+}
+
 function partesNaTela() {
 /*
   \ SERVE PARA: Tudo o que aparece no personagem agora: as partes do corpo e as peças dos itens vestidos,
-  \ menos as partes que estão SEM (partesOcultas), as peças que vestem uma delas e as camadas opcionais tiradas (a franja).
+  \ menos as partes que estão SEM (partesOcultas) ou escondidas por um item (parteEscondida), as peças que vestem uma delas
+  \ e as camadas opcionais tiradas (a franja).
   \ A roupa de cima leva junto a camada da gola escolhida (camadaDaGola).
 */
   const pecasComGola = idItem => pecasDoItem(idItem).concat(camadaDaGola(idItem) || []);
-  return partesDoCorpo().concat(...[...itensVestidos].map(pecasComGola)).filter(nome => !partesOcultas.has(parteGuia(nome)) && !pecaTirada(nome));
+  return partesDoCorpo().concat(...[...itensVestidos].map(pecasComGola)).filter(nome => !partesOcultas.has(parteGuia(nome)) && !parteEscondida(nome) && !pecaTirada(nome));
 }
 
 function partesOpcionais() {
@@ -480,12 +516,14 @@ function zDaParte(nome) {
   if (golaSaiPorCima(nome)) return PARTES.peito.z + 0.05 + 0.01 * CAMADAS.length;   // acima da roupa de fora e da gola dela
   if (ehQuadrilDaCalca(nome)) return PARTES.abdomen.z + 0.05 + 0.01 * camadaDoItem(parte.item)
     + (temCamisaPorFora(camadaDoItem(parte.item)) ? -0.003 : 0.005);   // logo acima do cós, e abaixo da camisa por fora (veja linhasPintadas)
-  const z = PARTES[parte.veste].z + 0.05 + 0.01 * camadaDoItem(parte.item);
+  const z = PARTES[parte.veste].z + 0.05 + 0.01 * camadaDoItem(parte.item) + (parte.idGola && GOLAS[parte.idGola].porFora ? 0.007 : 0);   // o colarinho fica por cima da gravata
+  if (parte.cano) return z + 0.004;   // o cano da bota fica por cima da calça
   if (!parte.cos) return z;
   // O cós fica logo ABAIXO das outras peças da mesma camada (a camisa por fora cobre a cintura da calça)
   // ou logo ACIMA delas, quando alguma roupa de cima vestida está por dentro.
+  // Na barriga muito grande ele fica sempre abaixo: a barriga, com a camisa, cai por cima da calça.
   const camada = camadaDoItem(parte.item);
-  const temCamisaPorDentro = [...itensPorDentro].some(idItem => itensVestidos.has(idItem) && camadaDoItem(idItem) === camada);
+  const temCamisaPorDentro = !barrigaSobreACalca() && [...itensPorDentro].some(idItem => itensVestidos.has(idItem) && camadaDoItem(idItem) === camada);
   return z + (temCamisaPorDentro ? 0.004 : -0.004);
 }
 
@@ -497,7 +535,7 @@ function niveisDoSexo(parte, criar) {
   \ SERVE PARA: A caixa onde ficam os desenhos PRÓPRIOS da parte no corpo-base de agora (sexoAtual).
   \ No masculino é o 'niveis' da parte. Nos outros é 'sexos[<id>].niveis' (criado só se 'criar' for true; senão devolve null).
 */
-  if (sexoAtual === SEXOS[0].id) return parte.niveis;
+  if (sexoAtual === SEXOS[0].id || parte.vista) return parte.niveis;   // as vistas novas só têm o masculino, por enquanto
   if (!parte.sexos || !parte.sexos[sexoAtual] || !parte.sexos[sexoAtual].niveis) {
     if (!criar) return null;
     parte.sexos = parte.sexos || {};
@@ -671,10 +709,13 @@ function esticoDaParte(nome) {
 /*
   \ SERVE PARA: Quantas linhas a parte ganha (+) ou perde (-) agora.
   \ COMO FUNCIONA: lê o comprimento dela; parte sem 'elasticas' nunca estica (0). O valor fica entre -4 e +4 por segurança.
+  \ Uma peça de item com 'esticaCom' (a gravata) soma as linhas que essas partes do corpo ganharam ou perderam de fato.
 */
   const parte = PARTES[nome];
   if (!parte || !parte.elasticas) return 0;
-  return Math.max(-4, Math.min(4, comprimentos[nome] || 0));
+  const linhas = !parte.esticaCom ? comprimentos[nome] || 0
+    : parte.esticaCom.flatMap(doCorpo => Object.values(linhasExtrasDaParte(doCorpo))).reduce((total, extra) => total + extra, 0);
+  return Math.max(-4, Math.min(4, linhas));
 }
 
 function linhasExtrasDaParte(nome) {
@@ -722,12 +763,13 @@ function mapaDaParte(nome, profundidade) {
   \   (o pai já com o seu próprio mapa). Sem pai (ou com âncora faltando) a parte não anda (dx = 0, base = 0).
   \   'profundidade' conta quantos pais já foram visitados: para em 8, por segurança contra ligações em círculo.
   \   Uma PEÇA de item usa o mapa da parte que veste: anda, estica e encolhe exatamente como ela.
-  \   A camada da GOLA também estica com o peito, para não se separar do recorte (a âncora dela é usada em desenhoDaGola).
+  \   A camada da GOLA anda com o peito, mas NÃO estica: ela fica inteira embaixo do queixo em qualquer altura (veja mapaDaGola).
   \   A peça PRESA POR ÂNCORA (com 'prende') é diferente: segue a conta normal das âncoras, como a cabeça no peito.
-  \   Ela sobe e desce com o ponto da parte, sem esticar, e ainda anda a altura escolhida pelo usuário (alturasDosItens).
+  \   Ela sobe e desce com o ponto da parte, sem esticar (a menos que tenha 'esticaCom'), e ainda anda a altura escolhida pelo usuário (alturasDosItens).
 */
   const parte = PARTES[nome];
-  if (parte && parte.veste && (!parte.prende || parte.idGola)) return mapaDaParte(parte.veste, profundidade);
+  if (parte && parte.idGola) return mapaDaGola(profundidade);
+  if (parte && parte.veste && !parte.prende) return mapaDaParte(parte.veste, profundidade);
   const extras = linhasExtrasDaParte(nome);
   const somaDaquiParaBaixo = y => {
     let total = 0;
@@ -744,7 +786,8 @@ function mapaDaParte(nome, profundidade) {
     if (ancoraPai && minhaAncora) {
       const mapaPai = mapaDaParte(regra.em, nivelDoPai + 1);
       dx = ancoraPai[0] + mapaPai.dx - minhaAncora[0];
-      base = mapaPai.mapY(ancoraPai[1]) - minhaAncora[1] + somaDaquiParaBaixo(minhaAncora[1]);
+      base = regra.linha !== undefined ? mapaPai.mapY(regra.linha) - regra.linha + somaDaquiParaBaixo(regra.linha)   // o detalhe preso numa linha do tecido (o bolso do peito)
+        : mapaPai.mapY(ancoraPai[1]) - minhaAncora[1] + somaDaquiParaBaixo(minhaAncora[1]);
     }
   }
   if (ehPecaPresa(nome)) base -= alturaDoItem(parte.item);   // para cima, o y diminui
@@ -796,7 +839,57 @@ function caixaDasPartes(nomes) {
   return [x1, y1, x2, y2];
 }
 
-function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
+function temListras(nome, linha) {
+/* \ SERVE PARA: Saber se esta linha da peça faz parte das listras do item (campo 'listras': { de, ate, cada }). Só no peito e no abdômen. */
+  const parte = PARTES[nome], listras = parte.item && ITENS[parte.item].listras;
+  return !!listras && (parte.veste === 'peito' || parte.veste === 'abdomen') && linha >= listras.de && linha <= listras.ate;
+}
+
+function celulasListradas(nome, mapa, y, copia, celulas) {
+/*
+  \ SERVE PARA: Manter as listras com a mesma grossura em qualquer altura (campo 'listras' do item, em itens.js).
+  \ Sem isso, a linha elástica que repete deixa uma listra mais grossa, e a que some pode levar uma listra embora.
+  \ RECEBE: a peça, o mapa dela, a linha do desenho (y), qual cópia dessa linha é (0 = a primeira) e os pixels dela.
+  \ COMO FUNCIONA: a FORMA e a SOMBRA continuam sendo as da linha que esticou; só a COR (a letra) é trocada.
+  \   1. Soma quantas linhas o corpo ganhou (ou perdeu) acima desta: é quanto a listra precisa andar no desenho.
+  \      No abdômen, conta também tudo o que o peito ganhou, para a listra seguir de um para o outro.
+  \   2. Fora das linhas listradas desta peça, anda de 'cada' em 'cada' linhas até voltar para dentro: é a listra que continua.
+  \   3. Pega a letra de lá. Onde um dos dois lugares está vazio, o pixel fica como estava.
+*/
+  const listras = ITENS[PARTES[nome].item].listras;
+  const inteiro = figurinhaDoNivel(PARTES[nome], nivelEmUso(nome));   // sem os recortes da gola e da calça: a listra é procurada no desenho completo
+  const primeira = Math.max(listras.de, inteiro.y), ultima = Math.min(listras.ate, inteiro.y + inteiro.linhas.length - 1);
+  const somar = (extras, ate) => Object.keys(extras).reduce((total, linha) => total + (Number(linha) < ate ? extras[linha] : 0), 0);
+  let linha = y + copia + somar(mapa.extras, y) + (PARTES[nome].veste === 'abdomen' ? somar(linhasExtrasDaParte('peito'), Infinity) : 0);
+  while (linha > ultima) linha -= listras.cada;
+  while (linha < primeira) linha += listras.cada;
+  if (linha > ultima) return celulas;
+  const modelo = celulasDaLinha(inteiro.linhas[linha - inteiro.y]);
+  return celulas.map((pixel, i) => (pixelVazio(pixel) || !modelo[i] || pixelVazio(modelo[i]) ? pixel : modelo[i].slice(0, -1) + pixel.slice(-1)));
+}
+
+function temCamuflagem(nome) {
+/* \ SERVE PARA: Saber se a peça é de tecido camuflado (campo 'camuflagem' do item). Os detalhes (tarjeta, zíper, bandeira) não são. */
+  const parte = PARTES[nome];
+  return !!parte.item && !!ITENS[parte.item].camuflagem && !parte.detalhe;
+}
+
+function celulasCamufladas(celulas, manchasDoTecido, x, linha) {
+/*
+  \ SERVE PARA: Pôr as manchas do camuflado numa linha de tecido.
+  \ RECEBE: os pixels da linha, as manchas do tecido (um bloco de CAMUFLAGENS, em itens.js), a coluna do primeiro
+  \  e a linha contada na tela a partir do alto da peça.
+  \ COMO FUNCIONA: só a letra muda (a área de cor); o tom, que é a sombra, fica. Como a linha é a da tela, e não a do desenho,
+  \ as manchas não engrossam quando a altura repete linhas. Onde a mancha é 'A' (o fundo), o pixel fica como estava.
+*/
+  const manchas = manchasDoTecido[linha % manchasDoTecido.length];
+  return celulas.map((pixel, i) => {
+    const mancha = manchas[(x + i) % manchas.length];
+    return pixelVazio(pixel) || mancha === 'A' ? pixel : mancha + pixel.slice(-1);
+  });
+}
+
+function pintarDesenho(nome, desenho, mapa, letraDaSilhueta, recorte) {
 /*
   \ SERVE PARA: Pintar UM desenho ({ x, y, linhas }) na folha de montagem, no lugar que o mapa manda.
   \ RECEBE:
@@ -804,6 +897,7 @@ function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
   \   desenho, mapa   : o desenho do nível e o mapa da parte (onde ela fica e quais linhas repetem/somem).
   \   letraDaSilhueta : (só para as peças com 'cobre') a letra que entra na frente de cada pixel: o '4' do corpo vira 'A4'.
   \                     Vazio ('') = pinta o desenho como ele é.
+  \   recorte         : (opcional) o teste de recorteDaPeca (gola ou cinto): os pixels em que ele dá true não são pintados.
   \ ETAPAS:
   \   1. Para cada linha do desenho, calcula quantas cópias pintar (0 = some, 1 = normal, 2 = repetida...).
   \   2. Troca a letra dos pixels, se for uma silhueta (o tom continua o mesmo: a sombra do corpo vira a sombra da roupa).
@@ -814,10 +908,14 @@ function pintarDesenho(nome, desenho, mapa, letraDaSilhueta) {
     const y = desenho.y + i;
     const copias = 1 + (mapa.extras[y] || 0);
     const destino = mapa.mapY(y);
-    const celulas = letraDaSilhueta
+    const celulasDaPeca = letraDaSilhueta
       ? celulasDaLinha(linha).map(pixel => (pixelVazio(pixel) ? pixel : letraDaSilhueta + pixel.slice(-1)))
       : celulasDaLinha(linha);
+    const listrada = !letraDaSilhueta && temListras(nome, y);
     for (let copia = 0; copia < copias; copia++) {
+      const listras = listrada ? celulasListradas(nome, mapa, y, copia, celulasDaPeca) : celulasDaPeca;
+      const inteiras = temCamuflagem(nome) ? celulasCamufladas(listras, CAMUFLAGENS[ITENS[PARTES[nome].item].camuflagem], desenho.x, destino + copia - mapa.mapY(desenho.y) + desenho.y) : listras;
+      const celulas = recorte ? inteiras.map((pixel, coluna) => (recorte(desenho.x + coluna, destino + copia) ? PIXEL_VAZIO : pixel)) : inteiras;
       let inicio = 0;
       while (inicio < celulas.length) {
         const pixel = celulas[inicio];
@@ -940,6 +1038,14 @@ function desenharParte(nome) {
 const NIVEL_DA_BARRIGA = 2;
 /* \ SERVE PARA: (0-07-000) O nível do abdômen em que a barriga cai por cima da calça: nele a camisa desce inteira, sem o corte de linhaDaCalca. */
 
+function barrigaSobreACalca() {
+/*
+  \ SERVE PARA: (0-07-001) Saber se a barriga de agora é grande o bastante para cair por cima da calça e do cinto.
+  \ Nela a camisa cobre a barriga inteira, mesmo com a chave "Por dentro da calça" ligada.
+*/
+  return nivelEmUso('abdomen') >= NIVEL_DA_BARRIGA;
+}
+
 function linhaDoQuadril() {
 /*
   \ SERVE PARA: (0-07-000) A linha da folha de montagem em que o quadril passa a ser mais largo que o abdômen.
@@ -947,7 +1053,7 @@ function linhaDoQuadril() {
   \ Devolve null quando o corpo-base não usa essa regra ('barraNoQuadril' em SEXOS), quando a barriga cai
   \ por cima da calça (NIVEL_DA_BARRIGA) ou quando o quadril nunca passa do abdômen.
 */
-  if (!SEXOS.find(sexo => sexo.id === sexoAtual).barraNoQuadril || nivelEmUso('abdomen') === NIVEL_DA_BARRIGA) return null;
+  if (!SEXOS.find(sexo => sexo.id === sexoAtual).barraNoQuadril || barrigaSobreACalca()) return null;
   const abdomen = figurinhaDoNivel(PARTES.abdomen, nivelEmUso('abdomen'));
   const mapa = mapaDaParte('abdomen');
   for (let i = 0; i < abdomen.linhas.length; i++) {
@@ -965,8 +1071,11 @@ const RECUO_DA_BARRA = 2;
 /* \ SERVE PARA: (0-07-000) Quantos pixels a última linha da camisa por fora perde em cada ponta, para a barra ficar arredondada. */
 
 function temCamisaPorFora(camada) {
-/* \ SERVE PARA: Saber se há uma camisa vestida por FORA da calça, na camada dada (com a chave 'Por dentro da calça' desligada). */
-  return [...itensVestidos].some(idItem => ehRoupaDeCima(idItem) && camadaDoItem(idItem) === camada && !itensPorDentro.has(idItem));
+/*
+  \ SERVE PARA: Saber se há uma camisa que aparece por FORA da calça, na camada dada: a chave 'Por dentro da calça' está
+  \ desligada, ou a barriga é tão grande que leva a camisa por cima da calça (barrigaSobreACalca).
+*/
+  return [...itensVestidos].some(idItem => ehRoupaDeCima(idItem) && camadaDoItem(idItem) === camada && (!itensPorDentro.has(idItem) || barrigaSobreACalca()));
 }
 
 function linhaDaCalca(camada) {
@@ -988,6 +1097,60 @@ function ehQuadrilDaCalca(nome) {
 /* \ SERVE PARA: Saber se a peça é o quadril de uma roupa com cós que segue a regra de linhaDoQuadril (ele fica por cima do cós). */
   const peca = PARTES[nome];
   return peca.veste === 'quadril' && !!(ITENS[peca.item].pecas.abdomen || {}).cos && linhaDoQuadril() !== null;
+}
+
+function faixasNaTela(nome) {
+/* \ SERVE PARA: Onde a parte do corpo tem pixels na folha de montagem: { linha: [de, ate] }, já contando as linhas que a altura repete ou tira. */
+  const desenho = figurinhaDoNivel(PARTES[nome], nivelEmUso(nome)), mapa = mapaDaParte(nome), faixas = {};
+  desenho.linhas.forEach((linha, i) => {
+    const cheias = celulasDaLinha(linha).map((pixel, x) => (pixelVazio(pixel) ? -1 : x)).filter(x => x >= 0);
+    if (!cheias.length) return;
+    for (let copia = 0; copia < 1 + (mapa.extras[desenho.y + i] || 0); copia++) {
+      faixas[mapa.mapY(desenho.y + i) + copia] = [desenho.x + mapa.dx + cheias[0], desenho.x + mapa.dx + cheias[cheias.length - 1]];
+    }
+  });
+  return faixas;
+}
+
+const PONTA_DO_CINTO = 4;          // quantos pixels do cinto aparecem de cada lado dessa barriga
+
+function curvaDoCinto() {
+/*
+  \ SERVE PARA: Em que linha da folha de montagem o cinto passa, em cada coluna: { coluna: linha }. Vazio = o cinto não aparece.
+  \ O cinto não é uma régua: ele acompanha a borda de cima da calça. Debaixo da barriga ele desce; dos lados, sobe com a calça.
+  \ COMO FUNCIONA:
+  \   1. Com um casaco ou uma gandola por cima, o cinto fica escondido: devolve vazio.
+  \   2. Acha onde a calça começa no abdômen (linhaDaCalca, ou o cós, se ele começar antes).
+  \   3. Em cada coluna, procura o primeiro pixel da calça que a camisa (ou a barriga) não cobre.
+  \   4. Sai do meio da barriga para os dois lados. Sobe no máximo uma linha por coluna, para o cinto não ter degraus,
+  \      e para quando a borda volta a descer: dali para fora já é a curva do quadril.
+  \   5. Na barriga muito grande (barrigaSobreACalca), ela cai por cima do cinto: só as pontas aparecem, uma de cada lado.
+*/
+  const camada = CAMADAS.findIndex(c => c.id === 'principal');
+  if (temCamisaPorFora(camada + 1)) return {};
+  const porFora = temCamisaPorFora(camada), cintura = linhaDaCalca(camada);
+  const abdomen = faixasNaTela('abdomen'), linhasDoAbdomen = Object.keys(abdomen).map(Number), ultima = Math.max(...linhasDoAbdomen);
+  const desenho = figurinhaDoNivel(PARTES.abdomen, nivelEmUso('abdomen'));
+  const cos = mapaDaParte('abdomen').mapY(desenho.y + desenho.linhas.length - 2);           // o alto do cós: as 2 últimas linhas do desenho
+  const inicio = cintura !== null ? Math.min(cintura, cos) : cos;                           // a primeira linha da calça no abdômen
+  const barra = !porFora ? inicio - 1 : cintura !== null ? cintura : ultima;                // a última linha da camisa
+  const dentro = (faixa, x, folga) => !!faixa && x >= faixa[0] + folga && x <= faixa[1] - folga;
+  const coberto = (x, y) => y <= barra && dentro(abdomen[y], x, porFora && y === cintura ? RECUO_DA_BARRA : 0);
+  const debaixo = ['quadril', 'pernaDir', 'pernaEsq'].map(faixasNaTela);
+  const naCalca = (x, y) => (y >= inicio && dentro(abdomen[y], x, 0)) || ((cintura === null || y >= cintura) && debaixo.some(faixas => dentro(faixas[y], x, 0)));
+  const borda = x => {
+    for (let y = Math.min(...linhasDoAbdomen); y <= ultima + 3; y++) if (naCalca(x, y) && !coberto(x, y)) return y;
+    return Infinity;
+  };
+  const meio = Math.round((abdomen[ultima][0] + abdomen[ultima][1]) / 2), curva = { [meio]: borda(meio) };
+  [-1, 1].forEach(lado => {
+    for (let x = meio + lado; borda(x) <= curva[x - lado]; x += lado) curva[x] = Math.max(borda(x), curva[x - lado] - 1);
+  });
+  if (barrigaSobreACalca()) {
+    const colunas = Object.keys(curva).map(Number), esquerda = Math.min(...colunas), direita = Math.max(...colunas);
+    colunas.filter(x => x - esquerda >= PONTA_DO_CINTO && direita - x >= PONTA_DO_CINTO).forEach(x => delete curva[x]);
+  }
+  return curva;
 }
 
 function linhasPintadas(nome) {
@@ -1078,11 +1241,31 @@ function naGola(nomePeca, x, y) {
   return naAbertura(peca.item) || golasPorCimaDe(peca.item).some(naAbertura);
 }
 
-function abrirGola(nome, silhueta) {
-/* \ SERVE PARA: Tirar da silhueta da roupa os pixels da gola (naGola). As peças que não são do peito voltam iguais. */
-  if (PARTES[nome].veste !== 'peito') return silhueta;
-  const semGola = (linha, i) => celulasDaLinha(linha).map((pixel, x) => (naGola(nome, silhueta.x + x, silhueta.y + i) ? PIXEL_VAZIO : pixel)).join('');
-  return { x: silhueta.x, y: silhueta.y, linhas: silhueta.linhas.map(semGola) };
+function mapaDaGola(profundidade) {
+/*
+  \ SERVE PARA: O mapa da GOLA (o formato é o de mapaDaParte): ela fica presa à âncora 'cabeca' do peito e nunca estica.
+  \ Quando a altura muda, só o tecido do peito, embaixo dela, ganha ou perde linhas. O colarinho continua inteiro.
+*/
+  const mapa = mapaDaParte('peito', profundidade), ancora = ancoraDaParte('peito', idAncora('peito', 'cabeca'), nivelEmUso('peito'));
+  if (!ancora) return mapa;
+  return { dx: mapa.dx, extras: {}, mapY: y => mapa.mapY(ancora[1]) + y - ancora[1] };
+}
+
+function recorteDaPeca(nome) {
+/*
+  \ SERVE PARA: O teste que recorta o tecido da peça: recebe a coluna do desenho e a linha DA TELA, e devolve true onde não se pinta.
+  \ No cinto, só é pintada a curva da cintura (curvaDoCinto), mesmo que a altura repita linhas do corpo.
+  \ Nas roupas do peito, é a abertura da gola.
+  \ COMO FUNCIONA: a linha da tela é contada a partir do queixo (mapaDaGola). Assim o recorte tem sempre o tamanho da gola,
+  \ mesmo quando o tecido por baixo tem linhas repetidas. Devolve null nas peças sem recorte.
+*/
+  if (PARTES[nome].cinto) {
+    const curva = curvaDoCinto(), dx = mapaDaParte(nome).dx;
+    return (coluna, linhaDaTela) => curva[coluna + dx] !== linhaDaTela;
+  }
+  if (PARTES[nome].idGola || PARTES[nome].veste !== 'peito' || !temGola(PARTES[nome].item)) return null;
+  const queixo = mapaDaGola().mapY(0);
+  return (coluna, linhaDaTela) => naGola(nome, coluna, linhaDaTela - queixo);
 }
 
 function desenhoDaGola(nome) {
@@ -1093,17 +1276,50 @@ function desenhoDaGola(nome) {
   \   2. Corta o que passa para fora do peito: num corpo estreito, a borda não fica solta em cima do braço.
   \      A gola com 'cresceCom' (a alta) não é cortada: ela sobe pelo pescoço e tem um desenho para cada tamanho.
   \   3. Corta também o que cai na abertura do colarinho de uma roupa de baixo que sai por cima (golasPorCimaDe).
+  \   4. Com uma gravata vestida, abre o vão do nó (vaoDaGravata). As pontas do colarinho ficam por cima dela.
 */
   const gola = figurinhaDoNivel(PARTES[nome], nivelEmUso(nome)), peito = figurinhaDoNivel(PARTES.peito, nivelEmUso('peito'));
   const destino = ancoraDaParte('peito', idAncora('peito', 'cabeca'), nivelEmUso('peito')), minha = ancoraDaParte(nome, 1, nivelEmUso(nome));
   const x = gola.x + (destino && minha ? destino[0] - minha[0] : 0), y = gola.y + (destino && minha ? destino[1] - minha[1] : 0);
   const pecaDoPeito = idDaPeca(PARTES[nome].item, 'peito'), temGolaPorCima = golasPorCimaDe(PARTES[nome].item).length > 0;
+  const vaos = GOLAS[PARTES[nome].idGola].vaoDaGravata, camadaPrincipal = CAMADAS.findIndex(camada => camada.id === 'principal');
+  const temGravata = !!vaos && camadaDoItem(PARTES[nome].item) <= camadaPrincipal && [...itensVestidos].some(idItem => ITENS[idItem].passaNaGola);
+  const noVao = (coluna, linha) => {   // o lugar do nó da gravata, contado a partir da âncora da gola
+    const vao = temGravata && minha && vaos[linha - minha[1]];
+    return !!vao && coluna - minha[0] >= vao[0] && coluna - minha[0] <= vao[1];
+  };
   const temPeito = (coluna, linha) => {
     if (PARTES[nome].cresceCom) return true;
-    const celulas = peito.linhas[linha - peito.y] === undefined ? [] : celulasDaLinha(peito.linhas[linha - peito.y]);
+    const naTela = mapaDaGola().mapY(linha), tecido = mapaDaParte('peito');   // a gola não estica e o peito sim: procura a linha do peito que está embaixo dela
+    const doPeito = peito.linhas.findIndex((_, i) => naTela >= tecido.mapY(peito.y + i) && naTela <= tecido.mapY(peito.y + i) + (tecido.extras[peito.y + i] || 0));
+    const celulas = doPeito < 0 ? [] : celulasDaLinha(peito.linhas[doPeito]);
     return celulas[coluna - peito.x] !== undefined && !pixelVazio(celulas[coluna - peito.x]);
   };
-  return { x: x, y: y, linhas: gola.linhas.map((linha, i) => celulasDaLinha(linha).map((pixel, c) => (temPeito(x + c, y + i) && !(temGolaPorCima && naGola(pecaDoPeito, x + c, y + i)) ? pixel : PIXEL_VAZIO)).join('')) };
+  return { x: x, y: y, linhas: gola.linhas.map((linha, i) => celulasDaLinha(linha).map((pixel, c) => (temPeito(x + c, y + i) && !noVao(gola.x + c, gola.y + i) && !(temGolaPorCima && naGola(pecaDoPeito, x + c, y + i)) ? pixel : PIXEL_VAZIO)).join('')) };
+}
+
+function pintarDetalhes(nome, silhueta, mapa) {
+/*
+  \ SERVE PARA: Pintar os DETALHES da roupa (bolso, estampa: as peças com 'detalhe' em itens.js) por cima do tecido de uma peça dela.
+  \ COMO FUNCIONA: a roupa é a janela. O pincel só alcança os pixels do tecido (clip): o que passa da gola, dos lados ou da
+  \ barra é cortado. O detalhe fica preso pela âncora dele, então anda com o corpo, mas nunca estica nem perde linhas.
+  \ Um bolso entre o peito e o abdômen aparece inteiro: cada peça da roupa pinta o pedaço que cai no tecido dela.
+  \ A ordem dos detalhes no item é a ordem de pintura (o de baixo na lista fica na frente).
+*/
+  const detalhes = pecasDoItem(PARTES[nome].item).filter(peca => PARTES[peca].detalhe && !pecaTirada(peca));
+  if (!detalhes.length) return;
+  const recorte = recorteDaPeca(nome);
+  ctxMontagem.save();
+  ctxMontagem.beginPath();
+  silhueta.linhas.forEach((linha, i) => {
+    const y = silhueta.y + i, copias = 1 + (mapa.extras[y] || 0);
+    for (let destino = mapa.mapY(y); destino < mapa.mapY(y) + copias; destino++) {
+      celulasDaLinha(linha).forEach((pixel, coluna) => { if (!pixelVazio(pixel) && !(recorte && recorte(silhueta.x + coluna, destino))) ctxMontagem.rect(silhueta.x + mapa.dx + coluna, destino, 1, 1); });
+    }
+  });
+  ctxMontagem.clip();
+  detalhes.forEach(pintarParte);
+  ctxMontagem.restore();
 }
 
 function pintarParte(nome) {
@@ -1115,26 +1331,37 @@ function pintarParte(nome) {
   \      Antes, o desenho do corpo passa por corpoSemMarcas: as marcas da pele (umbigo, linhas do abdômen e do peito)
   \      somem e só a sombra de volume fica (0-07-000).
   \      Só as linhas de linhasPintadas (a 'faixa' e o encontro da camisa com a calça); as outras viram 0 e a pele aparece.
-  \      A gola (abrirGola) e a barra arredondada (arredondarBarra) também tiram pixels da silhueta.
+  \      A gola (recorteDaPeca) e a barra arredondada (arredondarBarra) também tiram pixels da silhueta.
   \   3. Pinta o desenho do nível: numa parte do corpo é o próprio desenho; numa peça são os detalhes por cima da silhueta.
+  \      No peito e no abdômen, os detalhes (listras, botões) passam pelos mesmos recortes da silhueta: gola e barra.
+  \   4. Por cima do tecido, pinta os detalhes presos nele: bolso e estampa (veja pintarDetalhes).
 */
   const parte = PARTES[nome];
   const nivel = nivelEmUso(nome);
   const mapa = mapaDaParte(nome);
+  let desenho = figurinhaDoNivel(parte, nivel);
+  let tecido = null, recorte = null;
   if (parte.cobre) {
     const corpo = corpoSemMarcas(figurinhaDoNivel(PARTES[parte.veste], nivel));   // 0-07-000: a roupa não copia umbigo e marcas
     const cobertas = linhasPintadas(nome);
     const silhueta = cobertas.length === corpo.linhas.length ? corpo
       : { x: corpo.x, y: corpo.y, linhas: corpo.linhas.map((linha, i) => (cobertas.includes(i) ? linha : PIXEL_VAZIO.repeat(celulasDaLinha(linha).length))) };
-    pintarDesenho(nome, arredondarBarra(nome, abrirGola(nome, silhueta), mapa), mapa, parte.cobre);
+    const recortar = figura => arredondarBarra(nome, figura, mapa);
+    recorte = recorteDaPeca(nome);
+    tecido = recortar(silhueta);
+    pintarDesenho(nome, tecido, mapa, parte.cobre, recorte);
+    if (parte.veste === 'peito' || parte.veste === 'abdomen') {
+      desenho = recortar({ x: desenho.x, y: desenho.y, linhas: desenho.linhas.map((linha, i) => (cobertas.includes(desenho.y + i - corpo.y) ? linha : PIXEL_VAZIO.repeat(celulasDaLinha(linha).length))) });
+    }
   }
-  pintarDesenho(nome, parte.idGola ? desenhoDaGola(nome) : figurinhaDoNivel(parte, nivel), mapa, '');
+  pintarDesenho(nome, parte.idGola ? desenhoDaGola(nome) : desenho, mapa, '', recorte);
+  if (tecido) pintarDetalhes(nome, tecido, mapa);
 }
 
 function desenharPartes(nomes) {
-/* \ SERVE PARA: Pintar as partes (sem lista: tudo o que está na tela, com as peças vestidas) em ordem de z: as de z maior ficam por cima. */
+/* \ SERVE PARA: Pintar as partes (sem lista: tudo o que está na tela, com as peças vestidas) em ordem de z: as de z maior ficam por cima. Os detalhes (bolso, estampa) ficam de fora: a roupa deles já os pinta. */
   (nomes || partesNaTela())
-    .filter(nome => PARTES[nome])
+    .filter(nome => PARTES[nome] && !PARTES[nome].detalhe)
     .sort((a, b) => zDaParte(a) - zDaParte(b))
     .forEach(desenharParte);
 }
@@ -1146,7 +1373,8 @@ function desenharAncoras(nome) {
     const ancora = ancoraDaParte(nome, numero, nivelEmUso(nome));
     if (!ancora) continue;
     ctxMontagem.fillStyle = CORES_ANCORA[numero - 1];
-    ctxMontagem.fillRect(ancora[0] + mapa.dx, mapa.mapY(ancora[1]), 1, 1);
+    const x = ancora[0] + mapa.dx;
+    ctxMontagem.fillRect(vistaAtual.espelhoDe ? EIXO_DO_ESPELHO - x : x, mapa.mapY(ancora[1]), 1, 1);
   }
 }
 
@@ -1161,6 +1389,89 @@ function montarPersonagem() {
   pintandoNoHorario = false;
 }
 
+// ---------- AS VISTAS: girar o personagem (0-07-001; por enquanto só no modo Desenvolvedor) ----------
+
+function registrarPartesDasVistas() {
+/*
+  \ SERVE PARA: Pôr os desenhos de PARTES_DAS_VISTAS (vistas.js) dentro de PARTES. Roda uma vez, ao abrir a página.
+  \ COMO FUNCIONA: cada desenho ganha o nome da vista e o da parte original, e usa as MESMAS cores e etiquetas dela.
+  \ Assim o motor de desenho e o editor tratam o desenho como qualquer outra parte, sem um segundo mecanismo.
+*/
+  Object.keys(PARTES_DAS_VISTAS).forEach(vista => Object.keys(PARTES_DAS_VISTAS[vista]).forEach(nome => {
+    PARTES[vista + '.' + nome] = Object.assign(PARTES_DAS_VISTAS[vista][nome],
+      { vista: vista, original: nome, cores: PARTES[nome].cores, etiquetas: PARTES[nome].etiquetas });
+  }));
+}
+
+function parteOriginal(nome) {
+/* \ SERVE PARA: O nome da parte no partes.js: 'costasDireita.peito' -> 'peito'. As outras partes e as peças voltam iguais. */
+  return PARTES[nome].original || nome;
+}
+
+function vistaDosDesenhos() {
+/* \ SERVE PARA: O id da vista de onde vêm os desenhos de agora. Numa vista espelhada, é a do outro lado (é ela que se retoca). */
+  return vistaAtual.espelhoDe || vistaAtual.id;
+}
+
+function comManequimNormal(fazer) {
+/*
+  \ SERVE PARA: Rodar 'fazer' com o corpo masculino normal (tudo no tamanho 0) e devolver a resposta.
+  \ As vistas novas só têm esse corpo; o espelho da frente usa o mesmo, para combinar no giro.
+  \ COMO FUNCIONA: guarda o gênero, as formas, os comprimentos e os estilos, zera, roda e põe tudo de volta.
+  \ O personagem do usuário não muda (o 'finally' devolve os valores mesmo se der erro no meio).
+*/
+  const guardados = [formas, comprimentos, estilosEscolhidos].map(lista => [lista, Object.assign({}, lista)]);
+  const sexoGuardado = sexoAtual;
+  guardados.forEach(([lista]) => Object.keys(lista).forEach(nome => { delete lista[nome]; }));
+  sexoAtual = SEXOS[0].id;
+  try { return fazer(); }
+  finally {
+    sexoAtual = sexoGuardado;
+    guardados.forEach(([lista, valores]) => Object.assign(lista, valores));
+  }
+}
+
+function partesDaVista(idVista) {
+/* \ SERVE PARA: Os nomes (em PARTES) do que aparece numa vista desenhada, de trás para a frente. Parte do rosto que está SEM não entra. */
+  return (idVista === VISTAS[0].id ? partesDoCorpo() : Object.keys(PARTES).filter(nome => PARTES[nome].vista === idVista))
+    .filter(nome => !partesOcultas.has(parteOriginal(nome)))
+    .sort((a, b) => zDaParte(a) - zDaParte(b));
+}
+
+function pixelsDaParte(nome) {
+/* \ SERVE PARA: Os pixels cheios de uma parte, já no lugar em que aparecem na folha: [{ x, y, pixel }]. */
+  const desenho = figurinhaDoNivel(PARTES[nome], 0), mapa = mapaDaParte(nome);
+  return desenho.linhas.flatMap((linha, i) => celulasDaLinha(linha)
+    .map((pixel, coluna) => ({ x: desenho.x + mapa.dx + coluna, y: mapa.mapY(desenho.y + i), pixel: pixel }))
+    .filter(ponto => !pixelVazio(ponto.pixel)));
+}
+
+function pintarEspelho(vista) {
+/*
+  \ SERVE PARA: Pintar uma vista espelhada na folha de montagem, a partir dos desenhos da vista do outro lado.
+  \ COMO FUNCIONA: pinta as partes de trás para a frente, na mesma ordem da origem, e só troca a coluna de cada pixel
+  \ (x vira EIXO_DO_ESPELHO - x). A cor não muda: a sombra vira junto com o desenho (modo C, veja A LUZ NO GIRO no vistas.js).
+*/
+  partesDaVista(vista.espelhoDe).forEach(nome => pixelsDaParte(nome).forEach(ponto => {
+    ctxMontagem.fillStyle = corDoPixel(nome, ponto.pixel);
+    ctxMontagem.fillRect(EIXO_DO_ESPELHO - ponto.x, ponto.y, 1, 1);
+  }));
+}
+
+function montarVista() {
+/*
+  \ SERVE PARA: Deixar na folha de montagem o personagem virado para a vista de agora (vistaAtual).
+  \ Na primeira vista é o personagem de sempre (montarPersonagem). Nas outras é o manequim masculino normal.
+  \ Só o quadro usa esta função: as miniaturas e o PNG exportado continuam na vista de sempre.
+*/
+  if (vistaAtual === VISTAS[0]) { montarPersonagem(); return; }
+  ctxMontagem.clearRect(0, 0, 64, 64);
+  pintandoNoHorario = true;
+  if (vistaAtual.espelhoDe) comManequimNormal(() => pintarEspelho(vistaAtual));
+  else partesDaVista(vistaAtual.id).forEach(pintarParte);
+  pintandoNoHorario = false;
+}
+
 function editorAberto() {
 /* \ SERVE PARA: Saber se o painel do editor (modo Desenvolvedor) está à mostra. */
   return !!(editor.painel && !editor.painel.hidden);
@@ -1171,44 +1482,56 @@ function desenharTudo() {
   \ SERVE PARA: Redesenhar o quadro inteiro, sempre do zero, a partir das matrizes.
   \ ETAPAS (a ordem de montagem):
   \   1. Prepara o realce (ele usa a folha de montagem como rascunho, por isso vem antes).
-  \   2. Monta o personagem na folha 64x64.
-  \   3. Modo Desenvolvedor: pinta o retângulo azul da parte em edição e as âncoras dela.
+  \   2. Monta o personagem na folha 64x64, virado para a vista de agora (montarVista).
+  \   3. Modo Desenvolvedor: pinta o retângulo verde da parte em edição e as âncoras dela.
   \   4. A câmera: leva o ponto (0,0) ao centro, aplica o zoom e recua até o foco.
   \      Conta da câmera: posição na tela = (ponto - foco) x zoom + 32.
-  \   5. Pinta o fundo (parede e chão da tirinha, ou verde, nas cores do horário do dia), a sombra no chão (só na tirinha),
+  \      De longe (zoom menor que 1x), a folha da tela é que cresce (ex.: 128x128 no 0,5x): nenhum pixel do personagem se perde.
+  \   5. Pinta o fundo (parede e chão da tirinha, ou verde, nas cores do horário do dia), o reflexo (se a chave está ligada,
+  \      em qualquer fundo), a sombra no chão (só na tirinha e sem o reflexo),
   \      carimba o personagem e, se houver, o realce por cima.
   \   6. Se o balão de fala está aberto, reposiciona o risquinho (o personagem ou a câmera podem ter mudado).
 */
+  const ladoDaTela = Math.round(64 / Math.min(1, camera.zoom));   // quantos pixels do desenho cabem na folha da tela
+  if (canvasTela.width !== ladoDaTela) {
+    canvasTela.width = canvasTela.height = ladoDaTela;
+    ctxTela.imageSmoothingEnabled = false;                 // mudar o tamanho de um canvas apaga as opções do pincel
+  }
   ctxTela.clearRect(0, 0, canvasTela.width, canvasTela.height);
 
-  const forcaRealce = prepararRealce();
-  montarPersonagem();
+  const forcaRealce = prepararRealce() * (vistaAtual === VISTAS[0] ? 1 : 0);   // o realce é desenhado na vista de sempre: nas outras ele não aparece
+  montarVista();
   const pes = medirOsPes();   // para a sombra no chão (medida antes das marcas do editor)
+  if (reflexoLigado) {
+    ctxReflexo.clearRect(0, 0, 64, 64);
+    ctxReflexo.drawImage(canvasMontagem, 0, 0);
+  }
 
   if (editor.destaque) {
     const d = editor.destaque;
     const r = retanguloDaParte(d.nome, d.x, d.y, d.largura, d.altura);
-    ctxMontagem.fillStyle = 'rgba(47, 111, 219, 0.30)';   // azul (a cor --azul do CSS) meio transparente
-    ctxMontagem.fillRect(r[0], r[1], r[2], r[3]);
+    ctxMontagem.fillStyle = 'rgba(108, 194, 74, 0.40)';   // o verde do site (--verde, no CSS) meio transparente
+    ctxMontagem.fillRect(vistaAtual.espelhoDe ? EIXO_DO_ESPELHO - (r[0] + r[2] - 1) : r[0], r[1], r[2], r[3]);   // no espelho, o retângulo também vira
   }
-  if (editorAberto() && editor.verAncoras) desenharAncoras(editor.seletorParte.value);
+  if (editorAberto() && editor.verAncoras) desenharAncoras(editor.parte);
 
   ctxTela.save();                                          // guarda o pincel "limpo" (sem zoom)
-  ctxTela.translate(32, 32);
-  ctxTela.scale(camera.zoom, camera.zoom);
+  ctxTela.translate(ladoDaTela / 2, ladoDaTela / 2);
+  ctxTela.scale(Math.max(1, camera.zoom), Math.max(1, camera.zoom));
   ctxTela.translate(-Math.round(camera.focoX), -Math.round(camera.focoY));
 
   const coresDoFundo = horarioEscolhido().fundos;           // as cores do fundo mudam com o horário do dia
   if (fundoAtual === 'tirinha') {
     ctxTela.fillStyle = coresDoFundo.parede;
-    ctxTela.fillRect(-200, -200, 464, 464);
+    ctxTela.fillRect(-400, -400, 864, 864);
     ctxTela.fillStyle = coresDoFundo.chao;
-    ctxTela.fillRect(-200, CHAO_Y, 464, 300);
-    pintarSombraNoChao(ctxTela, pes);                         // a sombrinha embaixo dos pés (veja pintarSombraNoChao)
+    ctxTela.fillRect(-400, CHAO_Y, 864, 500);
   } else if (fundoAtual === 'verde') {
     ctxTela.fillStyle = coresDoFundo.verde;
-    ctxTela.fillRect(-200, -200, 464, 464);
+    ctxTela.fillRect(-400, -400, 864, 864);
   }                                                        // 'transparente': não pinta fundo (o CSS mostra o xadrez)
+  if (reflexoLigado) pintarReflexo(ctxTela, pes);          // com o reflexo, a sombra some: é um ou outro
+  else if (fundoAtual === 'tirinha') pintarSombraNoChao(ctxTela, pes);   // a sombrinha embaixo dos pés (veja pintarSombraNoChao)
 
   carimbarPersonagem(ctxTela, { x: 0, y: 0, lado: 64 }, 64);
   if (forcaRealce > 0) {
@@ -1423,6 +1746,7 @@ function definirSexo(id) {
     sexoAtual = id;
     Object.keys(formas).forEach(nome => { formas[nome] = limitarNivel(formas[nome], nome); });
     [...itensVestidos].forEach(idItem => { if (!generoPermite(idItem)) itensVestidos.delete(idItem); });
+    seguirRegulamento();
   });
   realcar(null);
 }
@@ -1519,6 +1843,48 @@ function aplicarItem(idItem, vestir) {
   itensVestidos.add(idItem);
 }
 
+function regulamentoVestido() {
+/* \ SERVE PARA: O regulamento (de REGULAMENTOS, em itens.js) do uniforme vestido agora. Sem uniforme, devolve null. */
+  const farda = [...itensVestidos].find(idItem => ITENS[idItem].regulamento);
+  return farda ? REGULAMENTOS[ITENS[farda].regulamento] : null;
+}
+
+function proibidoPeloRegulamento(idItem) {
+/* \ SERVE PARA: Saber se o uniforme vestido proíbe este item (um cabelo comprido, uma barba). Sem uniforme, nada é proibido. */
+  const regulamento = regulamentoVestido(), permitidos = regulamento && regulamento.permitidos[ITENS[idItem].tipo];
+  return !!permitidos && !permitidos.includes(idItem);
+}
+
+function seguirRegulamento() {
+/*
+  \ SERVE PARA: Deixar o cabelo e a barba de acordo com o uniforme, logo depois de vestir ou tirar um item.
+  \ COMO FUNCIONA:
+  \   1. Com uniforme: cada item proibido sai e fica anotado em guardadosPelaFarda. No lugar do cabelo entra o da 'troca'.
+  \   2. Sem uniforme: o que saiu volta. Se nesse meio-tempo o usuário escolheu outro modelo, vale a escolha dele.
+  \ DEVOLVE: 'farda' (trocou alguma coisa), 'baixa' (devolveu alguma coisa) ou null (não mudou nada).
+*/
+  const regulamento = regulamentoVestido();
+  if (regulamento) {
+    const proibidos = [...itensVestidos].filter(proibidoPeloRegulamento);
+    proibidos.forEach(idItem => {
+      const tipo = ITENS[idItem].tipo, troca = tipo === 'cabelo' ? regulamento.troca[sexoAtual] : null;
+      aplicarItem(idItem, false);
+      if (troca) aplicarItem(troca, true);
+      guardadosPelaFarda[tipo] = { era: idItem, entrou: troca };
+    });
+    return proibidos.length ? 'farda' : null;
+  }
+  let devolveu = false;
+  Object.keys(guardadosPelaFarda).forEach(tipo => {
+    const { era, entrou } = guardadosPelaFarda[tipo], agora = [...itensVestidos].find(idItem => ITENS[idItem].tipo === tipo) || null;
+    delete guardadosPelaFarda[tipo];
+    if (agora !== entrou || !generoPermite(era)) return;
+    aplicarItem(era, true);
+    devolveu = true;
+  });
+  return devolveu ? 'baixa' : null;
+}
+
 function definirPorDentro(idItem, dentro) {
 /* \ SERVE PARA: A chave "Por dentro da calça" do cartão de uma roupa de cima: põe ou tira a roupa da lista itensPorDentro (com histórico). */
   if (itensPorDentro.has(idItem) === dentro) return;
@@ -1530,9 +1896,15 @@ function definirItem(idItem, vestir) {
 /*
   \ SERVE PARA: Vestir (vestir = true) ou tirar (false) um item pelo painel.
   \ ETAPAS: se já está assim, não faz nada; senão muda (com histórico) e faz piscar as partes do corpo que o item veste.
+  \ Com um uniforme, o cabelo e a barba seguem o regulamento (seguirRegulamento), e o personagem avisa o que aconteceu.
 */
-  if (itensVestidos.has(idItem) === vestir) return;
-  mudar(vestir ? 'vestir' : 'tirar', 0, () => aplicarItem(idItem, vestir));
+  if (itensVestidos.has(idItem) === vestir || (vestir && proibidoPeloRegulamento(idItem))) return;
+  let aviso = null;
+  mudar(vestir ? 'vestir' : 'tirar', 0, () => {
+    aplicarItem(idItem, vestir);
+    aviso = seguirRegulamento();
+  });
+  if (aviso) falar(sortearFala(FALAS[aviso]), true);
   realcar(vestir ? pecasDoItem(idItem) : [...new Set(pecasDoItem(idItem).map(parteGuia))]);
 }
 
@@ -1675,6 +2047,7 @@ function recomecar() {
   mudar('padrao', 0, () => {
     itensVestidos.clear();
     itensPorDentro.clear();
+    Object.keys(guardadosPelaFarda).forEach(tipo => { delete guardadosPelaFarda[tipo]; });
     camadasTiradas.clear();
     Object.keys(alturasDosItens).forEach(idItem => { delete alturasDosItens[idItem]; });
     Object.keys(golasDosItens).forEach(idItem => { delete golasDosItens[idItem]; });
@@ -1698,7 +2071,7 @@ function recomecar() {
 
 function estadoEmTexto() {
 /* \ SERVE PARA: Uma "foto" do personagem em texto (JSON). É o que o histórico e a memória do navegador guardam. */
-  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], alturasDosItens: alturasDosItens, golasDosItens: golasDosItens, camadasTiradas: [...camadasTiradas], sem: [...partesOcultas], ladosDoCorpo: true });
+  return JSON.stringify({ formas: formas, comprimentos: comprimentos, ladosSeparados: ladosSeparados, estilos: estilosEscolhidos, temperatura: forcaDaTemperatura, tom: tomAtual, sexo: sexoAtual, cores: coresDasPartes, opacidades: opacidadesEscolhidas, opacidade: opacidadeDoPersonagem, itens: [...itensVestidos], porDentro: [...itensPorDentro], guardadosPelaFarda: guardadosPelaFarda, alturasDosItens: alturasDosItens, golasDosItens: golasDosItens, camadasTiradas: [...camadasTiradas], sem: [...partesOcultas], ladosDoCorpo: true });
 }
 
 const PARES_DO_ROSTO_TROCADOS = [['olhoEsq', 'olhoDir'], ['sobrancelhaEsq', 'sobrancelhaDir']];
@@ -1734,7 +2107,7 @@ function carregarEstadoDeTexto(texto) {
   \      (sem elas = tudo no padrão), a opacidade do personagem inteiro (sem ela = 1, normal) e o tom de pele.
   \      O corpo-base vem ANTES das formas: ele decide quais níveis cada parte tem.
   \   5. Veste os itens da foto (só os que ainda existem em ITENS e servem no gênero; fotos antigas, sem 'itens', ficam sem roupa)
-  \      e lembra quais roupas de cima estão por dentro, a altura dos itens ajustáveis (sem ela = 0) e as camadas tiradas (a franja).
+  \      e lembra quais roupas de cima estão por dentro, o que o uniforme tirou, a altura dos itens ajustáveis (sem ela = 0) e as camadas tiradas (a franja).
   \   6. As partes SEM (opção 'Sem'). Foto antiga, sem essa lista, começa como um personagem novo: sem rosto.
 */
   const foto = traduzirFotoAntiga(JSON.parse(texto));
@@ -1769,6 +2142,8 @@ function carregarEstadoDeTexto(texto) {
   (foto.itens || []).forEach(idItem => { if (ITENS[idItem] && generoPermite(idItem)) itensVestidos.add(idItem); });
   itensPorDentro.clear();
   (foto.porDentro || []).forEach(idItem => { if (ITENS[idItem]) itensPorDentro.add(idItem); });
+  Object.keys(guardadosPelaFarda).forEach(tipo => { delete guardadosPelaFarda[tipo]; });
+  Object.keys(foto.guardadosPelaFarda || {}).forEach(tipo => { if (ITENS[foto.guardadosPelaFarda[tipo].era]) guardadosPelaFarda[tipo] = foto.guardadosPelaFarda[tipo]; });
   Object.keys(alturasDosItens).forEach(idItem => { delete alturasDosItens[idItem]; });
   Object.keys(golasDosItens).forEach(idItem => { delete golasDosItens[idItem]; });
   Object.keys(foto.alturasDosItens || {}).forEach(idItem => {
@@ -1816,12 +2191,13 @@ function refazerPersonagem() { andarHistorico(historico.futuro, historico.passad
 
 function salvarLocal() {
 /*
-  \ SERVE PARA: Lembrar o personagem, o fundo, o horário do dia e o som neste navegador.
+  \ SERVE PARA: Lembrar o personagem, o fundo, o reflexo, o horário do dia e o som neste navegador.
   \ O 'try' existe porque alguns navegadores bloqueiam a memória (aba anônima, por exemplo): aí só não salva.
 */
   try {
     localStorage.setItem('dw-personagem', estadoEmTexto());
     localStorage.setItem('dw-fundo', fundoAtual);
+    localStorage.setItem('dw-reflexo', reflexoLigado ? '1' : '0');
     localStorage.setItem('dw-horario', horarioAtual);
     localStorage.setItem('dw-som', somLigado ? '1' : '0');
   } catch (erro) { /* sem memória: tudo bem */ }
@@ -1839,6 +2215,7 @@ function carregarLocal() {
     const fundo = localStorage.getItem('dw-fundo');
     const fundoTraduzido = nomesAntigos[fundo] || fundo;
     if (FUNDOS.includes(fundoTraduzido)) fundoAtual = fundoTraduzido;
+    reflexoLigado = localStorage.getItem('dw-reflexo') === '1';
     const horario = localStorage.getItem('dw-horario');
     if (HORARIOS.some(h => h.id === horario)) horarioAtual = horario;
     somLigado = localStorage.getItem('dw-som') !== '0';

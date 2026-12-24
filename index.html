@@ -26,6 +26,9 @@
   <title>Draw'another World</title>
   <!-- \ SERVE PARA: O nome que aparece na aba do navegador. -->
 
+  <link id="iconeDaAba" rel="icon" href="data:,">
+  <!-- \ SERVE PARA: O desenho ao lado do nome na aba. O script põe aqui o monograma DW (função porIconeNaAba, no interface.js). -->
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- \ SERVE PARA: Abrir a conexão com o Google Fonts antes de precisar dela (as fontes chegam mais rápido). -->
@@ -37,13 +40,13 @@
     \ wght@500;600;700 = quais "pesos" (espessuras) baixar. display=swap = mostra uma fonte comum enquanto a bonita carrega.
   -->
 
-  <link rel="stylesheet" href="style.css?v=0-07-000">
+  <link rel="stylesheet" href="style.css?v=0-07-001">
   <!-- \ SERVE PARA: Ligar o arquivo de estilos (cores, tamanhos, posições). Todo o visual está lá. -->
   <!--
-    \ O "?v=0-07-000" no fim dos arquivos (aqui e nos <script> lá embaixo) é a versão. O navegador guarda cópias dos
+    \ O "?v=0-07-001" no fim dos arquivos (aqui e nos <script> lá embaixo) é a versão. O navegador guarda cópias dos
     \ arquivos (cache) e às vezes continua usando a antiga depois de uma atualização. Com a versão no endereço, ele
-    \ entende que é um arquivo novo e baixa de novo. A cada commit, troque o número nos 7 lugares pela versão nova
-    \ (dica: no editor de texto, use "Substituir tudo" trocando ?v=0-07-000 pela versão nova).
+    \ entende que é um arquivo novo e baixa de novo. A cada commit, troque o número nos 8 lugares pela versão nova
+    \ (dica: no editor de texto, use "Substituir tudo" trocando ?v=0-07-001 pela versão nova).
   -->
 </head>
 <body>
@@ -57,9 +60,12 @@
   -->
   <header class="topo">
     <div class="marca">
-      <h1>Draw<span>'</span>another World</h1>
-      <!-- \ <h1> = o título mais importante da página. O <span> em volta do apóstrofo deixa pintar só ele de verde no CSS. -->
-      <p>Criador de personagem</p>
+      <h1><canvas id="logoDoSite" class="logo" width="107" height="62" role="img" aria-label="Draw'another World"></canvas></h1>
+      <!-- \ <h1> = o título mais importante da página. Aqui ele é a logo, desenhada pelo script (função desenharLogo, no interface.js).
+           \ aria-label: o nome que os leitores de tela falam no lugar do desenho. -->
+      <p class="so-criador">Criador de personagem</p>
+      <p class="so-dev">Modo desenvolvedor</p>
+      <!-- \ Os dois subtítulos: o CSS mostra só o da tela aberta. -->
     </div>
 
     <nav class="acoes" aria-label="Ações">
@@ -82,7 +88,7 @@
       <button id="btPadrao" class="bt" type="button" title="Volta todas as partes ao nível 0"><span class="bt-texto">Recomeçar</span></button>
       <button id="btAleatorio" class="bt bt-verde" type="button" title="Sorteia um personagem novo"><span class="bt-texto">Surpreenda-me</span></button>
       <button id="btExportar" class="bt" type="button" title="Exportar PNG"><span class="bt-texto">Exportar PNG</span></button>
-      <button id="botaoDev" class="bt bt-dev" type="button" aria-pressed="false" title="Desenvolvedor"><span class="bt-texto">Desenvolvedor</span></button>
+      <button id="botaoDev" class="bt bt-dev" type="button" title="Desenhar as partes do personagem"><span class="bt-texto">Desenvolvedor</span></button>
       <!--
         \ Os botões com texto também ganham um ícone (o script põe antes do texto).
         \ O texto fica num <span class="bt-texto">: no celular o CSS esconde esse span e sobra só o ícone.
@@ -94,17 +100,20 @@
         \ Assim, para saber o que um botão faz, basta procurar o id dele no interface.js.
       -->
     </nav>
+
+    <nav id="acoesDev" class="acoes" aria-label="Ações do modo Desenvolvedor" hidden></nav>
+    <!-- \ Os botões do topo no modo Desenvolvedor (Criar item novo, Como usar, Desfazer, Refazer, Sair). O script cria (função criarEditor). -->
   </header>
 
 
   <!--
     =============================================================================
-    ÁREA PRINCIPAL: até 4 colunas lado a lado
+    ÁREA PRINCIPAL: 3 colunas lado a lado
     =============================================================================
     \ <main> = o conteúdo principal. A classe "app" vira uma GRADE (display: grid) no CSS:
-    \   modo normal       : [trilho] [quadro] [painel]
-    \   modo Desenvolvedor: [trilho] [quadro] [editor] [painel]   (o script põe a classe "dev" no <main>)
-    \ A ordem das colunas na tela é a mesma ordem em que as caixas aparecem aqui dentro.
+    \   criador           : [trilho] [quadro] [painel]
+    \   modo Desenvolvedor: é uma TELA PRÓPRIA. O script põe a classe "modo-dev" no <body>, o trilho e o painel somem, o editor
+    \                       ocupa tudo e o quadro vai para dentro dele (função alternarDesenvolvedor, no editor.js).
   -->
   <main id="app" class="app">
 
@@ -156,11 +165,14 @@
         -->
       </div>
 
+      <div id="barraVistas" class="barra-vistas" role="group" aria-label="Girar o personagem" hidden></div>
+      <!-- \ A barra de girar: só aparece no modo Desenvolvedor. Os botões são criados pelo script (função criarBarraDeVistas, no editor.js). -->
+
       <div class="barra-palco">
         <div class="grupo-zoom" role="group" aria-label="Zoom da câmera">
           <button id="btZoomMenos" class="bt bt-icone" type="button" aria-label="Diminuir zoom"></button>
-          <input type="range" id="barraZoom" min="1" max="6" step="1" value="1" aria-label="Zoom">
-          <!-- \ type="range" = barra deslizante. min/max/step = de 1 a 6, de 1 em 1. O script reage a cada movimento (função definirZoom). -->
+          <input type="range" id="barraZoom" min="0" max="9" step="1" value="4" aria-label="Zoom">
+          <!-- \ type="range" = barra deslizante. O valor é a posição na lista ZOOMS (interface.js): a posição 4 é o 1x; antes dela, o personagem fica mais longe. -->
           <button id="btZoomMais" class="bt bt-icone" type="button" aria-label="Aumentar zoom"></button>
           <span id="labelZoom" class="zoom-valor">1x</span>
           <button id="btCentralizar" class="bt bt-icone" type="button" title="Centralizar e voltar ao 1x" aria-label="Centralizar"></button>
@@ -178,14 +190,18 @@
           <button type="button" class="fundo-bt" data-fundo="verde" role="radio" aria-checked="false" title="Fundo de trabalho: destaca o contorno do personagem"><i></i><span class="bt-texto">Fundo verde</span></button>
           <button type="button" class="fundo-bt" data-fundo="transparente" role="radio" aria-checked="false" title="Sem fundo (como no PNG exportado)"><i></i><span class="bt-texto">Transparente</span></button>
         </div>
+
+        <label class="chave chave-reflexo" title="Mostra o reflexo do personagem no chão, em qualquer fundo (não entra no PNG)">
+          <input type="checkbox" id="chaveReflexo"><span class="chave-trilho"></span>Reflexo
+        </label>
+        <!-- \ O mesmo interruptor do painel (.chave, no CSS). O script liga e desliga o reflexo (função definirReflexo). -->
       </div>
     </section>
 
 
     <!--
-      COLUNA 3 (só no modo Desenvolvedor): o editor de partes (matriz de pixels).
-      \ Começa com "hidden". O botão Desenvolvedor mostra o editor e põe a classe "dev" no <main>,
-      \ e aí o CSS abre a 4ª coluna. A caixa fica vazia aqui: todo o conteúdo do editor é criado pelo script (função criarEditor).
+      A TELA DO MODO DESENVOLVEDOR: o editor de partes.
+      \ Começa com "hidden"; o botão Desenvolvedor mostra. A caixa fica vazia aqui: tudo é criado pelo script (função criarEditor).
     -->
     <div id="editor-partes" class="painel-editor" hidden></div>
 
@@ -268,16 +284,22 @@
     </div>
   </div>
 
-  <script src="partes.js?v=0-07-000"></script>
+  <script src="partes.js?v=0-07-001"></script>
   <!--
     \ SERVE PARA: Carregar os desenhos ORIGINAIS das partes do corpo (a lista PARTES). Só dados, nada para rodar.
     \ Vem primeiro: o itens.js e os arquivos do código usam as PARTES.
   -->
 
-  <script src="itens.js?v=0-07-000"></script>
+  <script src="itens.js?v=0-07-001"></script>
   <!--
     \ SERVE PARA: Carregar o catálogo de roupas e acessórios (a lista ITENS). É só uma lista de dados, sem nada para rodar.
     \ Vem ANTES do código porque o motor.js usa a lista ITENS assim que começa (para pôr as peças dentro das PARTES).
+  -->
+
+  <script src="vistas.js?v=0-07-001"></script>
+  <!--
+    \ SERVE PARA: Carregar as 8 direções do giro e os desenhos das vistas novas (de costas, de perfil...). Só dados.
+    \ Por enquanto só o modo Desenvolvedor usa.
   -->
 
   <!--
@@ -288,13 +310,13 @@
     \ Eles vêm por ÚLTIMO, antes de fechar o <body>: assim, quando rodam, todos os elementos acima já existem
     \ e o getElementById consegue encontrá-los.
   -->
-  <script src="interface.js?v=0-07-000"></script>
+  <script src="interface.js?v=0-07-001"></script>
   <!-- \ Tudo o que a pessoa vê e toca: as listas do painel, os cartões, os botões, os efeitos, o tutorial do Dw e o início da página. -->
-  <script src="motor.js?v=0-07-000"></script>
+  <script src="motor.js?v=0-07-001"></script>
   <!-- \ O motor de desenho (como cada parte vira pixels e se pendura nas outras) e o histórico (desfazer, refazer, memória). -->
-  <script src="cor.js?v=0-07-000"></script>
+  <script src="cor.js?v=0-07-001"></script>
   <!-- \ As cores: tom da pele, temperatura das sombras e horário do dia. -->
-  <script src="editor.js?v=0-07-000"></script>
+  <script src="editor.js?v=0-07-001"></script>
   <!-- \ O editor de partes (modo Desenvolvedor). -->
 </body>
 </html>
